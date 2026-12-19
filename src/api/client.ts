@@ -1,7 +1,7 @@
 import { APP_DEVICE, APP_NAME, APP_VERSION } from '@/constants/app';
 import { emitNet } from '@/api/net';
 import { abortError, hasSharedGet, isAbortError, shareGet, waitOrAbort } from '@/api/shared-get';
-import type { AuthenticationResult, PublicSystemInfo } from '@/api/types';
+import type { AuthenticateUserByName, AuthenticationResult, PublicSystemInfo } from '@/api/types';
 import { sanitizeDeviceName } from '@/lib/device';
 import { logger } from '@/lib/logger';
 
@@ -280,6 +280,6 @@ export async function authenticateByName(input: {
     body: {
       Username: input.username,
       Pw: input.password,
-    },
+    } satisfies AuthenticateUserByName,
   });
 }

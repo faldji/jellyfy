@@ -1,11 +1,11 @@
 import { BlurTargetView, BlurView, type BlurTint } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { createContext, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useColors } from '@/theme/useColors';
 
-const GlassTargetContext = createContext<RefObject<View | null> | null>(null);
+const GlassTargetContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
 
 function liquidGlassOn(): boolean {
   if (Platform.OS !== 'ios') return false;
@@ -17,7 +17,7 @@ function liquidGlassOn(): boolean {
 }
 
 export function GlassProvider({ children }: { children: ReactNode }) {
-  const targetRef = useRef<View | null>(null);
+  const targetRef = useRef<ComponentRef<typeof View> | null>(null);
 
   return (
     <GlassTargetContext.Provider value={targetRef}>

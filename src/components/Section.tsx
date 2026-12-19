@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
   type ViewStyle,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
@@ -52,7 +53,7 @@ function railItems(children: React.ReactNode) {
 export function HorizontalRail({ children }: { children: React.ReactNode }) {
   const c = useColors();
   const { width: windowW } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [offset, setOffset] = useState(0);
   const [viewport, setViewport] = useState(0);
   const [contentW, setContentW] = useState(0);

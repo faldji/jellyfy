@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -22,13 +22,16 @@ import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { UserAvatar } from '@/components/UserAvatar';
 import { radii, spacing } from '@/constants/theme';
+import { watchDownload } from '@/lib/download';
 import { artistLine } from '@/lib/format';
 import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay } from '@/lib/navigation';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
 import { useAuth } from '@/store/auth';
+import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
+import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
 
 export default function PlaylistScreen() {
@@ -69,6 +72,7 @@ export default function PlaylistScreen() {
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [nextName, setNextName] = useState('');
+  const toast = useToast((s) => s.show);
   const canEdit = playlist.data?.canDelete !== false;
   const ownerLabel = canEdit ? (userName ?? 'you') : 'Shared playlist';
 
@@ -95,7 +99,7 @@ export default function PlaylistScreen() {
         </View>
       </View>
 
-      {canEdit ? (
+      {canEdit || Platform.OS !== 'web' ? (
         <View style={styles.toolbar}>
           <IconButton name="ellipsis-horizontal" color={c.textSub} accessibilityLabel="More" onPress={() => setMenu(true)} />
         </View>
@@ -174,8 +178,17 @@ export default function PlaylistScreen() {
         visible={menu}
         title={playlist.data?.name}
         subtitle={`by ${ownerLabel}`}
-        actions={
-          canEdit
+        actions={[
+          ...(Platform.OS !== 'web' && playlist.data
+            ? [
+                {
+                  key: 'download',
+                  label: 'Download playlist',
+                  onPress: () => watchDownload(useDownloads.getState().downloadCollection(playlist.data!), toast),
+                },
+              ]
+            : []),
+          ...(canEdit
             ? [
                 {
                   key: 'add',
@@ -200,8 +213,8 @@ export default function PlaylistScreen() {
                   },
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
         onClose={() => setMenu(false)}
       />
       <Modal visible={renaming} transparent animationType="fade" onRequestClose={() => setRenaming(false)}>

@@ -56,11 +56,15 @@ Periodic progress omits `nowPlayingQueue`. Start, stop, and a shuffle that chang
 
 Seek: native `seekTo` when the player duration matches the item (or the playhead is inside the HTML buffered range); otherwise reopen `loadCurrent`.
 
+## Downloads
+
+Native only. `GET /Items/{id}/Download` saves the original file under `Paths.document/jellyfy-downloads/{id}.{container}` (`.audio` when Jellyfin omits the container). A cover is saved beside it when Jellyfin returns one. Bytes land in a temporary file and move into place only after the download finishes, so a failed attempt leaves the previous file. Removing a song cancels a download that is still running. Playback, the lock screen, and `CoverArt` use those files, so a downloaded item keeps playing when the server is unreachable. Album, playlist, artist, and liked-song downloads use the same play-all cap as play. Web throws. A download error toast never includes the URL.
+
 ## End of track
 
 `src/playback/advance.ts` owns completion + next-index. The engine does **not** treat a stalled playhead as the end of a track.
 
-On iOS and web, `playbackStatusUpdate` with `didJustFinish` (or `playbackState === 'ended'`) is the completion signal. expo-audio 57 only emits periodic ticks while `playing` is true, so a JS position timer cannot see the end after the player has stopped. Android does not use that path. The Media3 playlist advances while JavaScript is gone.
+On iOS and web, `playbackStatusUpdate` with `didJustFinish` (or `playbackState === 'ended'`) is the completion signal. expo-audio only emits periodic ticks while `playing` is true, so a JS position timer cannot see the end after the player has stopped. Android does not use that path. The Media3 playlist advances while JavaScript is gone.
 
 A `CompletionGate` (`loadGen` + item id) makes advancement idempotent: duplicate `didJustFinish`, a stale complete from the previous source, and manual next racing auto-complete cannot skip a track. Accept a completion only after this load has been heard playing, so a stale `ended` from `replace()` cannot skip again. `resetPlayhead` hides a `replace()` status that still carries the previous item's `currentTime`. Do not `seekTo(0)` on that reading. The seek rebuffers and restarts the new item. It must not veto a native complete.
 
@@ -70,7 +74,7 @@ A `CompletionGate` (`loadGen` + item id) makes advancement idempotent: duplicate
 
 Android lock-screen, notification, and headset commands go to `PlaybackService`. They do not round-trip through JavaScript. In-app Next on repeat-one seeks to the start. Lock-screen Next skips. Previous restarts when the wall clock is past 3 seconds.
 
-iOS still uses expo-audio. Stock 57.0.5 is play/pause and optional ±10s. `patches/expo-audio+57.0.5.patch` is applied on `postinstall` and adds next, previous, shuffle, repeat, and a timed seek bar. Android autolinking excludes `expo-audio`, so the patch is not part of the Android player. Rebuild iOS with `npx expo run:ios` after pulling the patch. Expo Go cannot show the controls.
+iOS still uses expo-audio. Stock 58.0.12 is play/pause, next and previous when the playable supports them, and optional ±10s. `patches/expo-audio+58.0.12.patch` is applied on `postinstall` and adds shuffle, repeat, an injected duration, and the transcode seek. Android autolinking excludes `expo-audio`, so the patch is not part of the Android player. Rebuild iOS with `npx expo run:ios` after pulling the patch. Expo Go cannot show the controls.
 
 The patch emits `onRemoteNextTrack`, `onRemotePreviousTrack`, `onRemoteShuffle`, `onRemoteRepeat`, and `onRemoteSeek`. The engine owns the queue. On Android 13 and newer the shade and lock screen only draw standard player commands (`SEEK_TO_NEXT`, `SEEK_TO_PREVIOUS`, `SET_SHUFFLE_MODE`, `SET_REPEAT_MODE`, `SEEK_IN_CURRENT_MEDIA_ITEM`). Custom session commands are not drawn.
 

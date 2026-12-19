@@ -8,7 +8,7 @@ Jellyfin data layer plus the optional SR sidecar. Read when adding or changing f
 |-------|------|-----|
 | HTTP | `src/api/client.ts` | `jellyfinFetch`, `camelize`, MediaBrowser auth, 401 callback |
 | Session client | `src/api/jellyfin.ts` `createApi(session)` | Paths, query defaults, `imageUrl` / `streamUrl` / `downloadUrl` |
-| Types | `src/api/types.ts` | Jellyfin 10.12 / API 12.0 camelCase shapes. Canonical item: `BaseItem` |
+| Types | `src/api/types.ts` | Jellyfin 12.4.0 camelCase shapes. Canonical item: `BaseItem` |
 | Query keys | `src/api/query-keys.ts` | Factories + `invalidateLibraryQueries` |
 | Hooks | `src/api/hooks.ts` | React Query. UI uses these. |
 | SR | `src/api/sr.ts` | Optional plugin. Hydrate ids through Jellyfin. |

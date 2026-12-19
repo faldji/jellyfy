@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { useFavoriteMutation, useRemoveFromPlaylist } from '@/api/hooks';
 import type { BaseItem } from '@/api/types';
+import { downloadErrorMessage, isDownloadCancelled, watchDownload } from '@/lib/download';
 import { isAudio } from '@/lib/media';
 import type { SheetAction } from '@/components/ActionSheet';
 import { useDownloads } from '@/store/downloads';
@@ -92,25 +93,38 @@ export function useTrackActions(options?: { playlistId?: string }) {
       });
     }
 
-    if (audio && Platform.OS !== 'web') {
-      list.push({
-        key: 'download',
-        label: downloaded ? 'Remove download' : downloading ? 'Downloading…' : 'Download',
-        disabled: downloading,
-        destructive: downloaded,
-        onPress: () => {
-          if (downloaded) {
-            void useDownloads.getState().remove(item.id);
-            toast('Removed download');
-          } else {
-            void useDownloads
-              .getState()
-              .download(item)
-              .then(() => toast('Downloaded'))
-              .catch((error: Error) => toast(error.message));
-          }
-        },
-      });
+    if (Platform.OS !== 'web' && item.canDownload !== false) {
+      if (audio) {
+        list.push({
+          key: 'download',
+          label: downloaded ? 'Remove download' : downloading ? 'Downloading…' : 'Download',
+          disabled: downloading,
+          destructive: downloaded,
+          onPress: () => {
+            if (downloaded) {
+              void useDownloads.getState().remove(item.id);
+              toast('Removed download');
+            } else {
+              void useDownloads
+                .getState()
+                .download(item)
+                .then(() => toast('Downloaded'))
+                .catch((error: unknown) => {
+                  if (isDownloadCancelled(error)) return;
+                  toast(downloadErrorMessage(error));
+                });
+            }
+          },
+        });
+      } else if (item.type === 'MusicAlbum' || item.type === 'Playlist' || item.type === 'MusicArtist') {
+        const label =
+          item.type === 'MusicAlbum' ? 'Download album' : item.type === 'Playlist' ? 'Download playlist' : 'Download songs';
+        list.push({
+          key: 'download',
+          label,
+          onPress: () => watchDownload(useDownloads.getState().downloadCollection(item), toast),
+        });
+      }
     }
     return list;
   }, [

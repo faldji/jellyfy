@@ -80,6 +80,7 @@ export default function LibraryScreen() {
   const userName = useAuth((s) => s.session?.userName);
   const userId = useAuth((s) => s.session?.userId);
   const downloads = useDownloads((s) => s.items);
+  const activeDownloads = useDownloads((s) => Object.keys(s.progress).length);
   const downloadCount = Object.values(downloads).filter(
     (item) => !item.ownerId || !userId || item.ownerId === userId
   ).length;
@@ -156,7 +157,9 @@ export default function LibraryScreen() {
             </View>
             <View style={styles.pinMeta}>
               <Text style={[styles.pinName, { color: c.text }]}>Downloads</Text>
-              <Text style={[styles.pinSub, { color: c.textSub }]}>{plural(downloadCount, 'track')}</Text>
+              <Text style={[styles.pinSub, { color: c.textSub }]}>
+                {activeDownloads > 0 ? `Downloading ${plural(activeDownloads, 'song')}` : plural(downloadCount, 'track')}
+              </Text>
             </View>
           </Pressable>
         </>
@@ -191,7 +194,7 @@ export default function LibraryScreen() {
         title="Nothing here yet"
         subtitle={likedOnly ? 'Like something to see it here.' : 'Add music in Jellyfin, then pull to refresh.'}
       />
-    ) : null;
+    ) : undefined;
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + 8 }]}>

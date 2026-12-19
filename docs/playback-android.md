@@ -36,14 +36,14 @@ Shuffle reorders the Media3 playlist by moving items already in it. Turning shuf
 
 | Piece | Choice |
 | --- | --- |
-| Expo SDK | Stays 57. Not upgraded. |
-| React Native | Stays 0.86.3. |
+| Expo SDK | 58 (`expo` 58.1.4). |
+| React Native | 0.88.2. |
 | Media3 | `1.11.1` in `modules/jellyfy-playback` only (`exoplayer`, `session`, `datasource`). |
 | `expo-audio` | Still a dependency for iOS and web. Android autolinking excludes it. `buildFromSource` was removed. |
 | HTTP | `DefaultHttpDataSource` for audio. `HttpURLConnection` for reporting. OkHttp was not added. |
 | Android Auto library | Not added. |
 
-`app.json` sets the expo-audio plugin `enableBackgroundPlayback` to false. iOS background audio remains `UIBackgroundModes: audio` plus `setAudioModeAsync` in the iOS engine. `postinstall` still applies `patches/expo-audio+57.0.5.patch` for iOS. On Windows, Git for Windows cannot open `/dev/null` in that patch, so the script creates a temporary empty `dev/null`, runs `git apply --ignore-whitespace`, and deletes it.
+`app.json` sets the expo-audio plugin `enableBackgroundPlayback` to false. iOS background audio remains `UIBackgroundModes: audio` plus `setAudioModeAsync` in the iOS engine. `postinstall` applies `patches/expo-audio+58.0.12.patch` for iOS. That patch is Swift only.
 
 ## Migration summary
 

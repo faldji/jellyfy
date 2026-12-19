@@ -7,6 +7,7 @@ import { imageUrl } from '@/api/jellyfin';
 import { radii } from '@/constants/theme';
 import { colorFromId, colorFromIdLight } from '@/lib/hash-color';
 import { useAuth } from '@/store/auth';
+import { useDownloads } from '@/store/downloads';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
@@ -19,9 +20,14 @@ type Props = {
 export function CoverArt({ item, size, rounded = 'album', style }: Props) {
   const c = useColors();
   const session = useAuth((s) => s.session);
+  const record = useDownloads((s) => (item ? s.items[item.id] : undefined));
   const radius =
     rounded === 'circle' ? size / 2 : rounded === 'square' ? radii.sm : 6;
-  const uri = session && item ? imageUrl(session, item, size * 2, { tokenInQuery: false }) : null;
+  const owned =
+    record?.artworkUri && (!record.ownerId || !session?.userId || record.ownerId === session.userId)
+      ? record.artworkUri
+      : null;
+  const uri = owned ?? (session && item ? imageUrl(session, item, size * 2, { tokenInQuery: false }) : null);
   const bg = colorFromId(item?.id);
   const bg2 = colorFromIdLight(item?.id);
 
@@ -42,7 +48,7 @@ export function CoverArt({ item, size, rounded = 'album', style }: Props) {
         <Image
           source={{
             uri,
-            headers: session ? { Authorization: authorizationHeader(session) } : undefined,
+            headers: owned || !session ? undefined : { Authorization: authorizationHeader(session) },
           }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"

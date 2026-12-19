@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useFavoriteMutation } from '@/api/hooks';
 import type { BaseItem } from '@/api/types';
@@ -10,6 +10,8 @@ import { SpectrumBars } from '@/components/SpectrumBars';
 import { spacing } from '@/constants/theme';
 import { albumTrackNumber } from '@/lib/album';
 import { artistLine, formatTicks } from '@/lib/format';
+import { useAuth } from '@/store/auth';
+import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -26,6 +28,13 @@ type Props = {
 
 export function TrackRow({ item, index, showCover = true, subtitle, onPress, onCoverPlay, onMore }: Props) {
   const c = useColors();
+  const userId = useAuth((s) => s.session?.userId);
+  const downloaded = useDownloads((s) => {
+    const record = s.items[item.id];
+    if (!record || Platform.OS === 'web') return false;
+    if (record.ownerId && userId && record.ownerId !== userId) return false;
+    return true;
+  });
   const currentId = usePlayer((s) => s.current?.id);
   const playing = usePlayer((s) => s.playing);
   const favorite = useFavoriteMutation();
@@ -37,7 +46,11 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
   return (
     <View style={styles.row}>
       {number != null ? (
-        <Pressable onPress={onPress} style={styles.indexWrap} accessibilityRole="button" accessibilityLabel={item.name}>
+        <Pressable
+          onPress={onPress}
+          style={styles.indexWrap}
+          accessibilityRole="button"
+          accessibilityLabel={downloaded ? `${item.name}, downloaded` : item.name}>
           {active && playing ? (
             <SpectrumBars playing color={c.accent} height={14} />
           ) : (
@@ -47,7 +60,10 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
       ) : null}
       {showCover ? (
         <View style={styles.cover}>
-          <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.name}>
+          <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={downloaded ? `${item.name}, downloaded` : item.name}>
             <CoverArt item={item} size={48} rounded="square" />
           </Pressable>
           <CoverActions item={item} size={48} compact onPlay={onCoverPlay ?? onPress} />
@@ -57,12 +73,13 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
         onPress={onPress}
         style={({ pressed }) => [styles.main, pressed && { backgroundColor: c.surfaceHover }]}
         accessibilityRole="button"
-        accessibilityLabel={item.name}>
+        accessibilityLabel={downloaded ? `${item.name}, downloaded` : item.name}>
         <View style={styles.meta}>
           <Text style={[styles.title, { color: active ? c.accent : c.text }]} numberOfLines={1}>
             {item.name}
           </Text>
           <View style={styles.subRow}>
+            {downloaded ? <Ionicons name="arrow-down-circle" size={12} color={c.textSub} /> : null}
             {liked ? <Ionicons name="heart" size={12} color={c.accent} /> : null}
             <Text style={[styles.sub, { color: c.textSub }]} numberOfLines={1}>
               {line}
