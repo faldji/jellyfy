@@ -1,5 +1,5 @@
-import { useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useFocusEffect, usePreventRemove } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -39,15 +39,27 @@ export function useSwipeDownClose(onClose: () => void, options: boolean | Option
   const active = opts.active ?? true;
   const animateIn = Boolean(opts.animateIn);
   const interceptBack = Boolean(opts.interceptBack);
-  const navigation = useNavigation();
+  const [guardBack, setGuardBack] = useState(interceptBack);
+  const disablePreventionRef = useRef<() => void>(() => {});
   const { height } = useWindowDimensions();
   const sheetY = useSharedValue(animateIn ? height : 0);
   const scrollY = useSharedValue(0);
   const dragging = useSharedValue(0);
   const onCloseRef = useRef(onClose);
   const leaving = useRef(false);
+  const closed = useRef(false);
   onCloseRef.current = onClose;
-  const finish = useCallback(() => onCloseRef.current(), []);
+  const releaseGuard = useCallback(() => {
+    setGuardBack(false);
+    disablePreventionRef.current();
+  }, []);
+  const finish = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    leaving.current = true;
+    releaseGuard();
+    onCloseRef.current();
+  }, [releaseGuard]);
 
   const slideOut = useCallback(() => {
     sheetY.value = withTiming(height, OUT, (done) => {
@@ -55,33 +67,41 @@ export function useSwipeDownClose(onClose: () => void, options: boolean | Option
     });
   }, [finish, height, sheetY]);
 
-  const dismiss = useCallback(() => {
+  const armDismiss = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
+    releaseGuard();
+  }, [releaseGuard]);
+
+  const dismiss = useCallback(() => {
+    if (leaving.current || closed.current) return;
+    leaving.current = true;
+    releaseGuard();
     if (animateIn) {
       slideOut();
       return;
     }
     finish();
-  }, [animateIn, finish, slideOut]);
+  }, [animateIn, finish, releaseGuard, slideOut]);
+
+  const disablePrevention = usePreventRemove(interceptBack && guardBack, () => {
+    dismiss();
+  });
+  disablePreventionRef.current = disablePrevention;
 
   useEffect(() => {
-    if (!interceptBack) return;
-    const sub = navigation.addListener('beforeRemove', (event) => {
-      if (leaving.current) return;
-      event.preventDefault();
-      dismiss();
-    });
-    return () => sub();
-  }, [dismiss, interceptBack, navigation]);
+    setGuardBack(interceptBack);
+  }, [interceptBack]);
 
   useEffect(() => {
     if (!active) {
       leaving.current = false;
+      closed.current = false;
       if (animateIn) sheetY.value = height;
       return;
     }
     leaving.current = false;
+    closed.current = false;
     if (animateIn) {
       sheetY.value = height;
       sheetY.value = withTiming(0, IN);
@@ -93,10 +113,12 @@ export function useSwipeDownClose(onClose: () => void, options: boolean | Option
   useFocusEffect(
     useCallback(() => {
       leaving.current = false;
+      closed.current = false;
+      if (interceptBack) setGuardBack(true);
       // Reused native-stack screens keep the last translateY (off-screen after dismiss).
       if (!active || !animateIn) return;
       if (sheetY.value > 8) sheetY.value = withTiming(0, IN);
-    }, [active, animateIn, sheetY])
+    }, [active, animateIn, interceptBack, sheetY])
   );
 
   const onScroll = useAnimatedScrollHandler({
@@ -131,6 +153,7 @@ export function useSwipeDownClose(onClose: () => void, options: boolean | Option
           dragging.value = 0;
           if (!pulled) return;
           if (e.translationY > height * 0.18 || e.velocityY > 900) {
+            runOnJS(armDismiss)();
             sheetY.value = withTiming(height, OUT, (done) => {
               if (done) runOnJS(finish)();
             });
@@ -141,7 +164,7 @@ export function useSwipeDownClose(onClose: () => void, options: boolean | Option
         .onFinalize(() => {
           dragging.value = 0;
         }),
-    [finish, height, sheetY]
+    [armDismiss, finish, height, sheetY]
   );
 
   const gesture = useMemo(() => makePan(false), [makePan]);

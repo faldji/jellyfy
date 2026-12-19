@@ -2,10 +2,10 @@
 
 A music client for a self-hosted Jellyfin library.
 
-- **Stack:** Expo SDK 57 + React Native + TypeScript + Expo Router
+- **Stack:** Expo SDK 58 + React Native + TypeScript + Expo Router
 - **Platforms:** Android and iOS. Web plays in the page; background audio, the lock screen, and downloads are native.
 - **Distribution:** personal / sideload. No Play Store or App Store signing in this repo.
-- **Server API:** Jellyfin 10.12
+- **Server API:** Jellyfin 12.4
 
 ## What it does
 
@@ -16,7 +16,7 @@ A music client for a self-hosted Jellyfin library.
 - Report play state to Jellyfin (`/Sessions/Playing*`)
 - Optional Smart Recommendations sidecar (off by default). When enabled: Home "Recommended for you", radio, and next-track can use SR. If SR is down, Jellyfin behavior is unchanged.
 - Mini player + full player + lyrics when the server has them
-- Lock screen / notification controls and background audio (`expo-audio`)
+- Lock screen, notification controls, and background audio. Android uses Media3. iOS uses patched `expo-audio`.
 - Offline downloads on iOS and Android (`GET /Items/{id}/Download`)
 
 ## Day-0 loop
@@ -27,7 +27,7 @@ npm run typecheck
 npx expo start
 ```
 
-Scan the QR code with Expo Go to browse UI. **Background playback and lock-screen controls need a development build**, not Expo Go. Android playback is Media3 (`modules/jellyfy-playback`, see `docs/playback-android.md`). iOS lock-screen next, previous, shuffle, repeat, and the timed seek bar come from `patches/expo-audio+57.0.5.patch`, applied on `npm install`. Rebuild after pulling it:
+Scan the QR code with Expo Go to browse UI. **Background playback and lock-screen controls need a development build**, not Expo Go. Android playback is Media3 (`modules/jellyfy-playback`, see `docs/playback-android.md`). iOS lock-screen next, previous, shuffle, repeat, and the timed seek bar come from `patches/expo-audio+58.0.12.patch`, applied on `npm install`. Rebuild after pulling it:
 
 ```bash
 npx expo run:android

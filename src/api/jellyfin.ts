@@ -7,9 +7,11 @@ import type {
   LyricDto,
   PlaybackProgressInfo,
   PlaybackStartInfo,
+  CreatePlaylistDto,
   PlaybackStopInfo,
   PlaystateCommand,
   PlaylistCreationResult,
+  UpdatePlaylistDto,
   QueryResult,
   SessionInfo,
   StreamQuality,
@@ -184,19 +186,21 @@ export function createApi(session: Session) {
     },
 
     createPlaylist(name: string, ids: string[] = []) {
-      return send<PlaylistCreationResult>('/Playlists', 'POST', {
+      const body: CreatePlaylistDto = {
         Name: name,
         Ids: ids,
         UserId: session.userId,
         MediaType: 'Audio',
-      });
+      };
+      return send<PlaylistCreationResult>('/Playlists', 'POST', body);
     },
 
     renamePlaylist(playlistId: string, name: string, ids?: string[]) {
-      return send<void>(`/Playlists/${playlistId}`, 'POST', {
+      const body: UpdatePlaylistDto = {
         Name: name,
         ...(ids ? { Ids: ids } : {}),
-      });
+      };
+      return send<void>(`/Playlists/${playlistId}`, 'POST', body);
     },
 
     deleteItem(itemId: string) {

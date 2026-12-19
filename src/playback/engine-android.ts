@@ -674,7 +674,8 @@ export class AndroidPlaybackEngine {
     const session = this.session;
     if (!session) throw new Error('Not signed in');
     const quality = useSettings.getState().quality;
-    const localUri = useDownloads.getState().recordFor(row.item.id)?.uri ?? null;
+    const record = useDownloads.getState().recordFor(row.item.id);
+    const localUri = record?.uri ?? null;
     row.usingLocal = Boolean(localUri);
     const target = resolvePlaybackTarget({
       localUri,
@@ -694,7 +695,7 @@ export class AndroidPlaybackEngine {
       title: row.item.name || 'Unknown',
       artist: artistLine(row.item) || 'Unknown',
       album: row.item.album ?? '',
-      artworkUri: imageUrl(session, row.item, 600) ?? '',
+      artworkUri: record?.artworkUri ?? imageUrl(session, row.item, 600) ?? '',
       durationMs: Math.max(0, Math.round((row.item.runTimeTicks ?? 0) / 10_000)),
       playMethod: target.playMethod,
       canSeek: target.canSeek,

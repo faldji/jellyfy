@@ -27,7 +27,7 @@ One JS runtime. iOS and web call `expo-audio`. Android calls the `JellyfyPlaybac
 | iOS | `npx expo run:ios` | macOS + Xcode |
 | Web | `npx expo start --web` | In-page playback. CORS on the server. No downloads, no lock screen. |
 
-Background playback needs a development build, not Expo Go. Android lock-screen transport is Media3 (ADR-0008). The iOS patch is `patches/expo-audio+57.0.5.patch`. See `docs/agents/playback.md`.
+Background playback needs a development build, not Expo Go. Android lock-screen transport is Media3 (ADR-0008). The iOS patch is `patches/expo-audio+58.0.12.patch`. See `docs/agents/playback.md`.
 
 ## Alias
 
@@ -66,7 +66,7 @@ Device id is kept across logout.
 | `jellyfy.library-ui` | `useLibrary` | Tab/sort/layout/liked-only. **Not** `musicViewId`. |
 | `jellyfy.home-layout` | `useHomeLayout` | Home rail order |
 | `jellyfy.recents` | `useRecents` | Per-owner recents + search queries |
-| `jellyfy.downloads` | `useDownloads` | File metadata (native files under `Paths.document/jellyfy-downloads`) |
+| `jellyfy.downloads` | `useDownloads` | File metadata (native audio and cover files under `Paths.document/jellyfy-downloads`) |
 | `jellyfy.playback` | engine | Queue + position. Restore is always paused. |
 
 ## Related

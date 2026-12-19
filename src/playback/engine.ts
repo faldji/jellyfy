@@ -1671,7 +1671,7 @@ export class PlaybackEngine {
     const session = this.session;
     const player = this.player;
     if (!session || !player) return;
-    const artworkUrl = imageUrl(session, item, 600) ?? undefined;
+    const artworkUrl = useDownloads.getState().recordFor(item.id)?.artworkUri ?? imageUrl(session, item, 600) ?? undefined;
     const metadata = {
       title: item.name,
       artist: artistLine(item),

@@ -7,7 +7,7 @@
 
 Browse and play were chatty. Home fired 8-11 JSON requests (plus a waterfall of `/Items?ids=`). Opening an album always hit parent **and** albumIds. Play then fetched the same tracks again. Artist pages ran a second song query plus `/Users/Public` and up to ten other users' likes. Search-all issued five parallel `/Items` searches. Favorites invalidated every active query and refetched them. Progress POSTed the full queue every 10s and SR received a matching PLAY_PROGRESS.
 
-Jellyfin 10.12 has a WebSocket at `/socket` for session and library events. This client does not poll the library. The only periodic HTTP is playback progress, which the server expects.
+Jellyfin exposes a WebSocket at `/socket` for session and library events. This client does not poll the library. The only periodic HTTP is playback progress, which the server expects.
 
 ## Decision
 

@@ -1,6 +1,7 @@
 /**
- * Jellyfin 10.12 / API 12.0 music-client types.
+ * Jellyfin 12.4.0 music-client types.
  * Field names are camelCase (OpenAPI CamelCase profile + client normalizer).
+ * Enums we send match the stable spec. Item bodies stay the music subset of BaseItemDto.
  * Source: https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json
  */
 
@@ -77,22 +78,35 @@ export type ImageType =
 
 export type ItemSortBy =
   | 'Default'
+  | 'AiredEpisodeOrder'
   | 'Album'
   | 'AlbumArtist'
   | 'Artist'
   | 'DateCreated'
+  | 'OfficialRating'
   | 'DatePlayed'
   | 'PremiereDate'
+  | 'StartDate'
   | 'SortName'
   | 'Name'
   | 'Random'
   | 'Runtime'
-  | 'PlayCount'
+  | 'CommunityRating'
   | 'ProductionYear'
-  | 'ParentIndexNumber'
-  | 'IndexNumber'
+  | 'PlayCount'
+  | 'CriticRating'
+  | 'IsFolder'
+  | 'IsUnplayed'
+  | 'IsPlayed'
+  | 'SeriesSortName'
+  | 'VideoBitRate'
+  | 'AirTime'
+  | 'Studio'
   | 'IsFavoriteOrLiked'
-  | 'DateLastContentAdded';
+  | 'DateLastContentAdded'
+  | 'SeriesDatePlayed'
+  | 'ParentIndexNumber'
+  | 'IndexNumber';
 
 export type ItemFilter =
   | 'IsFolder'
@@ -106,20 +120,55 @@ export type ItemFilter =
   | 'IsFavoriteOrLikes';
 
 export type ItemFields =
+  | 'AirTime'
   | 'CanDelete'
   | 'CanDownload'
+  | 'ChannelInfo'
+  | 'Chapters'
+  | 'Trickplay'
   | 'ChildCount'
   | 'CumulativeRunTimeTicks'
+  | 'CustomRating'
   | 'DateCreated'
+  | 'DateLastMediaAdded'
+  | 'DisplayPreferencesId'
+  | 'Etag'
+  | 'ExternalUrls'
   | 'Genres'
+  | 'ItemCounts'
+  | 'MediaSourceCount'
   | 'MediaSources'
+  | 'OriginalTitle'
   | 'Overview'
   | 'ParentId'
+  | 'Path'
+  | 'People'
+  | 'PlayAccess'
+  | 'ProductionLocations'
+  | 'ProviderIds'
   | 'PrimaryImageAspectRatio'
   | 'RecursiveItemCount'
+  | 'Settings'
+  | 'SeriesStudio'
   | 'SortName'
+  | 'SpecialEpisodeNumbers'
+  | 'Studios'
+  | 'Taglines'
+  | 'Tags'
+  | 'RemoteTrailers'
   | 'MediaStreams'
-  | 'DateLastSaved';
+  | 'SeasonUserData'
+  | 'DateLastRefreshed'
+  | 'DateLastSaved'
+  | 'RefreshState'
+  | 'ChannelImage'
+  | 'EnableMediaSourceDisplay'
+  | 'Width'
+  | 'Height'
+  | 'ExtraIds'
+  | 'LocalTrailerCount'
+  | 'IsHD'
+  | 'SpecialFeatureCount';
 
 export type SortOrder = 'Ascending' | 'Descending';
 export type PlayMethod = 'Transcode' | 'DirectStream' | 'DirectPlay';
@@ -153,6 +202,7 @@ export type BaseItem = {
   etag?: string;
   playlistItemId?: string;
   dateCreated?: string;
+  dateLastMediaAdded?: string;
   canDelete?: boolean;
   canDownload?: boolean;
   hasLyrics?: boolean;
@@ -191,6 +241,8 @@ export type BaseItem = {
   artistCount?: number;
   normalizationGain?: number;
   albumNormalizationGain?: number;
+  tags?: string[];
+  originalLanguage?: string;
 };
 
 export type QueryResult<T = BaseItem> = {
@@ -216,6 +268,12 @@ export type UserDto = {
   id: string;
   primaryImageTag?: string;
   hasPassword?: boolean;
+  hasConfiguredPassword?: boolean;
+  hasConfiguredEasyPassword?: boolean;
+  enableAutoLogin?: boolean;
+  lastLoginDate?: string;
+  lastActivityDate?: string;
+  primaryImageAspectRatio?: number;
 };
 
 export type QueueItem = {
@@ -232,6 +290,10 @@ export type PlayerStateInfo = {
   playMethod?: PlayMethod | null;
   repeatMode?: RepeatMode;
   playbackOrder?: PlaybackOrder;
+  audioStreamIndex?: number | null;
+  subtitleStreamIndex?: number | null;
+  mediaSourceId?: string | null;
+  liveStreamId?: string | null;
 };
 
 /** GET /Sessions item (OpenAPI SessionInfoDto). */
@@ -254,6 +316,10 @@ export type SessionInfo = {
   supportsRemoteControl?: boolean;
   nowPlayingQueue?: QueueItem[] | null;
   playlistItemId?: string | null;
+  deviceType?: string;
+  hasCustomDeviceName?: boolean;
+  remoteEndPoint?: string;
+  userPrimaryImageTag?: string;
 };
 
 export type PlaystateCommand =
@@ -274,15 +340,35 @@ export type AuthenticationResult = {
   serverId?: string;
 };
 
+/** POST /Users/AuthenticateByName. PascalCase: Jellyfin binds this body that way. */
+export type AuthenticateUserByName = {
+  Username: string;
+  Pw: string;
+};
+
+export type LyricLineCue = {
+  position?: number;
+  endPosition?: number;
+  start?: number;
+  end?: number;
+};
+
 export type LyricLine = {
   text?: string;
   start?: number;
+  cues?: LyricLineCue[];
 };
 
 export type LyricMetadata = {
   artist?: string;
   album?: string;
   title?: string;
+  author?: string;
+  length?: number;
+  by?: string;
+  offset?: number;
+  creator?: string;
+  version?: string;
   isSynced?: boolean;
 };
 
@@ -304,21 +390,52 @@ export type PlaybackStartInfo = {
   repeatMode?: RepeatMode;
   playbackOrder?: PlaybackOrder;
   nowPlayingQueue?: QueueItem[];
+  mediaSourceId?: string;
+  audioStreamIndex?: number;
+  subtitleStreamIndex?: number;
+  playbackStartTimeTicks?: number;
+  brightness?: number;
+  aspectRatio?: string;
+  liveStreamId?: string;
+  playlistItemId?: string;
 };
 
+/** 12.4 progress uses the same fields as playback start. */
 export type PlaybackProgressInfo = PlaybackStartInfo;
 
 export type PlaybackStopInfo = {
   itemId?: string;
   sessionId?: string;
+  mediaSourceId?: string;
   positionTicks?: number;
+  liveStreamId?: string;
   playSessionId?: string;
   failed?: boolean;
+  nextMediaType?: string;
+  playlistItemId?: string;
   nowPlayingQueue?: QueueItem[];
 };
 
 export type PlaylistCreationResult = {
   id?: string;
+};
+
+/** POST /Playlists body. PascalCase: Jellyfin binds this DTO that way. */
+export type CreatePlaylistDto = {
+  Name: string;
+  Ids?: string[];
+  UserId?: string;
+  MediaType?: MediaType;
+  Users?: string[];
+  IsPublic?: boolean;
+};
+
+/** POST /Playlists/{id} body. Same PascalCase binding as create. */
+export type UpdatePlaylistDto = {
+  Name?: string;
+  Ids?: string[];
+  Users?: string[];
+  IsPublic?: boolean;
 };
 
 export const MUSIC_ITEM_FIELDS: ItemFields[] = [

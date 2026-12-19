@@ -1,0 +1,281 @@
+diff --git a/node_modules/expo-audio/ios/AudioRecords.swift b/node_modules/expo-audio/ios/AudioRecords.swift
+--- a/node_modules/expo-audio/ios/AudioRecords.swift
++++ b/node_modules/expo-audio/ios/AudioRecords.swift
+@@ -81,6 +81,15 @@ struct LockScreenOptions: Record {
+   @Field var showSeekBackward: Bool = false
+   @Field var showNextTrack: Bool = false
+   @Field var showPreviousTrack: Bool = false
++  @Field var showShuffle: Bool = false
++  @Field var showRepeat: Bool = false
++  @Field var shuffleEnabled: Bool = false
++  @Field var repeatMode: String = "off"
++  @Field var durationMs: Double = 0
++  @Field var positionOffsetMs: Double = 0
++  @Field var accentColor: String = ""
++  @Field var iconColor: String = ""
++  @Field var mutedColor: String = ""
+   @Field var isLiveStream: Bool? = false
+   @Field var seekForwardIntervalSeconds: Double = 10.0
+   @Field var seekBackwardIntervalSeconds: Double = 10.0
+diff --git a/node_modules/expo-audio/ios/MediaController.swift b/node_modules/expo-audio/ios/MediaController.swift
+--- a/node_modules/expo-audio/ios/MediaController.swift
++++ b/node_modules/expo-audio/ios/MediaController.swift
+@@ -19,6 +19,9 @@ protocol LockScreenPlayable: AnyObject {
+   func pause()
+   func nextTrack()
+   func previousTrack()
++  func remoteSeek(position: Double, nativeDidSeek: Bool)
++  func remoteShuffle(enabled: Bool)
++  func remoteRepeat(mode: String)
+ }
+ 
+ extension LockScreenPlayable {
+@@ -33,6 +36,12 @@ extension LockScreenPlayable {
+   func nextTrack() {}
+ 
+   func previousTrack() {}
++
++  func remoteSeek(position: Double, nativeDidSeek: Bool) {}
++
++  func remoteShuffle(enabled: Bool) {}
++
++  func remoteRepeat(mode: String) {}
+ }
+ 
+ class MediaController {
+@@ -48,6 +57,8 @@ class MediaController {
+   private var artworkLoadToken: UUID?
+   private var currentArtworkItemIdentifier: ObjectIdentifier?
+   private var isLiveStream = false
++  private var injectedDuration: Double = 0
++  private var positionOffset: Double = 0
+ 
+   func setActivePlayable(_ playable: (any LockScreenPlayable)?, options: LockScreenOptions? = nil) {
+     performOnMain {
+@@ -126,8 +137,8 @@ class MediaController {
+       info.removeValue(forKey: MPMediaItemPropertyPlaybackDuration)
+       info.removeValue(forKey: MPNowPlayingInfoPropertyElapsedPlaybackTime)
+     } else {
+-      info[MPMediaItemPropertyPlaybackDuration] = playable.duration
+-      info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = playable.currentTime
++      info[MPMediaItemPropertyPlaybackDuration] = resolvedDuration(for: playable)
++      info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = resolvedElapsed(for: playable)
+     }
+     info[MPNowPlayingInfoPropertyPlaybackRate] = playable.isPlaying ? playable.lockScreenPlayer.rate : 0.0
+     info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
+@@ -237,6 +248,8 @@ class MediaController {
+     nowPlayingInfoCenter.nowPlayingInfo = nil
+     activePlayable = nil
+     isLiveStream = false
++    injectedDuration = 0
++    positionOffset = 0
+     resetArtworkState()
+     currentArtworkItemIdentifier = nil
+   }
+@@ -295,6 +308,8 @@ class MediaController {
+ 
+   private func enableRemoteCommands(options: LockScreenOptions?) {
+     removeRemoteCommandTargets()
++    injectedDuration = (options?.durationMs ?? 0) / 1000
++    positionOffset = (options?.positionOffsetMs ?? 0) / 1000
+ 
+     let playTarget = remoteCommandCenter.playCommand.addTarget { [weak self] _ in
+       guard let playable = self?.activePlayable else {
+@@ -331,14 +346,18 @@ class MediaController {
+     remoteCommandTargets.append((remoteCommandCenter.togglePlayPauseCommand, togglePlayPauseTarget))
+ 
+     let changePlaybackPositionTarget = remoteCommandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
+-      guard let playable = self?.activePlayable,
++      guard let self,
++      let playable = self.activePlayable,
+       let event = event as? MPChangePlaybackPositionCommandEvent else {
+         return .commandFailed
+       }
+ 
+-      let seekTime = MediaController.cmTime(seconds: event.positionTime)
+-      playable.lockScreenPlayer.seek(to: seekTime)
+-
++      let nativeDuration = playable.duration
++      let canNativeSeek = nativeDuration.isFinite && nativeDuration > 1 && self.positionOffset <= 0.05
++      if canNativeSeek {
++        playable.lockScreenPlayer.seek(to: MediaController.cmTime(seconds: event.positionTime))
++      }
++      playable.remoteSeek(position: event.positionTime, nativeDidSeek: canNativeSeek)
+       return .success
+     }
+     remoteCommandTargets.append((remoteCommandCenter.changePlaybackPositionCommand, changePlaybackPositionTarget))
+@@ -397,6 +416,38 @@ class MediaController {
+     }
+     remoteCommandTargets.append((remoteCommandCenter.previousTrackCommand, previousTrackTarget))
+ 
++    let shuffleTarget = remoteCommandCenter.changeShuffleModeCommand.addTarget { [weak self] event in
++      guard let playable = self?.activePlayable else {
++        return .commandFailed
++      }
++      let shuffleType = (event as? MPChangeShuffleModeCommandEvent)?.shuffleType ?? .off
++      let enabled = shuffleType == .items || shuffleType == .collections
++      playable.remoteShuffle(enabled: enabled)
++      return .success
++    }
++    remoteCommandTargets.append((remoteCommandCenter.changeShuffleModeCommand, shuffleTarget))
++
++    let repeatTarget = remoteCommandCenter.changeRepeatModeCommand.addTarget { [weak self] event in
++      guard let playable = self?.activePlayable else {
++        return .commandFailed
++      }
++      let repeatType = (event as? MPChangeRepeatModeCommandEvent)?.repeatType ?? .off
++      let mode: String
++      switch repeatType {
++      case .one:
++        mode = "one"
++      case .all:
++        mode = "all"
++      default:
++        mode = "off"
++      }
++      playable.remoteRepeat(mode: mode)
++      return .success
++    }
++    remoteCommandTargets.append((remoteCommandCenter.changeRepeatModeCommand, repeatTarget))
++
++    applyTransport(shuffleEnabled: options?.shuffleEnabled ?? false, repeatMode: options?.repeatMode ?? "off")
++
+     remoteCommandCenter.playCommand.isEnabled = true
+     remoteCommandCenter.pauseCommand.isEnabled = true
+     remoteCommandCenter.togglePlayPauseCommand.isEnabled = true
+@@ -410,6 +461,55 @@ class MediaController {
+     remoteCommandCenter.skipBackwardCommand.isEnabled = (options?.showSeekBackward ?? false) && !showPreviousTrack
+     remoteCommandCenter.nextTrackCommand.isEnabled = showNextTrack
+     remoteCommandCenter.previousTrackCommand.isEnabled = showPreviousTrack
++    remoteCommandCenter.changeShuffleModeCommand.isEnabled = options?.showShuffle ?? false
++    remoteCommandCenter.changeRepeatModeCommand.isEnabled = options?.showRepeat ?? false
++  }
++
++  func updateTransport(
++    shuffleEnabled: Bool,
++    repeatMode: String,
++    durationSeconds: Double,
++    positionOffsetSeconds: Double
++  ) {
++    performOnMain {
++      self.injectedDuration = durationSeconds
++      self.positionOffset = positionOffsetSeconds
++      self.applyTransport(shuffleEnabled: shuffleEnabled, repeatMode: repeatMode)
++      if let playable = self.activePlayable {
++        self.updateNowPlayingInfoOnMain(for: playable)
++      }
++    }
++  }
++
++  private func resolvedDuration(for playable: any LockScreenPlayable) -> Double {
++    if playable.duration.isFinite && playable.duration > 1 && positionOffset <= 0.05 {
++      return playable.duration
++    }
++    if injectedDuration > 1 {
++      return injectedDuration
++    }
++    return playable.duration.isFinite ? playable.duration : 0
++  }
++
++  private func resolvedElapsed(for playable: any LockScreenPlayable) -> Double {
++    let elapsed = max(0, playable.currentTime) + (positionOffset > 0.05 ? positionOffset : 0)
++    let duration = resolvedDuration(for: playable)
++    if duration > 1 {
++      return min(elapsed, duration)
++    }
++    return elapsed
++  }
++
++  private func applyTransport(shuffleEnabled: Bool, repeatMode: String) {
++    remoteCommandCenter.changeShuffleModeCommand.currentShuffleType = shuffleEnabled ? .items : .off
++    switch repeatMode {
++    case "one":
++      remoteCommandCenter.changeRepeatModeCommand.currentRepeatType = .one
++    case "all":
++      remoteCommandCenter.changeRepeatModeCommand.currentRepeatType = .all
++    default:
++      remoteCommandCenter.changeRepeatModeCommand.currentRepeatType = .off
++    }
+   }
+ 
+   private func removeRemoteCommandTargets() {
+@@ -428,6 +528,8 @@ class MediaController {
+     remoteCommandCenter.skipBackwardCommand.isEnabled = false
+     remoteCommandCenter.nextTrackCommand.isEnabled = false
+     remoteCommandCenter.previousTrackCommand.isEnabled = false
++    remoteCommandCenter.changeShuffleModeCommand.isEnabled = false
++    remoteCommandCenter.changeRepeatModeCommand.isEnabled = false
+ 
+     removeRemoteCommandTargets()
+   }
+diff --git a/node_modules/expo-audio/ios/AudioPlayer.swift b/node_modules/expo-audio/ios/AudioPlayer.swift
+--- a/node_modules/expo-audio/ios/AudioPlayer.swift
++++ b/node_modules/expo-audio/ios/AudioPlayer.swift
+@@ -82,6 +82,34 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
+     ref
+   }
+ 
++  var supportsNextTrack: Bool {
++    true
++  }
++
++  var supportsPreviousTrack: Bool {
++    true
++  }
++
++  func nextTrack() {
++    emit(event: "onRemoteNextTrack")
++  }
++
++  func previousTrack() {
++    emit(event: "onRemotePreviousTrack")
++  }
++
++  func remoteSeek(position: Double, nativeDidSeek: Bool) {
++    emit(event: "onRemoteSeek", payload: ["position": position, "perform": nativeDidSeek ? 0.0 : 1.0])
++  }
++
++  func remoteShuffle(enabled: Bool) {
++    emit(event: "onRemoteShuffle", payload: ["enabled": enabled])
++  }
++
++  func remoteRepeat(mode: String) {
++    emit(event: "onRemoteRepeat", payload: ["mode": mode])
++  }
++
+   var currentOffsetFromLive: Double? {
+     // currentDate() blocks until the item has loaded, and a still-loading item looks live too.
+     guard let item = ref.currentItem, item.status == .readyToPlay, item.duration.isIndefinite,
+diff --git a/node_modules/expo-audio/ios/AudioModule.swift b/node_modules/expo-audio/ios/AudioModule.swift
+--- a/node_modules/expo-audio/ios/AudioModule.swift
++++ b/node_modules/expo-audio/ios/AudioModule.swift
+@@ -288,6 +288,29 @@ public class AudioModule: Module {
+         }
+       }
+ 
++      Function("updateLockScreenTransport") {
++        (
++          player: AudioPlayer,
++          shuffleEnabled: Bool,
++          repeatMode: String,
++          durationMs: Double,
++          positionOffsetMs: Double,
++          accentColor: String,
++          iconColor: String,
++          mutedColor: String
++        ) in
++        guard player.isActiveForLockScreen else { return }
++        MediaController.shared.updateTransport(
++          shuffleEnabled: shuffleEnabled,
++          repeatMode: repeatMode,
++          durationSeconds: durationMs / 1000,
++          positionOffsetSeconds: positionOffsetMs / 1000
++        )
++        _ = accentColor
++        _ = iconColor
++        _ = mutedColor
++      }
++
+       Function("clearLockScreenControls") { (player: AudioPlayer) in
+         if player.isActiveForLockScreen {
+           player.metadata = nil

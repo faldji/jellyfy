@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { authorizationHeader } from '@/api/client';
@@ -18,13 +18,16 @@ import { HorizontalRail, Section } from '@/components/Section';
 import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { spacing } from '@/constants/theme';
+import { watchDownload } from '@/lib/download';
 import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay, hrefForItem } from '@/lib/navigation';
 import { rankPopularTracks, sortAlbumsLatest } from '@/lib/popular-tracks';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
 import { useAuth } from '@/store/auth';
+import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
+import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
 
 export default function ArtistScreen() {
@@ -51,6 +54,7 @@ export default function ArtistScreen() {
   const fansAlsoLike = useFansAlsoLike(id);
   const playItems = usePlayer((s) => s.playItems);
   const playItem = usePlayer((s) => s.playItem);
+  const toast = useToast((s) => s.show);
   const actions = useTrackActions();
   const catalogSongs = useMemo(
     () => catalog.data?.pages.flatMap((page) => page.items ?? []) ?? [],
@@ -129,6 +133,14 @@ export default function ArtistScreen() {
           accessibilityLabel="Start radio"
           onPress={() => id && router.push({ pathname: '/radio/[id]', params: { id } })}
         />
+        {Platform.OS === 'web' || !artist.data ? null : (
+          <IconButton
+            name="download-outline"
+            color={c.textSub}
+            accessibilityLabel="Download songs"
+            onPress={() => watchDownload(useDownloads.getState().downloadCollection(artist.data!), toast)}
+          />
+        )}
         <View style={{ flex: 1 }} />
         <IconButton
           name="shuffle"

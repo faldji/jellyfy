@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { musicScope, useInfiniteItems, useMusicParent } from '@/api/hooks';
 import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
+import { IconButton } from '@/components/IconButton';
 import { CoverPlayDisc } from '@/components/CoverActions';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { LikedCover } from '@/components/LikedCover';
@@ -13,7 +14,10 @@ import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { spacing } from '@/constants/theme';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
+import { watchDownload } from '@/lib/download';
+import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
+import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
 
 export default function LikesTab() {
@@ -36,6 +40,7 @@ export default function LikesTab() {
     [liked.data]
   );
   const playItems = usePlayer((s) => s.playItems);
+  const toast = useToast((s) => s.show);
   const actions = useTrackActions();
   const collection = useCollectionPlayback('likes', items);
   const bottomPad = useNowPlayingPadding();
@@ -62,7 +67,17 @@ export default function LikesTab() {
                   onPlay={collection.play}
                 />
               </View>
-              <Text style={[styles.title, { color: c.text }]}>Liked Songs</Text>
+              <View style={styles.titleRow}>
+                <Text style={[styles.title, { color: c.text }]}>Liked Songs</Text>
+                {Platform.OS === 'web' ? null : (
+                  <IconButton
+                    name="download-outline"
+                    color={c.text}
+                    accessibilityLabel="Download liked songs"
+                    onPress={() => watchDownload(useDownloads.getState().downloadLiked(), toast)}
+                  />
+                )}
+              </View>
             </View>
             <CollectionActions
               playing={collection.playing}
@@ -87,7 +102,7 @@ export default function LikesTab() {
           )
         }
         ListFooterComponent={
-          liked.isFetchingNextPage ? <ActivityIndicator color={c.text} style={{ marginVertical: 16 }} /> : null
+          liked.isFetchingNextPage ? <ActivityIndicator color={c.text} style={{ marginVertical: 16 }} /> : undefined
         }
       />
       <ActionSheet
@@ -102,5 +117,6 @@ export default function LikesTab() {
 
 const styles = StyleSheet.create({
   head: { paddingHorizontal: spacing.lg, marginTop: 8, marginBottom: 8, gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 32, fontWeight: '900' },
 });

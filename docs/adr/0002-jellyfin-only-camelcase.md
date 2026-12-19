@@ -5,7 +5,7 @@
 
 ## Context
 
-This app talks to one Jellyfin 10.12 server.
+This app talks to one Jellyfin 12.4 server.
 
 ## Decision
 

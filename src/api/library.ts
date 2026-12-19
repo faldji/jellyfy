@@ -43,7 +43,7 @@ async function tryQuery(
 /**
  * Library Artists tab. Live Jellyfin returns [] for
  * GET /Artists/AlbumArtists?includeItemTypes=MusicArtist because that filter
- * is applied to albums (none are MusicArtist). Same for DatePlayed on some 10.11/10.12 servers.
+ * is applied to albums (none are MusicArtist). Same for DatePlayed on some servers.
  */
 export async function fetchLibraryArtists(
   api: JellyfinApi,
