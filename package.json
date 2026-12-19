@@ -46,7 +46,9 @@
   },
   "expo": {
     "autolinking": {
-      "buildFromSource": ["expo-audio"]
+      "android": {
+        "exclude": ["expo-audio"]
+      }
     }
   },
   "scripts": {

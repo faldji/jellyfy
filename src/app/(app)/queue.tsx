@@ -12,6 +12,9 @@ import { closeOverlay } from '@/lib/navigation';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
+// The chevrons sit against each other. Side slop makes Move up fire Move down.
+const queueNudgeSlop = { top: 12, bottom: 12, left: 0, right: 0 };
+
 export default function QueueScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -73,6 +76,7 @@ export default function QueueScreen() {
                     color={c.textSub}
                     accessibilityLabel="Move up"
                     disabled={i === 0}
+                    hitSlop={queueNudgeSlop}
                     onPress={() => move(realIndex, realIndex - 1)}
                   />
                   <IconButton
@@ -81,6 +85,7 @@ export default function QueueScreen() {
                     color={c.textSub}
                     accessibilityLabel="Move down"
                     disabled={realIndex >= queue.length - 1}
+                    hitSlop={queueNudgeSlop}
                     onPress={() => move(realIndex, realIndex + 1)}
                   />
                   <Pressable

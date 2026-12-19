@@ -20,6 +20,7 @@ type PlayerState = PlaybackSnapshot & {
   seek: (seconds: number) => Promise<void>;
   toggleShuffle: () => Promise<void>;
   cycleRepeat: () => void;
+  cyclePlaybackSpeed: () => void;
   removeAt: (index: number) => void;
   move: (from: number, to: number) => void;
   updateItem: (item: BaseItem) => void;
@@ -43,6 +44,7 @@ export const usePlayer = create<PlayerState>(() => ({
   seek: (seconds) => playback.seek(seconds),
   toggleShuffle: () => playback.toggleShuffle(),
   cycleRepeat: () => playback.cycleRepeat(),
+  cyclePlaybackSpeed: () => playback.cyclePlaybackSpeed(),
   removeAt: (index) => playback.removeAt(index),
   move: (from, to) => playback.move(from, to),
   updateItem: (item) => playback.updateItem(item),

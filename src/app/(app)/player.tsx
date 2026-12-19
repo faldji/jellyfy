@@ -138,6 +138,8 @@ export default function PlayerScreen() {
   const bufferedStart = usePlayer((s) => s.bufferedStart);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
+  const playbackSpeed = usePlayer((s) => s.playbackSpeed);
+  const cyclePlaybackSpeed = usePlayer((s) => s.cyclePlaybackSpeed);
   const error = usePlayer((s) => s.error);
   const togglePlay = usePlayer((s) => s.togglePlay);
   const previous = usePlayer((s) => s.previous);
@@ -155,7 +157,7 @@ export default function PlayerScreen() {
   const wrap = repeat === 'all';
   const prevIndex = current ? neighborIndex(index, queue.length, -1, wrap) : null;
   const nextIndex = current ? neighborIndex(index, queue.length, 1, wrap) : null;
-  const canNext = nextIndex != null || Boolean(continueWithSr);
+  const canNext = repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
   const liked = Boolean(current?.userData?.isFavorite);
   const artistId = current?.artistItems?.[0]?.id ?? current?.albumArtists?.[0]?.id;
   const source = current ? playingFrom(contextId, current) : null;
@@ -197,6 +199,11 @@ export default function PlayerScreen() {
   };
   const goNextTrack = () => {
     bumpSkip();
+    // Repeat one replays the current item. A lock-screen next still skips.
+    if (repeat === 'one') {
+      void next();
+      return;
+    }
     if (nextIndex != null) {
       void skipTo(nextIndex);
       return;
@@ -441,6 +448,13 @@ export default function PlayerScreen() {
             </Text>
           </View>
         </Pressable>
+        <Pressable
+          onPress={() => cyclePlaybackSpeed()}
+          accessibilityRole="button"
+          accessibilityLabel={`Playback speed ${playbackSpeed}×`}
+          style={styles.speed}>
+          <Text style={[styles.speedText, { color: playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
+        </Pressable>
         <View>
           <IconButton
             name={repeat === 'one' ? 'repeat' : 'repeat'}
@@ -591,6 +605,8 @@ const styles = StyleSheet.create({
   },
   deviceName: { fontSize: 13, fontWeight: '700' },
   deviceSub: { fontSize: 11, marginTop: 1 },
+  speed: { minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  speedText: { fontSize: 13, fontWeight: '800' },
   emptyTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 64 },
   emptySub: { fontSize: 15, textAlign: 'center', marginTop: 8 },
   emptyBtn: {

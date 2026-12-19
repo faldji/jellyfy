@@ -1,0 +1,202 @@
+import type { RepeatModeUi } from '@/playback/engine-types';
+
+/**
+ * Pure decisions for the Android client.
+ * Media3 owns the playlist. These functions only say which command to send
+ * and which Smart Recommendations side effects a native event implies.
+ * Jellyfin session reporting is not decided here. The native service posts it.
+ */
+
+export type NativeReason =
+  | 'position'
+  | 'state'
+  | 'queue'
+  | 'track'
+  | 'seek'
+  | 'error'
+  | 'replay'
+  | 'session'
+  | 'ended';
+
+export type NativeQueueMeta = {
+  queueItemId: string;
+  sourceIndex: number;
+  itemId: string;
+  title: string;
+  artist: string;
+  album: string;
+  artworkUri: string | null;
+  durationMs: number;
+};
+
+export type NativeEvent = {
+  queueItemIds: string[];
+  index: number;
+  positionMs: number;
+  durationMs: number;
+  bufferedPositionMs: number;
+  bufferedStartMs: number;
+  playing: boolean;
+  buffering: boolean;
+  shuffle: boolean;
+  repeat: RepeatModeUi;
+  speed: number;
+  error: string | null;
+  authExpired: boolean;
+  playSessionId: string | null;
+  itemId: string | null;
+  ended: boolean;
+  generation: number;
+  reason: NativeReason;
+  naturalEnd: boolean;
+  revision: number;
+  items?: NativeQueueMeta[];
+};
+
+export type SrEffect =
+  | { type: 'leave'; trackId: string; positionMs: number; durationMs: number; naturalEnd: boolean }
+  | { type: 'start'; trackId: string; positionMs: number; durationMs: number }
+  | { type: 'pause'; trackId: string; positionMs: number; durationMs: number }
+  | { type: 'resume'; trackId: string; positionMs: number; durationMs: number }
+  | { type: 'replay'; trackId: string; positionMs: number; durationMs: number }
+  | { type: 'extend' }
+  | { type: 'unauthorized' };
+
+export type VisitState = {
+  /** Play-order queue item ids last accepted from native or from a local command. */
+  queueItemIds: string[];
+  index: number;
+  itemId: string | null;
+  positionMs: number;
+  durationMs: number;
+  playing: boolean;
+  playSessionId: string | null;
+  generation: number;
+  revision: number;
+  /** SR extend already requested for this end-of-queue. */
+  extended: boolean;
+  /** Logout already requested for this auth failure. */
+  authNotified: boolean;
+};
+
+export function idleVisit(): VisitState {
+  return {
+    queueItemIds: [],
+    index: -1,
+    itemId: null,
+    positionMs: 0,
+    durationMs: 0,
+    playing: false,
+    playSessionId: null,
+    generation: 0,
+    revision: -1,
+    extended: false,
+    authNotified: false,
+  };
+}
+
+/** In-app Next replays when repeat-one is on. Lock-screen Next always skips. */
+export function planNext(repeat: RepeatModeUi): 'replay' | 'skip' {
+  return repeat === 'one' ? 'replay' : 'skip';
+}
+
+export function planUserNext(): 'skip' {
+  return 'skip';
+}
+
+/** A living native playlist wins over a cold JavaScript restore. */
+export function shouldAdoptNativeQueue(nativeItemCount: number): boolean {
+  return nativeItemCount > 0;
+}
+
+export function shouldPushRestoredQueue(nativeItemCount: number, localItemCount: number): boolean {
+  return nativeItemCount === 0 && localItemCount > 0;
+}
+
+/**
+ * Ignore a stale event from an older playlist generation or an older revision
+ * of the generation we already applied. A newer generation always wins, even
+ * when the service restarted and its revision counter went back to zero.
+ */
+export function isStaleNativeEvent(state: VisitState, event: NativeEvent): boolean {
+  if (event.generation < state.generation) return true;
+  if (event.generation === state.generation && event.revision <= state.revision) return true;
+  return false;
+}
+
+export function reduceNativeEvent(state: VisitState, event: NativeEvent): { state: VisitState; effects: SrEffect[] } {
+  if (isStaleNativeEvent(state, event)) return { state, effects: [] };
+
+  const effects: SrEffect[] = [];
+  const previousId = state.itemId;
+  const previousSession = state.playSessionId;
+  const sessionChanged = event.playSessionId !== previousSession && event.playSessionId != null;
+
+  const sessionCleared = previousSession != null && event.playSessionId == null;
+  if ((event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
+    effects.push({
+      type: 'leave',
+      trackId: previousId,
+      positionMs: state.positionMs,
+      durationMs: state.durationMs,
+      naturalEnd: event.naturalEnd,
+    });
+  }
+
+  if (event.reason === 'replay' && event.itemId) {
+    effects.push({
+      type: 'replay',
+      trackId: event.itemId,
+      positionMs: 0,
+      durationMs: event.durationMs,
+    });
+  }
+
+  if (event.reason === 'state' && state.playing !== event.playing && event.itemId && !sessionChanged) {
+    effects.push({
+      type: event.playing ? 'resume' : 'pause',
+      trackId: event.itemId,
+      positionMs: event.positionMs,
+      durationMs: event.durationMs,
+    });
+  }
+
+  if ((event.reason === 'track' || event.reason === 'queue') && event.playing && event.itemId && sessionChanged) {
+    effects.push({
+      type: 'start',
+      trackId: event.itemId,
+      positionMs: event.positionMs,
+      durationMs: event.durationMs,
+    });
+  }
+
+  let extended = event.reason === 'track' || event.reason === 'queue' ? false : state.extended;
+  if (event.reason === 'ended' && event.ended && !extended) {
+    effects.push({ type: 'extend' });
+    extended = true;
+  }
+
+  let authNotified = state.authNotified;
+  if (event.authExpired && !authNotified) {
+    effects.push({ type: 'unauthorized' });
+    authNotified = true;
+  }
+  if (!event.authExpired) authNotified = false;
+
+  return {
+    state: {
+      queueItemIds: event.queueItemIds,
+      index: event.index,
+      itemId: event.itemId,
+      positionMs: event.positionMs,
+      durationMs: event.durationMs,
+      playing: event.playing,
+      playSessionId: event.playSessionId,
+      generation: event.generation,
+      revision: event.revision,
+      extended,
+      authNotified,
+    },
+    effects,
+  };
+}
