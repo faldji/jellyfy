@@ -59,6 +59,7 @@ import {
   pumpIntoMediaSource,
   revokeMediaSourceUrl,
 } from '@/playback/web-source';
+import { clampPlaybackSpeed, cyclePlaybackSpeed as nextPlaybackSpeed } from '@/playback/engine-types';
 import { useDownloads } from '@/store/downloads';
 import { useRecents } from '@/store/recents';
 import { useSettings } from '@/store/settings';
@@ -100,6 +101,8 @@ export type PlaybackSnapshot = {
   bufferedStart: number;
   shuffle: boolean;
   repeat: RepeatModeUi;
+  /** 1 is normal speed. The native player owns the clock. */
+  playbackSpeed: number;
   contextId: string | null;
   continueWithSr: boolean;
   preparing: boolean;
@@ -120,6 +123,7 @@ const emptySnapshot: PlaybackSnapshot = {
   bufferedStart: 0,
   shuffle: false,
   repeat: 'off',
+  playbackSpeed: 1,
   contextId: null,
   continueWithSr: false,
   preparing: false,
@@ -135,6 +139,7 @@ type PersistedPlayback = {
   index: number;
   shuffle: boolean;
   repeat: RepeatModeUi;
+  playbackSpeed?: number;
   position: number;
   contextId?: string | null;
   continueWithSr?: boolean;
@@ -224,6 +229,7 @@ export class PlaybackEngine {
   private index = -1;
   private shuffle = false;
   private repeat: RepeatModeUi = 'off';
+  private playbackSpeed = 1;
   private playSessionId: string | null = null;
   private lastProgressAt = 0;
   private lastProgressPostAt = 0;
@@ -334,6 +340,7 @@ export class PlaybackEngine {
       bufferedStart: this.displayBufferedStart(),
       shuffle: this.shuffle,
       repeat: this.repeat,
+      playbackSpeed: this.playbackSpeed,
       contextId: this.contextId,
       continueWithSr: this.continueWithSr,
       error: this.error,
@@ -385,6 +392,7 @@ export class PlaybackEngine {
       preferredForwardBufferDuration: 600,
     });
     this.player.loop = false;
+    this.applyPlaybackSpeed();
 
     this.unsub = this.player.addListener('playbackStatusUpdate', (status) => {
       this.onStatus(status);
@@ -455,6 +463,8 @@ export class PlaybackEngine {
     this.index = -1;
     this.shuffle = false;
     this.repeat = 'off';
+    this.playbackSpeed = 1;
+    this.applyPlaybackSpeed();
     this.startOffset = 0;
     this.pendingSeek = 0;
     this.restorePosition = 0;
@@ -1193,6 +1203,25 @@ export class PlaybackEngine {
 
   cycleRepeat() {
     this.setRepeat(cycleRepeatMode(this.repeat));
+  }
+
+  setPlaybackSpeed(speed: number) {
+    this.playbackSpeed = clampPlaybackSpeed(speed);
+    this.applyPlaybackSpeed();
+    this.emit();
+  }
+
+  cyclePlaybackSpeed() {
+    this.setPlaybackSpeed(nextPlaybackSpeed(this.playbackSpeed));
+  }
+
+  private applyPlaybackSpeed() {
+    const player = this.player as (AudioPlayer & { setPlaybackRate?: (rate: number) => void }) | null;
+    try {
+      player?.setPlaybackRate?.(this.playbackSpeed);
+    } catch {
+      // The expo player treats speed as best-effort.
+    }
   }
 
   removeAt(index: number) {
@@ -2066,6 +2095,7 @@ export class PlaybackEngine {
       index: this.index,
       shuffle: this.shuffle,
       repeat: this.repeat,
+      playbackSpeed: this.playbackSpeed,
       position: this.displayPosition(),
       contextId: this.contextId,
       continueWithSr: this.continueWithSr,
@@ -2102,6 +2132,7 @@ export class PlaybackEngine {
       this.index = Math.max(0, Math.min(saved.index ?? 0, this.order.length - 1));
       this.shuffle = Boolean(saved.shuffle);
       this.repeat = saved.repeat === 'all' || saved.repeat === 'one' ? saved.repeat : 'off';
+      this.playbackSpeed = clampPlaybackSpeed(saved.playbackSpeed ?? 1);
       const duration = ticksToSeconds(this.currentItem()?.runTimeTicks);
       const position = Math.max(0, saved.position ?? 0);
       this.restorePosition = duration > 0 && position > duration - 2 ? 0 : position;

@@ -90,7 +90,7 @@ export function MiniPlayer() {
   const nextIndex = neighborIndex(index, queue.length, 1, wrap);
   const prevItem = prevIndex != null ? queue[prevIndex] : null;
   const nextItem = nextIndex != null ? queue[nextIndex] : null;
-  const canNext = nextIndex != null || Boolean(continueWithSr);
+  const canNext = repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
 
   useEffect(() => {
     canPrevSv.value = prevIndex != null ? 1 : 0;
@@ -110,6 +110,11 @@ export function MiniPlayer() {
   };
   const goNext = () => {
     bumpSkip();
+    // Repeat one replays the current item. A lock-screen next still skips.
+    if (repeat === 'one') {
+      void next();
+      return;
+    }
     if (nextIndex != null) {
       void skipTo(nextIndex);
       return;

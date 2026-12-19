@@ -46,7 +46,11 @@ export function PlaybackHost() {
     let cancelled = false;
     (async () => {
       void useDownloads.getState().pruneMissing();
-      await playback.attach(session);
+      try {
+        await playback.attach(session);
+      } catch {
+        // The engine keeps the failure on the player. Library loading continues.
+      }
       if (cancelled) return;
       try {
         await adoptRemoteIfIdle(session);

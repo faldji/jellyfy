@@ -27,7 +27,7 @@ npm run typecheck
 npx expo start
 ```
 
-Scan the QR code with Expo Go to browse UI. **Background playback and lock-screen controls need a development build**, not Expo Go. Next, previous, shuffle, repeat, and the timed seek bar come from `patches/expo-audio+57.0.5.patch`, applied on `npm install`. Android compiles that module from source (`expo.autolinking.buildFromSource` includes `expo-audio`). The precompiled package ignores the patch. Rebuild after pulling it:
+Scan the QR code with Expo Go to browse UI. **Background playback and lock-screen controls need a development build**, not Expo Go. Android playback is Media3 (`modules/jellyfy-playback`, see `docs/playback-android.md`). iOS lock-screen next, previous, shuffle, repeat, and the timed seek bar come from `patches/expo-audio+57.0.5.patch`, applied on `npm install`. Rebuild after pulling it:
 
 ```bash
 npx expo run:android

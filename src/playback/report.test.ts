@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPlayingBody } from '@/playback/report';
+import { buildPlayingBody, shouldSendProgress } from '@/playback/report';
 
 describe('buildPlayingBody', () => {
   const base = {
@@ -37,5 +37,16 @@ describe('buildPlayingBody', () => {
     expect(progressB.itemId).toBe('b');
     expect(progressB.playSessionId).toBe('s-b');
     expect(progressB.nowPlayingQueue).toBeUndefined();
+  });
+});
+
+describe('shouldSendProgress', () => {
+  it('sends when the queue or pause changed, and drops a tick inside the gap', () => {
+    expect(shouldSendProgress({ now: 5_000, lastProgressPostAt: 0, lastPostedPaused: false, isPaused: false })).toBe(false);
+    expect(shouldSendProgress({ now: 8_000, lastProgressPostAt: 0, lastPostedPaused: false, isPaused: false })).toBe(true);
+    expect(shouldSendProgress({ now: 1_000, lastProgressPostAt: 0, lastPostedPaused: false, isPaused: true })).toBe(true);
+    expect(
+      shouldSendProgress({ now: 1_000, lastProgressPostAt: 0, lastPostedPaused: false, isPaused: false, includeQueue: true })
+    ).toBe(true);
   });
 });

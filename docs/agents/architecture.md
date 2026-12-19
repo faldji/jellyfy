@@ -16,18 +16,18 @@ Layers and import rules. Read when adding a module, crossing a layer, or changin
 | `src/theme` | Palettes + `useColors()`. The live color system. |
 | `src/constants` | `app.ts` identity, `theme.ts` spacing / radii / chrome heights |
 
-One JS runtime. Native modules (`expo-audio`, SecureStore, file system) are called directly.
+One JS runtime. iOS and web call `expo-audio`. Android calls the `JellyfyPlayback` module. SecureStore and the file system are called directly.
 
 ## Builds
 
 | Target | Command | Notes |
 |--------|---------|-------|
 | Metro | `npm start` | Expo Go: in-app play only. No background audio or lock screen |
-| Android | `npx expo run:android` | Background audio + lock screen. `expo-audio` is compiled from the patched source |
+| Android | `npx expo run:android` | Media3 `PlaybackService`. `expo-audio` is not linked. See `docs/playback-android.md` |
 | iOS | `npx expo run:ios` | macOS + Xcode |
 | Web | `npx expo start --web` | In-page playback. CORS on the server. No downloads, no lock screen. |
 
-Background playback needs a development build, not Expo Go. Lock-screen transport beyond play/pause is `patches/expo-audio+57.0.5.patch`. See ADR-0001 and `docs/agents/playback.md`.
+Background playback needs a development build, not Expo Go. Android lock-screen transport is Media3 (ADR-0008). The iOS patch is `patches/expo-audio+57.0.5.patch`. See `docs/agents/playback.md`.
 
 ## Alias
 

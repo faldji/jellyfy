@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import type { ComponentProps } from 'react';
-import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useColors } from '@/theme/useColors';
 
@@ -12,7 +12,7 @@ type Props = {
   size?: number;
   color?: string;
   onPress?: () => void;
-  hitSlop?: number;
+  hitSlop?: number | Insets;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel: string;
   disabled?: boolean;

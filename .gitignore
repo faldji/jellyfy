@@ -10,6 +10,8 @@ expo-env.d.ts
 # generated native folders
 /ios
 /android
+modules/**/build/
+modules/**/.gradle/
 .kotlin/
 *.orig.*
 *.jks

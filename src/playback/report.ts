@@ -2,6 +2,22 @@ import type { PlaybackOrder, PlaybackStartInfo, PlayMethod, RepeatMode } from '@
 
 export type PlayingReportKind = 'start' | 'progress';
 
+/** Periodic progress is dropped inside this window unless pause or the queue changed. */
+export const PROGRESS_MIN_GAP_MS = 8_000;
+
+export function shouldSendProgress(input: {
+  now: number;
+  lastProgressPostAt: number;
+  lastPostedPaused: boolean | null;
+  isPaused: boolean;
+  includeQueue?: boolean;
+  minGapMs?: number;
+}): boolean {
+  if (input.includeQueue) return true;
+  if (input.lastPostedPaused !== input.isPaused) return true;
+  return input.now - input.lastProgressPostAt >= (input.minGapMs ?? PROGRESS_MIN_GAP_MS);
+}
+
 export function buildPlayingBody(input: {
   kind: PlayingReportKind;
   itemId: string;

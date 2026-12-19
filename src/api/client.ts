@@ -110,6 +110,11 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
   unauthorizedHandler = handler;
 }
 
+/** Native playback calls this when Jellyfin rejects the stream or a progress post. */
+export function notifyUnauthorized() {
+  unauthorizedHandler?.();
+}
+
 export { waitOrAbort } from '@/api/shared-get';
 
 /** Transient browser/network drops. Abort is never retried. Backoff is bounded. */

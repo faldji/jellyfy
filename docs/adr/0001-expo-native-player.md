@@ -20,4 +20,4 @@ No Play Store / App Store signing in this repo.
 - Agents must read Expo v57 docs, not generic React Native patterns.
 - Import rules are layer-based (`app` / `api` / `playback` / `store`).
 - Web stream and download behavior will always be a subset of native.
-- Lock-screen next, previous, shuffle, repeat, and the timed seek bar are `patches/expo-audio+57.0.5.patch`, compiled from source. Do not add a second player.
+- iOS lock-screen next, previous, shuffle, repeat, and the timed seek bar are `patches/expo-audio+57.0.5.patch`. Android playback is Media3. See ADR-0008. Do not put a second player on the same platform.
