@@ -65,12 +65,14 @@ export function srBaseUrl(): string {
 
 function rememberRecommendations(payload: SrRecommendationResponse) {
   payload.recommendations.forEach((item, position) => {
-    recByTrack.set(item.trackId, { requestId: payload.requestId, position });
+    const trackId = normId(item.trackId);
+    if (!trackId) return;
+    recByTrack.set(trackId, { requestId: payload.requestId, position });
   });
 }
 
 export function recommendationRef(trackId: string): { requestId: string; position: number } | undefined {
-  return recByTrack.get(trackId);
+  return recByTrack.get(normId(trackId));
 }
 
 async function srFetch<T>(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | undefined> } = {}): Promise<T> {
