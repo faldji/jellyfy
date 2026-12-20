@@ -15,6 +15,8 @@ type SettingsState = {
   lastUsername: string;
   srEnabled: boolean;
   srBaseUrl: string;
+  /** When on, Now playing can list other clients. Off skips that request. */
+  remoteControlEnabled: boolean;
   setQuality: (quality: StreamQuality) => void;
   setThemeId: (themeId: ThemeId) => void;
   setAccentId: (accentId: AccentId) => void;
@@ -22,6 +24,7 @@ type SettingsState = {
   rememberLogin: (serverUrl: string, username: string) => void;
   setSrEnabled: (srEnabled: boolean) => void;
   setSrBaseUrl: (srBaseUrl: string) => void;
+  setRemoteControlEnabled: (remoteControlEnabled: boolean) => void;
 };
 
 export const useSettings = create<SettingsState>()(
@@ -35,6 +38,7 @@ export const useSettings = create<SettingsState>()(
       lastUsername: '',
       srEnabled: false,
       srBaseUrl: '',
+      remoteControlEnabled: false,
       setQuality: (quality) => set({ quality }),
       setThemeId: (themeId) => set({ themeId }),
       setAccentId: (accentId) => set({ accentId }),
@@ -42,10 +46,11 @@ export const useSettings = create<SettingsState>()(
       rememberLogin: (serverUrl, username) => set({ lastServerUrl: serverUrl, lastUsername: username }),
       setSrEnabled: (srEnabled) => set({ srEnabled }),
       setSrBaseUrl: (srBaseUrl) => set({ srBaseUrl }),
+      setRemoteControlEnabled: (remoteControlEnabled) => set({ remoteControlEnabled }),
     }),
     {
       name: 'jellyfy.settings',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => AsyncStorage),
       migrate: (persisted, version) => {
         const saved = { ...((persisted ?? {}) as Partial<SettingsState>) };
@@ -53,6 +58,7 @@ export const useSettings = create<SettingsState>()(
           if (saved.quality === 'high') saved.quality = 'original';
           if (saved.themeId === 'dark') saved.themeId = 'system';
         }
+        if (version < 3) saved.remoteControlEnabled = false;
         return saved;
       },
       partialize: (state) => ({
@@ -64,6 +70,7 @@ export const useSettings = create<SettingsState>()(
         lastUsername: state.lastUsername,
         srEnabled: Boolean(state.srEnabled),
         srBaseUrl: state.srBaseUrl ?? '',
+        remoteControlEnabled: Boolean(state.remoteControlEnabled),
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SettingsState>;
@@ -72,8 +79,10 @@ export const useSettings = create<SettingsState>()(
           ...saved,
           srEnabled: Boolean(saved.srEnabled),
           srBaseUrl: typeof saved.srBaseUrl === 'string' ? saved.srBaseUrl : current.srBaseUrl,
+          remoteControlEnabled: Boolean(saved.remoteControlEnabled),
           setSrEnabled: current.setSrEnabled,
           setSrBaseUrl: current.setSrBaseUrl,
+          setRemoteControlEnabled: current.setRemoteControlEnabled,
           rememberLogin: current.rememberLogin,
         };
       },

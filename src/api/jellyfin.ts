@@ -9,6 +9,7 @@ import type {
   PlaybackStartInfo,
   CreatePlaylistDto,
   PlaybackStopInfo,
+  PlayCommand,
   PlaystateCommand,
   PlaylistCreationResult,
   UpdatePlaylistDto,
@@ -236,6 +237,18 @@ export function createApi(session: Session) {
       query?: { seekPositionTicks?: number; controllingUserId?: string }
     ) {
       return send<void>(`/Sessions/${sessionId}/Playing/${command}`, 'POST', undefined, query);
+    },
+
+    playOnSession(
+      sessionId: string,
+      query: {
+        playCommand: PlayCommand;
+        itemIds: string[];
+        startIndex: number;
+        startPositionTicks: number;
+      },
+    ) {
+      return send<void>(`/Sessions/${sessionId}/Playing`, 'POST', undefined, query);
     },
 
     reportPlaying(info: PlaybackStartInfo) {

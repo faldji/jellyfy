@@ -44,6 +44,8 @@ export default function SettingsScreen() {
   const srBaseUrl = useSettings((s) => s.srBaseUrl);
   const setSrEnabled = useSettings((s) => s.setSrEnabled);
   const setSrBaseUrl = useSettings((s) => s.setSrBaseUrl);
+  const remoteControlEnabled = useSettings((s) => s.remoteControlEnabled);
+  const setRemoteControlEnabled = useSettings((s) => s.setRemoteControlEnabled);
   const bottomPad = useNowPlayingPadding();
 
   return (
@@ -153,6 +155,30 @@ export default function SettingsScreen() {
         placeholderTextColor={c.textMuted}
         style={[styles.urlInput, { backgroundColor: c.elevate, color: c.text }]}
       />
+
+      <Text style={[styles.section, { color: c.textSub }]}>Play on another device</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>
+        Send the current queue to another Jellyfin client. Off asks the server nothing.
+      </Text>
+      <Pressable
+        style={[styles.option, { borderBottomColor: c.hairline }]}
+        onPress={() => setRemoteControlEnabled(!remoteControlEnabled)}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.rowTitle, { color: c.text }]}>Play on another device</Text>
+          <Text style={[styles.hint, { color: c.textSub }]}>
+            {remoteControlEnabled ? 'Asks only when the device list is opened' : 'Disabled'}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.radio,
+            {
+              borderColor: remoteControlEnabled ? c.accent : c.textMuted,
+              backgroundColor: remoteControlEnabled ? c.accent : 'transparent',
+            },
+          ]}
+        />
+      </Pressable>
 
       <Text style={[styles.section, { color: c.textSub }]}>Home</Text>
       <HomeLayoutEditor />

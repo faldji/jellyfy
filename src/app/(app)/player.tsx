@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -22,9 +22,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { BaseItem } from '@/api/types';
+import type { BaseItem, SessionInfo } from '@/api/types';
 import { useFavoriteMutation } from '@/api/hooks';
-import { ActionSheet } from '@/components/ActionSheet';
+import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
 import { IconButton } from '@/components/IconButton';
 import { LyricsCard } from '@/components/LyricsCard';
@@ -38,6 +38,7 @@ import { artistLine } from '@/lib/format';
 import { colorFromId } from '@/lib/hash-color';
 import { closeOverlay } from '@/lib/navigation';
 import { neighborIndex } from '@/lib/queue';
+import { sessionDeviceLabel } from '@/playback/device-target';
 import { usePlayer } from '@/store/player';
 import { useSettings } from '@/store/settings';
 import { useColors } from '@/theme/useColors';
@@ -150,9 +151,13 @@ export default function PlayerScreen() {
   const toggleShuffle = usePlayer((s) => s.toggleShuffle);
   const cycleRepeat = usePlayer((s) => s.cycleRepeat);
   const quality = useSettings((s) => s.quality);
+  const remoteControlEnabled = useSettings((s) => s.remoteControlEnabled);
   const favorite = useFavoriteMutation();
   const actions = useTrackActions();
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const [deviceTargets, setDeviceTargets] = useState<SessionInfo[] | null>(null);
+  const sendingDevice = useRef(false);
 
   const wrap = repeat === 'all';
   const prevIndex = current ? neighborIndex(index, queue.length, -1, wrap) : null;
@@ -162,6 +167,50 @@ export default function PlayerScreen() {
   const artistId = current?.artistItems?.[0]?.id ?? current?.albumArtists?.[0]?.id;
   const source = current ? playingFrom(contextId, current) : null;
   const device = resolveDeviceName();
+
+  useEffect(() => {
+    if (!devicesOpen || !remoteControlEnabled) return;
+    let cancelled = false;
+    setDeviceTargets(null);
+    void usePlayer
+      .getState()
+      .targetSessions()
+      .then((list) => {
+        if (!cancelled) setDeviceTargets(list);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [devicesOpen, remoteControlEnabled]);
+
+  const deviceActions = useMemo(() => {
+    if (deviceTargets == null) {
+      return [{ key: 'loading', label: 'Looking for devices…', disabled: true, onPress: () => undefined }];
+    }
+    const rows: SheetAction[] = [{ key: 'here', label: 'This phone', onPress: () => undefined }];
+    if (deviceTargets.length === 0) {
+      rows.push({ key: 'empty', label: 'No other devices', disabled: true, onPress: () => undefined });
+    }
+    for (const target of deviceTargets) {
+      const name = sessionDeviceLabel(target);
+      const track = target.nowPlayingItem?.name;
+      rows.push({
+        key: target.id ?? name,
+        label: track ? `${name} · ${track}` : name,
+        onPress: () => {
+          if (sendingDevice.current) return;
+          sendingDevice.current = true;
+          void usePlayer
+            .getState()
+            .playOnDevice(target)
+            .finally(() => {
+              sendingDevice.current = false;
+            });
+        },
+      });
+    }
+    return rows;
+  }, [deviceTargets]);
   const artSize = Math.round(Math.min(width - 64, Math.max(196, height * 0.34), 328));
   const wash = current ? colorFromId(current.id) : c.bg;
 
@@ -430,6 +479,14 @@ export default function PlayerScreen() {
           accessibilityLabel="Queue"
           onPress={() => router.push('/queue')}
         />
+        {remoteControlEnabled ? (
+          <IconButton
+            name="tv-outline"
+            color={c.textSub}
+            accessibilityLabel="Play on another device"
+            onPress={() => setDevicesOpen(true)}
+          />
+        ) : null}
       </View>
 
       <View style={styles.footer}>
@@ -480,6 +537,12 @@ export default function PlayerScreen() {
         subtitle={artistLine(actions.target ?? current)}
         actions={actions.actions}
         onClose={actions.close}
+      />
+      <ActionSheet
+        visible={remoteControlEnabled && devicesOpen}
+        title="Play on"
+        actions={deviceActions}
+        onClose={() => setDevicesOpen(false)}
       />
     </SheetSurface>
     </View>

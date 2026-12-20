@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
-import type { BaseItem } from '@/api/types';
+import type { BaseItem, SessionInfo } from '@/api/types';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
+import { loadTargetSessions, sendQueueToSession } from '@/playback/handoff';
 
 type PlayerState = PlaybackSnapshot & {
   playItems: (items: BaseItem[], startIndex?: number, options?: PlayItemsOptions) => Promise<void>;
@@ -24,6 +25,8 @@ type PlayerState = PlaybackSnapshot & {
   removeAt: (index: number) => void;
   move: (from: number, to: number) => void;
   updateItem: (item: BaseItem) => void;
+  targetSessions: () => Promise<SessionInfo[]>;
+  playOnDevice: (target: SessionInfo) => Promise<void>;
 };
 
 export const usePlayer = create<PlayerState>(() => ({
@@ -48,6 +51,8 @@ export const usePlayer = create<PlayerState>(() => ({
   removeAt: (index) => playback.removeAt(index),
   move: (from, to) => playback.move(from, to),
   updateItem: (item) => playback.updateItem(item),
+  targetSessions: () => loadTargetSessions(),
+  playOnDevice: (target) => sendQueueToSession(target),
 }));
 
 // Subscribe for the process lifetime. Do not tear this down on layout remount
