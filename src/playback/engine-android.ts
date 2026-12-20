@@ -3,7 +3,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { notifyUnauthorized, authorizationHeader } from '@/api/client';
 import { imageUrl, streamUrl, type Session } from '@/api/jellyfin';
-import { fetchSrNext, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
+import { postSrEventSafe } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
 import { artistLine, ticksToSeconds } from '@/lib/format';
 import { createPlaySessionId } from '@/lib/ids';
@@ -17,13 +17,15 @@ import {
   reduceNativeEvent,
   shouldAdoptNativeQueue,
   shouldPushRestoredQueue,
+  takeSrEffects,
   type NativeEvent,
   type NativeQueueMeta,
   type SrEffect,
   type VisitState,
 } from '@/playback/android-plan';
 import { alignRows, parseNativeEvent, resolvePlaybackTarget, syntheticItem } from '@/playback/android-queue';
-import { loadTracksForItem, loadTracksForMix } from '@/playback/catalog';
+import { loadContinuationTracks, loadTracksForItem, loadTracksForMix } from '@/playback/catalog';
+import { clampVolume, eqCommandPayload, normalizeBands, type PlaybackTone } from '@/playback/eq';
 import {
   clampPlaybackSpeed,
   cyclePlaybackSpeed as nextPlaybackSpeed,
@@ -93,6 +95,11 @@ export class AndroidPlaybackEngine {
   private shuffle = false;
   private repeat: RepeatModeUi = 'off';
   private playbackSpeed = 1;
+  private volume = 1;
+  private eqEnabled = false;
+  private eqBands = normalizeBands(undefined);
+  private toneTimer: ReturnType<typeof setTimeout> | null = null;
+  private toneUnsupported = false;
   private playing = false;
   private buffering = false;
   private preparing = false;
@@ -120,6 +127,8 @@ export class AndroidPlaybackEngine {
   private persistGen = 0;
   private lastPersistRequest = 0;
   private extending = false;
+  private heldPause: Extract<SrEffect, { type: 'pause' }> | null = null;
+  private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly port: NativePort) {}
 
@@ -493,6 +502,37 @@ export class AndroidPlaybackEngine {
     this.setPlaybackSpeed(nextPlaybackSpeed(this.playbackSpeed));
   }
 
+  setVolume(volume: number) {
+    this.volume = clampVolume(volume);
+    this.scheduleTone();
+  }
+
+  setEq(eq: PlaybackTone) {
+    this.eqEnabled = Boolean(eq.enabled);
+    this.eqBands = normalizeBands(eq.bands);
+    this.scheduleTone();
+  }
+
+  private scheduleTone() {
+    if (!this.attached || this.toneUnsupported) return;
+    if (this.toneTimer) clearTimeout(this.toneTimer);
+    this.toneTimer = setTimeout(() => {
+      this.toneTimer = null;
+      const volume = this.volume;
+      const eq = eqCommandPayload(this.eqEnabled, this.eqBands);
+      void this.runSerialized(async () => {
+        if (this.toneUnsupported || !this.attached) return;
+        try {
+          await this.port.command('volume', JSON.stringify({ volume }));
+          await this.port.command('eq', JSON.stringify(eq));
+        } catch {
+          this.toneUnsupported = true;
+          logger.warn('Playback tone was not applied');
+        }
+      });
+    }, 30);
+  }
+
   removeAt(index: number) {
     if (index < 0 || index >= this.rows.length) return;
     this.rows.splice(index, 1);
@@ -543,6 +583,7 @@ export class AndroidPlaybackEngine {
       })
     );
     this.attached = true;
+    this.scheduleTone();
     await this.requestNotifications();
     this.watchDownloads();
     if (this.listening) {
@@ -568,6 +609,7 @@ export class AndroidPlaybackEngine {
         generation: snap.generation,
         revision: snap.revision,
         extended: snap.ended,
+        started: snap.playing || snap.positionMs > 0,
         authNotified: snap.authExpired,
       };
       if (snap.authExpired) notifyUnauthorized();
@@ -603,9 +645,23 @@ export class AndroidPlaybackEngine {
     } else {
       this.emit();
     }
-    for (const effect of reduced.effects) {
+    if (this.pauseTimer) {
+      clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
+    }
+    const taken = takeSrEffects(this.heldPause, reduced.effects);
+    this.heldPause = taken.held;
+    if (this.heldPause) {
+      this.pauseTimer = setTimeout(() => {
+        this.pauseTimer = null;
+        const paused = this.heldPause;
+        this.heldPause = null;
+        if (paused) this.postSr(paused);
+      }, 800);
+    }
+    for (const effect of taken.post) {
       if (effect.type === 'unauthorized') notifyUnauthorized();
-      else if (effect.type === 'extend') void this.extendFromSr(event.naturalEnd);
+      else if (effect.type === 'extend') void this.extendFromSr(event.naturalEnd, taken.restoreIfExtendEmpty);
       else this.postSr(effect);
     }
   }
@@ -723,17 +779,28 @@ export class AndroidPlaybackEngine {
     });
   }
 
-  private async extendFromSr(naturalEnd: boolean) {
-    if (this.extending || !this.continueWithSr || !isSrEnabled() || !this.session) return;
+  private async extendFromSr(naturalEnd: boolean, heldPause: Extract<SrEffect, { type: 'pause' }> | null) {
+    if (this.extending || !this.continueWithSr || !this.session) {
+      if (heldPause) this.postSr(heldPause);
+      return;
+    }
     const current = this.rows[this.index]?.item;
-    if (!current) return;
+    if (!current) {
+      if (heldPause) this.postSr(heldPause);
+      return;
+    }
     this.extending = true;
     try {
-      const payload = await fetchSrNext(current.id, 20);
-      const tracks = await hydrateSrTracks(this.session, payload);
-      const seen = new Set(this.rows.map((row) => row.item.id));
-      const extra = tracks.filter((item) => isAudio(item) && !seen.has(item.id));
-      if (!extra.length) return;
+      const extra = await loadContinuationTracks(
+        this.session,
+        current.id,
+        this.rows.map((row) => row.item.id),
+        20,
+      );
+      if (!extra.length) {
+        if (heldPause) this.postSr(heldPause);
+        return;
+      }
       let sourceIndex = this.rows.reduce((max, row) => Math.max(max, row.sourceIndex), -1) + 1;
       const added = extra.map((item) => {
         const row: Row = { item, id: createPlaySessionId(), sourceIndex, usingLocal: false };
@@ -745,7 +812,8 @@ export class AndroidPlaybackEngine {
       await this.command('append', JSON.stringify(added.map((row) => this.entry(row, false, 0))));
       if (!naturalEnd) await this.command('skipNext', '');
     } catch {
-      // Smart Recommendations must not stop the album.
+      // The queue stays as it is. The held pause is the real stop.
+      if (heldPause) this.postSr(heldPause);
     } finally {
       this.extending = false;
     }

@@ -154,6 +154,7 @@ internal class JellyfinReporter(
           setRequestProperty("Authorization", creds.authorization)
           setRequestProperty("Accept", "application/json; profile=\"CamelCase\"")
           setRequestProperty("Content-Type", "application/json")
+          setRequestProperty("Connection", "close")
         }
         connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode

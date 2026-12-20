@@ -252,7 +252,11 @@ export default function SearchScreen() {
       </View>
 
       {enabled ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
+          contentContainerStyle={styles.chips}>
           {FILTERS.map((item) => {
             const active = filter === item.key;
             return (
@@ -338,7 +342,10 @@ export default function SearchScreen() {
           ) : null}
         </ScrollView>
       ) : filter === 'all' ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={styles.results}
+          contentContainerStyle={hasTop ? { paddingBottom: bottomPad } : styles.emptyResults}
+          keyboardShouldPersistTaps="handled">
           {loadingTop && !hasTop ? (
             <View style={{ paddingTop: 8 }}>
               {Array.from({ length: 6 }).map((_, i) => (
@@ -488,9 +495,10 @@ export default function SearchScreen() {
       ) : (
         <FlatList
           data={pagedItems}
+          style={styles.results}
           keyExtractor={(item, index) => `${item.id}-${index}`}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: bottomPad }}
+          contentContainerStyle={pagedItems.length ? { paddingBottom: bottomPad } : styles.emptyResults}
           renderItem={({ item }) => (
             <SearchResultRow
               item={item}
@@ -544,7 +552,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   searchFlex: { flex: 1 },
+  chipsScroll: { flexGrow: 0, flexShrink: 0, maxHeight: 52 },
   chips: { paddingHorizontal: spacing.lg, gap: 8, paddingBottom: 6, alignItems: 'center' },
+  results: { flex: 1 },
+  emptyResults: { paddingTop: 8, paddingBottom: 24 },
   chip: {
     borderRadius: radii.pill,
     paddingHorizontal: 16,

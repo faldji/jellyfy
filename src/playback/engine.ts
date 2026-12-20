@@ -14,7 +14,7 @@ import { fetchAlbumTracks, fetchArtistTracks, fetchPlaylistTracks } from '@/api/
 import { emitNet } from '@/api/net';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
-import { fetchSrNext, fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
+import { fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
 import type { BaseItem, PlaybackOrder, PlayMethod, RepeatMode } from '@/api/types';
 import { COLLECTION_PAGE, takeLoadedPages } from '@/api/paging';
 import { artistLine, secondsToTicks, ticksToSeconds } from '@/lib/format';
@@ -33,6 +33,7 @@ import {
   resolveUserNext,
   type CompletionGate,
 } from '@/playback/advance';
+import { loadContinuationTracks } from '@/playback/catalog';
 import { silenceHtmlAudio } from '@/playback/html-audio';
 import { bindMediaSessionTransport } from '@/playback/media-session';
 import {
@@ -59,7 +60,9 @@ import {
   pumpIntoMediaSource,
   revokeMediaSourceUrl,
 } from '@/playback/web-source';
+import { clampVolume, normalizeBands, type PlaybackTone } from '@/playback/eq';
 import { clampPlaybackSpeed, cyclePlaybackSpeed as nextPlaybackSpeed } from '@/playback/engine-types';
+import { applyWebTone, resumeWebTone } from '@/playback/web-tone';
 import { useDownloads } from '@/store/downloads';
 import { useRecents } from '@/store/recents';
 import { useSettings } from '@/store/settings';
@@ -230,6 +233,9 @@ export class PlaybackEngine {
   private shuffle = false;
   private repeat: RepeatModeUi = 'off';
   private playbackSpeed = 1;
+  private volume = 1;
+  private eqEnabled = false;
+  private eqBands = normalizeBands(undefined);
   private playSessionId: string | null = null;
   private lastProgressAt = 0;
   private lastProgressPostAt = 0;
@@ -393,6 +399,7 @@ export class PlaybackEngine {
     });
     this.player.loop = false;
     this.applyPlaybackSpeed();
+    this.applyOutput();
 
     this.unsub = this.player.addListener('playbackStatusUpdate', (status) => {
       this.onStatus(status);
@@ -691,6 +698,7 @@ export class PlaybackEngine {
     silenceHtmlAudio();
     this.player?.replace(source);
     silenceHtmlAudio(htmlMedia(this.player));
+    this.applyOutput();
   }
 
   private playAllCap() {
@@ -1027,14 +1035,16 @@ export class PlaybackEngine {
   }
 
   private async extendQueueFromSr(): Promise<boolean> {
-    if (!this.continueWithSr || !isSrEnabled() || !this.session) return false;
+    if (!this.continueWithSr || !this.session) return false;
     const current = this.currentItem();
     if (!current) return false;
     try {
-      const payload = await fetchSrNext(current.id, 20);
-      const tracks = await hydrateSrTracks(this.session, payload);
-      const seen = new Set(this.source.map((item) => item.id));
-      const extra = tracks.filter((item) => !seen.has(item.id));
+      const extra = await loadContinuationTracks(
+        this.session,
+        current.id,
+        this.source.map((item) => item.id),
+        20,
+      );
       if (!extra.length) return false;
       for (const item of extra) {
         this.source = [...this.source, item];
@@ -1144,7 +1154,10 @@ export class PlaybackEngine {
           this.lastMediaAt = Date.now();
           this.lastPos = canFileSeek ? landed : this.startOffset + landed;
           this.lastPosAt = Date.now();
-          if (resume) this.player.play();
+          if (resume) {
+            if (Platform.OS === 'web') await resumeWebTone();
+            this.player.play();
+          }
           await this.report('progress', !resume);
           this.emit();
           return;
@@ -1213,6 +1226,31 @@ export class PlaybackEngine {
 
   cyclePlaybackSpeed() {
     this.setPlaybackSpeed(nextPlaybackSpeed(this.playbackSpeed));
+  }
+
+  setVolume(volume: number) {
+    this.volume = clampVolume(volume);
+    this.applyOutput();
+  }
+
+  setEq(eq: PlaybackTone) {
+    this.eqEnabled = Boolean(eq.enabled);
+    this.eqBands = normalizeBands(eq.bands);
+    this.applyOutput();
+  }
+
+  private applyOutput() {
+    const player = this.player;
+    if (!player) return;
+    if (Platform.OS === 'web') {
+      applyWebTone(player, this.volume, { enabled: this.eqEnabled, bands: this.eqBands });
+      return;
+    }
+    try {
+      player.volume = this.volume;
+    } catch {
+      // Volume is best-effort. A browser can ignore element volume.
+    }
   }
 
   private applyPlaybackSpeed() {
@@ -1371,6 +1409,7 @@ export class PlaybackEngine {
   }
 
   private async safePlay() {
+    if (Platform.OS === 'web') await resumeWebTone();
     try {
       await Promise.resolve(this.player?.play());
     } catch (error) {

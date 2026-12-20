@@ -8,6 +8,7 @@ import {
   reduceNativeEvent,
   shouldAdoptNativeQueue,
   shouldPushRestoredQueue,
+  takeSrEffects,
   type NativeEvent,
 } from '@/playback/android-plan';
 
@@ -43,6 +44,35 @@ describe('android playback plan', () => {
     expect(planNext('all')).toBe('skip');
     expect(planNext('off')).toBe('skip');
     expect(planUserNext()).toBe('skip');
+  });
+
+  it('holds an end-of-queue pause until the extend either continues or stops', () => {
+    const pause = {
+      type: 'pause' as const,
+      trackId: 'track-a',
+      positionMs: 20_000,
+      durationMs: 180_000,
+    };
+    const held = takeSrEffects(null, [pause]);
+    expect(held.post).toEqual([]);
+    expect(held.held).toEqual(pause);
+
+    const extended = takeSrEffects(held.held, [{ type: 'extend' }]);
+    expect(extended.post.map((effect) => effect.type)).toEqual(['extend']);
+    expect(extended.held).toBeNull();
+    expect(extended.restoreIfExtendEmpty).toEqual(pause);
+
+    const resumed = takeSrEffects(pause, [
+      { type: 'resume', trackId: 'track-a', positionMs: 21_000, durationMs: 180_000 },
+    ]);
+    expect(resumed.post.map((effect) => effect.type)).toEqual(['pause', 'resume']);
+    expect(resumed.held).toBeNull();
+
+    const skipped = takeSrEffects(pause, [
+      { type: 'leave', trackId: 'track-a', positionMs: 20_000, durationMs: 180_000, naturalEnd: false },
+    ]);
+    expect(skipped.post.map((effect) => effect.type)).toEqual(['leave']);
+    expect(skipped.restoreIfExtendEmpty).toBeNull();
   });
 
   it('adopts a living native queue and restores only into an empty one', () => {
@@ -107,6 +137,96 @@ describe('android playback plan', () => {
     const secondEnd = reduceNativeEvent(firstEnd.state, event({ reason: 'ended', revision: 3, ended: true, playing: false }));
     expect(firstEnd.effects.map((effect) => effect.type)).toEqual(['extend']);
     expect(secondEnd.effects).toEqual([]);
+
+    const queued = reduceNativeEvent(
+      firstEnd.state,
+      event({
+        reason: 'queue',
+        revision: 4,
+        ended: true,
+        playing: false,
+        queueItemIds: ['q1', 'q2'],
+      }),
+    );
+    const endedAfterAppend = reduceNativeEvent(
+      queued.state,
+      event({ reason: 'ended', revision: 5, ended: true, playing: false, queueItemIds: ['q1', 'q2'] }),
+    );
+    expect(queued.effects).toEqual([]);
+    expect(endedAfterAppend.effects).toEqual([]);
+
+    const nextTrack = reduceNativeEvent(
+      endedAfterAppend.state,
+      event({
+        reason: 'track',
+        revision: 6,
+        playSessionId: 'session-b',
+        itemId: 'track-b',
+        queueItemIds: ['q1', 'q2'],
+        playing: true,
+        ended: false,
+      }),
+    );
+    const nextEnd = reduceNativeEvent(
+      nextTrack.state,
+      event({
+        reason: 'ended',
+        revision: 7,
+        playSessionId: 'session-b',
+        itemId: 'track-b',
+        queueItemIds: ['q1', 'q2'],
+        ended: true,
+        playing: false,
+        naturalEnd: true,
+      }),
+    );
+    expect(nextEnd.effects.map((effect) => effect.type)).toEqual(['extend']);
+
+    const early = reduceNativeEvent(idleVisit(), event({ reason: 'track', revision: 8, positionMs: 20_000 })).state;
+    const manualNext = reduceNativeEvent(
+      early,
+      event({ reason: 'ended', revision: 9, ended: false, playing: false, naturalEnd: false, positionMs: 20_000 }),
+    );
+    const appended = reduceNativeEvent(
+      manualNext.state,
+      event({
+        reason: 'queue',
+        revision: 10,
+        ended: false,
+        playing: false,
+        positionMs: 20_000,
+        queueItemIds: ['q1', 'q2'],
+      }),
+    );
+    expect(manualNext.effects.map((effect) => effect.type)).toEqual(['extend']);
+    expect(appended.effects).toEqual([]);
+
+    const arrivedPaused = reduceNativeEvent(
+      appended.state,
+      event({
+        reason: 'track',
+        revision: 11,
+        playSessionId: 'session-b',
+        itemId: 'track-b',
+        queueItemIds: ['q1', 'q2'],
+        playing: false,
+        positionMs: 0,
+      }),
+    );
+    const began = reduceNativeEvent(
+      arrivedPaused.state,
+      event({
+        reason: 'state',
+        revision: 12,
+        playSessionId: 'session-b',
+        itemId: 'track-b',
+        queueItemIds: ['q1', 'q2'],
+        playing: true,
+        positionMs: 0,
+      }),
+    );
+    expect(arrivedPaused.effects.map((effect) => effect.type)).toEqual(['leave']);
+    expect(began.effects.map((effect) => effect.type)).toEqual(['start']);
 
     state = reduceNativeEvent(idleVisit(), event({ reason: 'error', revision: 1, authExpired: true, playing: false })).state;
     const again = reduceNativeEvent(state, event({ reason: 'error', revision: 2, authExpired: true, playing: false }));

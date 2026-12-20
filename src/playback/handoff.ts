@@ -1,15 +1,21 @@
 import { createApi, type Session } from '@/api/jellyfin';
 import type { BaseItem, RepeatMode, SessionInfo } from '@/api/types';
-import { ticksToSeconds } from '@/lib/format';
+import { secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit } from '@/lib/play-all';
+import {
+  playRequestForQueue,
+  SESSION_ACTIVE_SECONDS,
+  sessionDeviceLabel,
+  windowAround,
+  listTargetSessions,
+} from '@/playback/device-target';
 import { playback, type RepeatModeUi } from '@/playback/engine';
+import { getSession } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 
-/** Only consider sessions that reported playback recently. */
-const ACTIVE_WITHIN_SECONDS = 120;
 const ID_CHUNK = 50;
 
 function toRepeat(mode?: RepeatMode): RepeatModeUi {
@@ -84,14 +90,6 @@ async function loadTracks(session: Session, ids: string[]): Promise<BaseItem[]> 
     .filter((item): item is BaseItem => Boolean(item) && isAudio(item));
 }
 
-function windowAround(ids: string[], current: number, cap: number): { ids: string[]; index: number } {
-  if (ids.length <= cap) return { ids, index: current };
-  const before = Math.min(current, Math.floor(cap / 4));
-  const from = Math.max(0, current - before);
-  const sliced = ids.slice(from, from + cap);
-  return { ids: sliced, index: current - from };
-}
-
 /**
  * If this device has no local queue, copy another same-user audio session
  * (GET /Sessions) and stop the remote player. Jellyfin has no transfer API.
@@ -102,7 +100,7 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
 
   let remote: SessionInfo | null = null;
   try {
-    const sessions = await createApi(session).sessions({ activeWithinSeconds: ACTIVE_WITHIN_SECONDS });
+    const sessions = await createApi(session).sessions({ activeWithinSeconds: SESSION_ACTIVE_SECONDS });
     remote = pickHandoffSession(sessions, { userId: session.userId, deviceId: session.deviceId });
   } catch {
     return false;
@@ -152,7 +150,51 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
     }
   }
 
-  const from = remote.deviceName?.trim() || remote.client?.trim() || 'another device';
-  useToast.getState().show(`Continuing from ${from}`);
+  useToast.getState().show(`Continuing from ${sessionDeviceLabel(remote)}`);
   return true;
+}
+
+const FAILED = 'Could not play on that device.';
+
+/** One session list for the device sheet. Empty when signed out or the request fails. */
+export async function loadTargetSessions(): Promise<SessionInfo[]> {
+  const session = getSession();
+  if (!session) return [];
+  try {
+    const sessions = await createApi(session).sessions({ activeWithinSeconds: SESSION_ACTIVE_SECONDS });
+    return listTargetSessions(sessions ?? [], { userId: session.userId, deviceId: session.deviceId });
+  } catch {
+    return [];
+  }
+}
+
+/** Ask another client to play the current window, then pause here. The local queue stays. */
+export async function sendQueueToSession(target: SessionInfo): Promise<void> {
+  const session = getSession();
+  const label = sessionDeviceLabel(target);
+  const snap = playback.snapshot();
+  const query = playRequestForQueue(
+    snap.queue.map((item) => item.id),
+    snap.index,
+    secondsToTicks(snap.position),
+    resolvePlayAllLimit(useSettings.getState().playAllLimit),
+  );
+  if (!session || !target.id || !query) {
+    useToast.getState().show(FAILED);
+    return;
+  }
+  try {
+    await createApi(session).playOnSession(target.id, query);
+  } catch {
+    useToast.getState().show(FAILED);
+    return;
+  }
+  if (snap.playing) {
+    try {
+      await playback.pause();
+    } catch {
+      // The other client already accepted the queue.
+    }
+  }
+  useToast.getState().show(`Playing on ${label}`);
 }

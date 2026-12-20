@@ -3,6 +3,7 @@ package expo.modules.jellyfyplayback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -18,11 +19,13 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -31,6 +34,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -41,10 +45,19 @@ import java.util.concurrent.ConcurrentHashMap
 internal object PlaybackRuntime {
   private const val TAG = "JellyfyPlayback"
   private const val SKIP_GAP_MS = 280L
+  private const val NETWORK_RETRY_LIMIT = 3
+  private const val READ_TIMEOUT_MS = 90_000
 
   private val main = Handler(Looper.getMainLooper())
   private val headers = ConcurrentHashMap<String, String>()
+  /** Authorization keyed by play session, used when ExoPlayer rewrites the stream URI. */
+  private val sessionHeaders = ConcurrentHashMap<String, String>()
   private val entries = LinkedHashMap<String, QueueEntry>()
+  private val openLock = Object()
+  /** Last play session allowed to open a remote stream. Never cleared back to null while a queue exists. */
+  private var openPlaySessionId: String? = null
+  /** Stop and release close the gate so a waiting loader fails instead of opening a stream. */
+  private var openGateClosed = false
 
   private var app: Context? = null
   private var exo: ExoPlayer? = null
@@ -60,6 +73,24 @@ internal object PlaybackRuntime {
   private var authExpired = false
   private var applying = false
   private var lastRemoteSkip = 0L
+  /** True while a transient network failure is being retried. Listener events stay quiet so the UI does not pause. */
+  private var recovering = false
+  private var networkRetries = 0
+  private var retryWallMs = 0L
+  private var retryIndex = 0
+  private var pendingNetworkError: PlaybackException? = null
+  /** In-app gain. The system media volume stays on the phone buttons. */
+  private var outputVolume = 1f
+  private var eqEnabled = false
+  private var eqFrequencies = intArrayOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+  private var eqGains = FloatArray(10)
+  private var equalizer: Equalizer? = null
+  private var boundSessionId = 0
+  /** Set for one main-loop turn after a new queue so an in-flight error from the previous source is not retried. */
+  private var ignorePlayerError = false
+  private val networkRetry = Runnable {
+    attemptNetworkRetry(resume = exo?.playWhenReady == true)
+  }
 
   private val reporter = JellyfinReporter {
     main.post {
@@ -72,9 +103,12 @@ internal object PlaybackRuntime {
   private val ticker = object : Runnable {
     override fun run() {
       val player = exo ?: return
-      if (!player.isPlaying) return
+      // Keep Jellyfin progress alive while buffering. A stalled read with no ping leaves ffmpeg paused
+      // until the HTTP read timeout kills the current song.
+      if (!shouldTick(player)) return
+      syncOpenSession()
       reporter.onClock(wallMs(), paused = false)
-      emit("position")
+      if (player.isPlaying) emit("position")
       main.postDelayed(this, 250)
     }
   }
@@ -118,14 +152,20 @@ internal object PlaybackRuntime {
     val repeat = repeatMode(obj.optString("repeat", "off"))
     val speed = obj.optDouble("speed", 1.0).toFloat()
     val player = ensurePlayer()
+    abandonRecovery()
+    ignorePlayerError = true
+    main.post { ignorePlayerError = false }
     reporter.leave(failed = false)
     entries.clear()
-    headers.clear()
+    clearStreamHeaders()
     for (entry in parsed) entries[entry.queueItemId] = entry
     val startEntry = parsed.getOrNull(start)
     val mediaPosition = if (startEntry?.seekMode == "reopen") 0L else wall
     error = null
     authExpired = false
+    // An empty queue has nothing left to open. A replacement queue keeps the old loaders blocked
+    // on the previous session until Media3 interrupts them, then allows the new current item.
+    if (startEntry == null) closeOpenGate() else allowSession(startEntry.playSessionId)
     applying = true
     try {
       if (parsed.isEmpty()) {
@@ -229,6 +269,17 @@ internal object PlaybackRuntime {
   fun play() {
     val player = exo ?: return
     if (player.mediaItemCount == 0) return
+    if (recovering || player.playerError != null) {
+      cancelNetworkRetry()
+      if (networkRetries == 0) captureRetryPosition(player)
+      recovering = true
+      error = null
+      authExpired = false
+      attemptNetworkRetry(resume = true)
+      syncTicker()
+      emit("state")
+      return
+    }
     if (player.playbackState == Player.STATE_ENDED) {
       player.seekToDefaultPosition(player.currentMediaItemIndex.coerceAtLeast(0))
     } else if (player.playbackState == Player.STATE_IDLE) {
@@ -243,6 +294,12 @@ internal object PlaybackRuntime {
 
   fun pause() {
     val player = exo ?: return
+    val retryAtWall = recovering && player.playerError != null && player.mediaItemCount > 0
+    cancelNetworkRetry()
+    recovering = false
+    networkRetries = 0
+    pendingNetworkError = null
+    if (retryAtWall) attemptNetworkRetry(resume = false)
     player.pause()
     reporter.onClock(wallMs(), paused = true)
     syncTicker()
@@ -250,6 +307,9 @@ internal object PlaybackRuntime {
   }
 
   fun stop() {
+    abandonRecovery()
+    main.removeCallbacks(ticker)
+    closeOpenGate()
     reporter.shutdown()
     val player = exo
     applying = true
@@ -260,7 +320,7 @@ internal object PlaybackRuntime {
       applying = false
     }
     entries.clear()
-    headers.clear()
+    clearStreamHeaders()
     shuffleEnabled = false
     error = null
     authExpired = false
@@ -336,6 +396,31 @@ internal object PlaybackRuntime {
     setSpeed(JSONObject(payload).optDouble("speed", 1.0).toFloat())
   }
 
+  fun setVolume(payload: String) {
+    val parsed = JSONObject(payload).optDouble("volume", outputVolume.toDouble()).toFloat()
+    outputVolume = parsed.coerceIn(0f, 1f)
+    exo?.volume = outputVolume
+  }
+
+  fun setEq(payload: String) {
+    val json = JSONObject(payload)
+    eqEnabled = json.optBoolean("enabled", false)
+    val hz = json.optJSONArray("hz")
+    val db = json.optJSONArray("db")
+    if (hz != null && db != null) {
+      val count = minOf(hz.length(), db.length())
+      val frequencies = IntArray(count)
+      val gains = FloatArray(count)
+      for (index in 0 until count) {
+        frequencies[index] = hz.optInt(index, 0)
+        gains[index] = db.optDouble(index, 0.0).toFloat().coerceIn(-12f, 12f)
+      }
+      eqFrequencies = frequencies
+      eqGains = gains
+    }
+    applyEqualizer()
+  }
+
   fun reloadCurrent(payload: String = "") {
     val player = exo ?: return
     val current = currentEntry() ?: return
@@ -365,6 +450,8 @@ internal object PlaybackRuntime {
     )
     entries[refreshed.queueItemId] = refreshed
     val index = player.currentMediaItemIndex
+    abandonRecovery()
+    allowSession(refreshed.playSessionId)
     applying = true
     try {
       player.replaceMediaItem(index, mediaItem(refreshed))
@@ -395,6 +482,9 @@ internal object PlaybackRuntime {
   }
 
   fun release() {
+    abandonRecovery()
+    closeOpenGate()
+    releaseEqualizer()
     main.removeCallbacks(ticker)
     reporter.shutdown()
     val session = mediaSession
@@ -402,7 +492,7 @@ internal object PlaybackRuntime {
     exo = null
     transport = null
     entries.clear()
-    headers.clear()
+    clearStreamHeaders()
     try {
       session?.player?.release()
     } catch (_: Exception) {
@@ -482,6 +572,73 @@ internal object PlaybackRuntime {
     emit("state")
   }
 
+  private fun gainForCenter(centerHz: Int): Float {
+    val frequencies = eqFrequencies
+    val gains = eqGains
+    if (frequencies.isEmpty() || centerHz <= 0) return 0f
+    var best = 0
+    var bestDistance = Double.POSITIVE_INFINITY
+    val center = kotlin.math.ln(centerHz.toDouble())
+    for (index in frequencies.indices) {
+      val hz = frequencies[index]
+      if (hz <= 0) continue
+      val distance = kotlin.math.abs(center - kotlin.math.ln(hz.toDouble()))
+      if (distance < bestDistance) {
+        bestDistance = distance
+        best = index
+      }
+    }
+    return gains.getOrElse(best) { 0f }
+  }
+
+  private fun ensureEqualizer(sessionId: Int): Equalizer? {
+    val current = equalizer
+    if (current != null && boundSessionId == sessionId) return current
+    releaseEqualizer()
+    val created = Equalizer(0, sessionId)
+    equalizer = created
+    boundSessionId = sessionId
+    return created
+  }
+
+  private fun applyEqualizer() {
+    val player = exo ?: return
+    val sessionId = player.audioSessionId
+    if (sessionId == 0) return
+    try {
+      val effect = ensureEqualizer(sessionId) ?: return
+      if (!eqEnabled) {
+        effect.enabled = false
+        return
+      }
+      val range = effect.bandLevelRange
+      val minLevel = range[0].toInt()
+      val maxLevel = range[1].toInt()
+      val bands = effect.numberOfBands.toInt()
+      for (band in 0 until bands) {
+        val centerHz = effect.getCenterFreq(band.toShort()) / 1000
+        val millibels = (gainForCenter(centerHz) * 100f).toInt().coerceIn(minLevel, maxLevel)
+        effect.setBandLevel(band.toShort(), millibels.toShort())
+      }
+      effect.enabled = true
+    } catch (error: Exception) {
+      Log.w(TAG, "Equalizer was not applied: ${error.javaClass.simpleName}")
+      releaseEqualizer()
+    }
+  }
+
+  private fun releaseEqualizer() {
+    val effect = equalizer ?: return
+    equalizer = null
+    boundSessionId = 0
+    try {
+      effect.enabled = false
+      effect.release()
+    } catch (_: Exception) {
+      // The session may already be gone.
+    }
+  }
+
   private fun seekToWall(targetMs: Long) {
     val player = exo ?: return
     val entry = currentEntry() ?: return
@@ -494,6 +651,7 @@ internal object PlaybackRuntime {
       val updated = entry.copy(startOffsetMs = target)
       entries[updated.queueItemId] = updated
       val index = player.currentMediaItemIndex
+      allowSession(updated.playSessionId)
       applying = true
       try {
         player.replaceMediaItem(index, mediaItem(updated))
@@ -533,10 +691,11 @@ internal object PlaybackRuntime {
       .setUserAgent("Jellyfy/1.0.0")
       .setAllowCrossProtocolRedirects(true)
       .setConnectTimeoutMs(15_000)
-      .setReadTimeoutMs(30_000)
+      .setReadTimeoutMs(READ_TIMEOUT_MS)
     val upstream = DefaultDataSource.Factory(context, http)
     val resolving = ResolvingDataSource.Factory(upstream) { spec: DataSpec ->
-      val header = headers[spec.uri.toString()]
+      val session = spec.uri.getQueryParameter("playSessionId")
+      val header = headers[spec.uri.toString()] ?: session?.let { sessionHeaders[it] }
       if (header.isNullOrEmpty()) {
         spec
       } else {
@@ -552,7 +711,7 @@ internal object PlaybackRuntime {
       .setUsage(C.USAGE_MEDIA)
       .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
       .build()
-    val sources = DefaultMediaSourceFactory(resolving).setLoadErrorHandlingPolicy(RetryPolicy())
+    val sources = DefaultMediaSourceFactory(GatedDataSourceFactory(resolving)).setLoadErrorHandlingPolicy(RetryPolicy())
     val player = ExoPlayer.Builder(context)
       .setLooper(Looper.getMainLooper())
       .setMediaSourceFactory(sources)
@@ -567,6 +726,7 @@ internal object PlaybackRuntime {
     player.repeatMode = Player.REPEAT_MODE_OFF
     player.addListener(playerListener)
     player.setPlaybackSpeed(1f)
+    player.volume = outputVolume
     val forwarded = TransportPlayer(player)
     val session = MediaSession.Builder(context, forwarded)
       .setId("jellyfy")
@@ -575,6 +735,7 @@ internal object PlaybackRuntime {
     exo = player
     transport = forwarded
     mediaSession = session
+    applyEqualizer()
   }
 
   private fun launchIntent(context: Context): PendingIntent {
@@ -601,7 +762,10 @@ internal object PlaybackRuntime {
 
   private fun mediaItem(entry: QueueEntry): MediaItem {
     val uri = playbackUri(entry)
-    if (entry.authorization.isNotEmpty()) headers[uri] = entry.authorization
+    if (entry.authorization.isNotEmpty()) {
+      headers[uri] = entry.authorization
+      sessionHeaders[entry.playSessionId] = entry.authorization
+    }
     val metadata = MediaMetadata.Builder()
       .setTitle(entry.title)
       .setArtist(entry.artist)
@@ -652,15 +816,25 @@ internal object PlaybackRuntime {
 
   private fun syncTicker() {
     main.removeCallbacks(ticker)
-    if (exo?.isPlaying == true) main.post(ticker)
+    val player = exo
+    if (player != null && shouldTick(player)) main.post(ticker)
+  }
+
+  private fun shouldTick(player: Player): Boolean {
+    return player.playWhenReady &&
+      player.playbackState != Player.STATE_IDLE &&
+      player.playbackState != Player.STATE_ENDED &&
+      player.playerError == null
   }
 
   private fun noteTransition(reason: Int) {
+    abandonRecovery()
     val player = exo ?: return
     val entry = currentEntry() ?: return
     if (entry.visits > 0) {
       val revisited = entry.copy(playSessionId = newPlaySessionId(), startOffsetMs = 0L, visits = entry.visits + 1)
       entries[revisited.queueItemId] = revisited
+      allowSession(revisited.playSessionId)
       applying = true
       try {
         player.replaceMediaItem(player.currentMediaItemIndex, mediaItem(revisited))
@@ -670,6 +844,7 @@ internal object PlaybackRuntime {
       reporter.arm(revisited, itemIds(), repeatName(player.repeatMode), shuffleEnabled, 0L)
     } else {
       entry.visits = 1
+      allowSession(entry.playSessionId)
       reporter.arm(entry, itemIds(), repeatName(player.repeatMode), shuffleEnabled, wallMs())
     }
     val natural = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
@@ -778,8 +953,14 @@ internal object PlaybackRuntime {
 
     override fun onPlaybackStateChanged(playbackState: Int) {
       if (playbackState == Player.STATE_READY) {
+        recovering = false
+        networkRetries = 0
+        pendingNetworkError = null
         error = null
         authExpired = false
+      } else if (recovering) {
+        syncTicker()
+        return
       }
       if (playbackState == Player.STATE_ENDED && !applying) {
         reporter.onClock(wallMs(), paused = true)
@@ -792,6 +973,18 @@ internal object PlaybackRuntime {
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
       if (applying) return
+      if (recovering) {
+        if (playWhenReady) return
+        // Lock-screen pause does not go through pause(). Finish the reopen quietly and stay paused.
+        cancelNetworkRetry()
+        recovering = false
+        networkRetries = 0
+        pendingNetworkError = null
+        val player = exo
+        if (player != null && player.playerError != null && player.mediaItemCount > 0) {
+          main.post { attemptNetworkRetry(resume = false) }
+        }
+      }
       reporter.onClock(wallMs(), paused = !playWhenReady)
       emit("state")
       syncTicker()
@@ -799,15 +992,170 @@ internal object PlaybackRuntime {
     }
 
     override fun onIsLoadingChanged(isLoading: Boolean) {
-      if (!applying) emit("state")
+      if (!applying && !recovering) emit("state")
+    }
+
+    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+      applyEqualizer()
     }
 
     override fun onPlayerError(playbackError: PlaybackException) {
-      error = publicError(playbackError)
-      Log.w(TAG, "Playback error ${playbackError.errorCodeName}")
-      reporter.leave(failed = true)
-      emit("error")
-      syncTicker()
+      if (ignorePlayerError) return
+      val player = exo
+      if (player == null || player.mediaItemCount == 0 || isOpenGateClosed()) {
+        abandonRecovery()
+        return
+      }
+      val transient = playbackError.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        playbackError.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+      if (transient && networkRetries < NETWORK_RETRY_LIMIT) {
+        if (networkRetries == 0) captureRetryPosition(player)
+        networkRetries += 1
+        recovering = true
+        pendingNetworkError = playbackError
+        Log.w(TAG, "Playback network error ${playbackError.errorCodeName}; retry $networkRetries")
+        main.removeCallbacks(networkRetry)
+        main.postDelayed(networkRetry, 700L * networkRetries)
+        return
+      }
+      finishPlaybackError(playbackError)
+    }
+  }
+
+  /**
+   * Restarts the current item after a dropped Jellyfin socket.
+   * Direct streams resume with a range request. Transcodes need a new play session because
+   * Stopped is what kills the old ffmpeg job, and the old job is already dead.
+   * [setMediaItems] carries the wall position: after an error, prepare() alone resolves a placeholder timeline at 0.
+   */
+  private fun attemptNetworkRetry(resume: Boolean) {
+    val player = exo ?: return
+    val failure = pendingNetworkError
+    if (isOpenGateClosed() || player.mediaItemCount == 0) return
+    val index = retryIndex.coerceIn(0, player.mediaItemCount - 1)
+    val entry = entries[player.getMediaItemAt(index).mediaId]
+    if (entry == null) {
+      if (failure != null) finishPlaybackError(failure)
+      return
+    }
+    val items = ArrayList<MediaItem>(player.mediaItemCount)
+    for (i in 0 until player.mediaItemCount) items.add(player.getMediaItemAt(i))
+    applying = true
+    try {
+      if (entry.seekMode == "reopen") {
+        val refreshed = entry.copy(
+          playSessionId = newPlaySessionId(),
+          visits = entry.visits.coerceAtLeast(1),
+          startOffsetMs = retryWallMs,
+        )
+        entries[refreshed.queueItemId] = refreshed
+        allowSession(refreshed.playSessionId)
+        items[index] = mediaItem(refreshed)
+        player.setMediaItems(items, index, 0L)
+        player.prepare()
+        if (resume) player.play()
+        reporter.arm(refreshed, itemIds(), repeatName(player.repeatMode), shuffleEnabled, retryWallMs)
+      } else {
+        allowSession(entry.playSessionId)
+        player.setMediaItems(items, index, retryWallMs)
+        player.prepare()
+        if (resume) player.play()
+      }
+    } finally {
+      applying = false
+    }
+    if (resume) {
+      startHost()
+      reporter.onClock(wallMs(), paused = false)
+    }
+  }
+
+  private fun finishPlaybackError(playbackError: PlaybackException) {
+    recovering = false
+    networkRetries = 0
+    pendingNetworkError = null
+    cancelNetworkRetry()
+    error = publicError(playbackError)
+    Log.w(TAG, "Playback error ${playbackError.errorCodeName}")
+    reporter.leave(failed = true)
+    emit("error")
+    syncTicker()
+  }
+
+  private fun captureRetryPosition(player: ExoPlayer) {
+    val duration = currentEntry()?.durationMs ?: 0L
+    var wall = wallMs()
+    if (duration > 1_000L) wall = wall.coerceAtMost((duration - 150L).coerceAtLeast(0L))
+    retryWallMs = wall
+    retryIndex = player.currentMediaItemIndex.coerceAtLeast(0)
+  }
+
+  private fun abandonRecovery() {
+    cancelNetworkRetry()
+    recovering = false
+    networkRetries = 0
+    pendingNetworkError = null
+  }
+
+  private fun cancelNetworkRetry() {
+    main.removeCallbacks(networkRetry)
+  }
+
+  private fun clearStreamHeaders() {
+    headers.clear()
+    sessionHeaders.clear()
+  }
+
+  private fun isOpenGateClosed(): Boolean = synchronized(openLock) { openGateClosed }
+
+  private fun allowSession(session: String?) {
+    if (session.isNullOrEmpty()) return
+    synchronized(openLock) {
+      val changed = openGateClosed || openPlaySessionId != session
+      openGateClosed = false
+      openPlaySessionId = session
+      if (changed) openLock.notifyAll()
+    }
+  }
+
+  private fun closeOpenGate() {
+    synchronized(openLock) {
+      openGateClosed = true
+      openLock.notifyAll()
+    }
+  }
+
+  private fun syncOpenSession() {
+    if (isOpenGateClosed()) return
+    val session = currentEntry()?.playSessionId ?: return
+    allowSession(session)
+  }
+
+  /**
+   * Blocks a remote open until [session] is the current item.
+   * Media3 opens the next playlist item once the current file is buffered. With SR that next item
+   * is always another Jellyfin stream, and opening it resets the stream that is still playing.
+   * The main looper must not wait: a loader blocked here is woken by [allowSession] or interrupted on release.
+   */
+  private fun awaitStreamOpen(uri: Uri) {
+    if (Looper.myLooper() == Looper.getMainLooper()) return
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return
+    val session = uri.getQueryParameter("playSessionId")
+    if (session.isNullOrEmpty()) return
+    synchronized(openLock) {
+      while (!openGateClosed && openPlaySessionId != null && session != openPlaySessionId) {
+        if (Thread.currentThread().isInterrupted) throw InterruptedIOException("stream open interrupted")
+        try {
+          openLock.wait(200L)
+        } catch (interrupted: InterruptedException) {
+          Thread.currentThread().interrupt()
+          throw InterruptedIOException("stream open interrupted")
+        }
+      }
+      if (openGateClosed || Thread.currentThread().isInterrupted) {
+        throw InterruptedIOException("stream open interrupted")
+      }
     }
   }
 
@@ -877,6 +1225,37 @@ internal object PlaybackRuntime {
         return (1_000L * loadErrorInfo.errorCount).coerceAtMost(5_000L)
       }
       return C.TIME_UNSET
+    }
+  }
+
+  private class GatedDataSourceFactory(
+    private val upstream: DataSource.Factory,
+  ) : DataSource.Factory {
+    override fun createDataSource(): DataSource = GatedDataSource(upstream.createDataSource())
+  }
+
+  private class GatedDataSource(
+    private val upstream: DataSource,
+  ) : DataSource {
+    override fun addTransferListener(transferListener: TransferListener) {
+      upstream.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+      awaitStreamOpen(dataSpec.uri)
+      return upstream.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+      return upstream.read(buffer, offset, length)
+    }
+
+    override fun getUri(): Uri? = upstream.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
+
+    override fun close() {
+      upstream.close()
     }
   }
 }

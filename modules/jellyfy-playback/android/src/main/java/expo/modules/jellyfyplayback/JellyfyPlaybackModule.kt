@@ -84,6 +84,8 @@ class JellyfyPlaybackModule : Module() {
       "shuffle" -> PlaybackRuntime.setShuffle(payload)
       "repeat" -> PlaybackRuntime.setRepeat(payload)
       "speed" -> PlaybackRuntime.setSpeed(payload)
+      "volume" -> PlaybackRuntime.setVolume(payload)
+      "eq" -> PlaybackRuntime.setEq(payload)
       "reload" -> PlaybackRuntime.reloadCurrent(payload)
       else -> throw IllegalArgumentException("Unknown playback command")
     }

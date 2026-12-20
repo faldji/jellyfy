@@ -42,6 +42,19 @@ export function artistLine(item: {
   return item.albumArtist ?? '';
 }
 
+/** First person on a track. Download rows often have names and no artist id. */
+export function primaryArtistName(item: {
+  artists?: string[] | null;
+  albumArtist?: string | null;
+  albumArtists?: { name?: string }[] | null;
+}): string {
+  const named = item.artists?.find((name) => name?.trim());
+  if (named) return named.trim();
+  const album = item.albumArtists?.find((entry) => entry.name?.trim())?.name;
+  if (album) return album.trim();
+  return item.albumArtist?.trim() ?? '';
+}
+
 export function yearOf(item: { productionYear?: number | null; premiereDate?: string | null }): string {
   if (item.productionYear) return String(item.productionYear);
   if (item.premiereDate) return item.premiereDate.slice(0, 4);

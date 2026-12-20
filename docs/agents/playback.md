@@ -114,7 +114,9 @@ Queue tail + `continueWithSr`: `fetchSrNext` + hydrate, append unseen ids.
 
 ## Handoff
 
-`adoptRemoteIfIdle`: another device, same user, audio now playing, last check-in ≤ 120s. No-op if local persist already has a queue. Then `playItems(..., { keepOrder, paused, startPosition })` and `Stop` the remote if it was playing.
+`adoptRemoteIfIdle`: another device, same user, audio now playing, last check-in ≤ 120s. No-op if local persist already has a queue. Then `playItems(..., { keepOrder, paused, startPosition })` and `Stop` the remote if it was playing. This pull does not read `remoteControlEnabled`.
+
+`remoteControlEnabled` (default off) shows Play on another device in Now playing. Opening that sheet does one `GET /Sessions`. Choosing a client posts `POST /Sessions/{id}/Playing` with `playCommand=PlayNow`, a play-all window of item ids, `startIndex`, and `startPositionTicks`. On 204 this phone pauses and keeps its queue. A failure leaves playback here. The other client streams by item id.
 
 ## Don't
 
