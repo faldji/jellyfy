@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import type { BaseItem, SessionInfo } from '@/api/types';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
+import type { PlaybackTone } from '@/playback/eq';
 import { loadTargetSessions, sendQueueToSession } from '@/playback/handoff';
 
 type PlayerState = PlaybackSnapshot & {
@@ -22,6 +23,8 @@ type PlayerState = PlaybackSnapshot & {
   toggleShuffle: () => Promise<void>;
   cycleRepeat: () => void;
   cyclePlaybackSpeed: () => void;
+  setVolume: (volume: number) => void;
+  setEq: (eq: PlaybackTone) => void;
   removeAt: (index: number) => void;
   move: (from: number, to: number) => void;
   updateItem: (item: BaseItem) => void;
@@ -48,6 +51,8 @@ export const usePlayer = create<PlayerState>(() => ({
   toggleShuffle: () => playback.toggleShuffle(),
   cycleRepeat: () => playback.cycleRepeat(),
   cyclePlaybackSpeed: () => playback.cyclePlaybackSpeed(),
+  setVolume: (volume) => playback.setVolume(volume),
+  setEq: (eq) => playback.setEq(eq),
   removeAt: (index) => playback.removeAt(index),
   move: (from, to) => playback.move(from, to),
   updateItem: (item) => playback.updateItem(item),

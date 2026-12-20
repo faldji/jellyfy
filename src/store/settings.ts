@@ -3,6 +3,15 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { StreamQuality } from '@/api/types';
+import {
+  bandsForPreset,
+  clampVolume,
+  flatBands,
+  isEqPreset,
+  normalizeBands,
+  presetForBands,
+  type EqPresetId,
+} from '@/playback/eq';
 import { DEFAULT_PLAY_ALL_LIMIT, type PlayAllLimit } from '@/lib/play-all';
 import type { AccentId, ThemeId } from '@/theme/palettes';
 
@@ -17,6 +26,12 @@ type SettingsState = {
   srBaseUrl: string;
   /** When on, Now playing can list other clients. Off skips that request. */
   remoteControlEnabled: boolean;
+  /** In-app gain, 0–1. Phone buttons still change the system volume. */
+  volume: number;
+  eqEnabled: boolean;
+  eqPreset: EqPresetId;
+  /** Ten gains in dB, low to high. See EQ_FREQUENCIES. */
+  eqBands: number[];
   setQuality: (quality: StreamQuality) => void;
   setThemeId: (themeId: ThemeId) => void;
   setAccentId: (accentId: AccentId) => void;
@@ -25,6 +40,10 @@ type SettingsState = {
   setSrEnabled: (srEnabled: boolean) => void;
   setSrBaseUrl: (srBaseUrl: string) => void;
   setRemoteControlEnabled: (remoteControlEnabled: boolean) => void;
+  setVolume: (volume: number) => void;
+  setEqEnabled: (eqEnabled: boolean) => void;
+  setEqPreset: (eqPreset: EqPresetId) => void;
+  setEqBands: (eqBands: number[]) => void;
 };
 
 export const useSettings = create<SettingsState>()(
@@ -39,6 +58,10 @@ export const useSettings = create<SettingsState>()(
       srEnabled: false,
       srBaseUrl: '',
       remoteControlEnabled: false,
+      volume: 1,
+      eqEnabled: false,
+      eqPreset: 'flat',
+      eqBands: flatBands(),
       setQuality: (quality) => set({ quality }),
       setThemeId: (themeId) => set({ themeId }),
       setAccentId: (accentId) => set({ accentId }),
@@ -47,10 +70,20 @@ export const useSettings = create<SettingsState>()(
       setSrEnabled: (srEnabled) => set({ srEnabled }),
       setSrBaseUrl: (srBaseUrl) => set({ srBaseUrl }),
       setRemoteControlEnabled: (remoteControlEnabled) => set({ remoteControlEnabled }),
+      setVolume: (volume) => set({ volume: clampVolume(volume) }),
+      setEqEnabled: (eqEnabled) => set({ eqEnabled }),
+      setEqPreset: (eqPreset) => {
+        if (eqPreset === 'custom') return;
+        set({ eqPreset, eqBands: bandsForPreset(eqPreset) });
+      },
+      setEqBands: (eqBands) => {
+        const bands = normalizeBands(eqBands);
+        set({ eqBands: bands, eqPreset: presetForBands(bands) });
+      },
     }),
     {
       name: 'jellyfy.settings',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       migrate: (persisted, version) => {
         const saved = { ...((persisted ?? {}) as Partial<SettingsState>) };
@@ -71,19 +104,34 @@ export const useSettings = create<SettingsState>()(
         srEnabled: Boolean(state.srEnabled),
         srBaseUrl: state.srBaseUrl ?? '',
         remoteControlEnabled: Boolean(state.remoteControlEnabled),
+        volume: clampVolume(state.volume),
+        eqEnabled: Boolean(state.eqEnabled),
+        eqPreset: state.eqPreset,
+        eqBands: normalizeBands(state.eqBands),
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SettingsState>;
+        const eqBands = normalizeBands(saved.eqBands ?? current.eqBands);
+        const eqPreset = isEqPreset(saved.eqPreset) ? saved.eqPreset : presetForBands(eqBands);
+        const bands = eqPreset === 'custom' ? eqBands : bandsForPreset(eqPreset);
         return {
           ...current,
           ...saved,
           srEnabled: Boolean(saved.srEnabled),
           srBaseUrl: typeof saved.srBaseUrl === 'string' ? saved.srBaseUrl : current.srBaseUrl,
           remoteControlEnabled: Boolean(saved.remoteControlEnabled),
+          volume: clampVolume(typeof saved.volume === 'number' ? saved.volume : current.volume),
+          eqEnabled: Boolean(saved.eqEnabled),
+          eqPreset: presetForBands(bands),
+          eqBands: bands,
           setSrEnabled: current.setSrEnabled,
           setSrBaseUrl: current.setSrBaseUrl,
           setRemoteControlEnabled: current.setRemoteControlEnabled,
           rememberLogin: current.rememberLogin,
+          setVolume: current.setVolume,
+          setEqEnabled: current.setEqEnabled,
+          setEqPreset: current.setEqPreset,
+          setEqBands: current.setEqBands,
         };
       },
     }

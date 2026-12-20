@@ -109,6 +109,36 @@ export function tracksToSave(items: BaseItem[], downloaded: (id: string) => bool
   return { todo, skipped };
 }
 
+/** Queue row for a saved download. Keeps the artist id when the save stored one. */
+export function itemFromDownload(record: {
+  id: string;
+  name: string;
+  artists?: string[];
+  artistId?: string;
+  album?: string;
+  albumId?: string;
+  imageTags?: BaseItem['imageTags'];
+  albumPrimaryImageTag?: string;
+  runTimeTicks?: number;
+}): BaseItem {
+  const artistName = record.artists?.find((name) => name.trim()) ?? '';
+  const person = record.artistId ? [{ id: record.artistId, name: artistName }] : undefined;
+  return {
+    id: record.id,
+    name: record.name,
+    type: 'Audio',
+    mediaType: 'Audio',
+    artists: record.artists,
+    artistItems: person,
+    albumArtists: person,
+    album: record.album,
+    albumId: record.albumId,
+    imageTags: record.imageTags,
+    albumPrimaryImageTag: record.albumPrimaryImageTag,
+    runTimeTicks: record.runTimeTicks,
+  };
+}
+
 export function formatBytes(bytes?: number | null): string {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '';
   if (bytes < 1024) return `${Math.round(bytes)} B`;

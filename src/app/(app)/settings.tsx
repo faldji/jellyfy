@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { StreamQuality } from '@/api/types';
+import { EqSheet } from '@/components/EqSheet';
 import { GlassSurface } from '@/components/GlassSurface';
 import { HomeLayoutEditor } from '@/components/HomeLayoutEditor';
 import { IconButton } from '@/components/IconButton';
@@ -46,6 +48,8 @@ export default function SettingsScreen() {
   const setSrBaseUrl = useSettings((s) => s.setSrBaseUrl);
   const remoteControlEnabled = useSettings((s) => s.remoteControlEnabled);
   const setRemoteControlEnabled = useSettings((s) => s.setRemoteControlEnabled);
+  const eqEnabled = useSettings((s) => s.eqEnabled);
+  const [eqOpen, setEqOpen] = useState(false);
   const bottomPad = useNowPlayingPadding();
 
   return (
@@ -207,6 +211,22 @@ export default function SettingsScreen() {
           </Pressable>
         );
       })}
+
+      <Text style={[styles.section, { color: c.textSub }]}>Equalizer</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>
+        Playback tone for this device. It is separate from the phone volume buttons.
+      </Text>
+      <Pressable
+        style={[styles.option, { borderBottomColor: c.hairline }]}
+        onPress={() => setEqOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Equalizer">
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.rowTitle, { color: c.text }]}>Equalizer</Text>
+          <Text style={[styles.hint, { color: c.textSub }]}>{eqEnabled ? 'On' : 'Off'}</Text>
+        </View>
+      </Pressable>
+      <EqSheet open={eqOpen} onClose={() => setEqOpen(false)} />
 
       <Text style={[styles.section, { color: c.textSub }]}>Streaming quality</Text>
       {QUALITIES.map((item) => {

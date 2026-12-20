@@ -276,7 +276,7 @@ export function createApi(session: Session) {
     },
 
     downloadUrl(itemId: string) {
-      return `${session.serverUrl}/Items/${itemId}/Download?${toQuery({ api_key: session.accessToken })}`;
+      return `${session.serverUrl}/Items/${itemId}/Download?${toQuery({ ApiKey: session.accessToken })}`;
     },
   };
 }
@@ -301,7 +301,7 @@ export function imageUrl(
       fillWidth: size,
       quality: 85,
       tag,
-      api_key: token,
+      ApiKey: token,
     })}`;
   }
   if (item.albumId && item.albumPrimaryImageTag) {
@@ -310,14 +310,14 @@ export function imageUrl(
       fillWidth: size,
       quality: 85,
       tag: item.albumPrimaryImageTag,
-      api_key: token,
+      ApiKey: token,
     })}`;
   }
   return `${session.serverUrl}/Items/${item.id}/Images/Primary?${toQuery({
     fillHeight: size,
     fillWidth: size,
     quality: 85,
-    api_key: token,
+    ApiKey: token,
   })}`;
 }
 
@@ -340,7 +340,8 @@ export function streamUrl(
   // transcode profile:
   //   - direct-streams original MP3 (Content-Length + Range → native seek)
   //   - transcodes FLAC to progressive MP3 and honours startTimeTicks
-  // Token is on the query string for <audio> on web.
+  // Web <audio> and the MediaSource fetch cannot set Authorization. Jellyfin 12
+  // ignores the legacy api_key name and reads ApiKey.
   const mp3 = `${session.serverUrl}/Audio/${itemId}/universal?${toQuery({
     container: 'mp3',
     audioCodec: 'mp3',
@@ -350,7 +351,7 @@ export function streamUrl(
     MaxStreamingBitrate: bitrate,
     userId: session.userId,
     deviceId: session.deviceId,
-    api_key: session.accessToken,
+    ApiKey: session.accessToken,
     playSessionId: options.playSessionId,
     startTimeTicks,
   })}`;
@@ -363,7 +364,7 @@ export function streamUrl(
     static: true,
     userId: session.userId,
     deviceId: session.deviceId,
-    api_key: session.accessToken,
+    ApiKey: session.accessToken,
     playSessionId: options.playSessionId,
     startTimeTicks,
   })}`;

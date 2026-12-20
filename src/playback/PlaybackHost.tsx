@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { createApi } from '@/api/jellyfin';
+import { clearSrRecommendations } from '@/api/sr';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
 import { playback } from '@/playback/engine';
@@ -10,6 +11,7 @@ import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
 import { useLibrary } from '@/store/library';
 import { useRecents } from '@/store/recents';
+import { useSettings } from '@/store/settings';
 
 export function PlaybackHost() {
   const session = useAuth((s) => s.session);
@@ -24,11 +26,31 @@ export function PlaybackHost() {
   }, []);
 
   useEffect(() => {
+    const push = () => {
+      const tone = useSettings.getState();
+      playback.setVolume(tone.volume);
+      playback.setEq({ enabled: tone.eqEnabled, bands: tone.eqBands });
+    };
+    push();
+    const unsub = useSettings.subscribe((state, prev) => {
+      if (state.volume === prev.volume && state.eqEnabled === prev.eqEnabled && state.eqBands === prev.eqBands) return;
+      playback.setVolume(state.volume);
+      playback.setEq({ enabled: state.eqEnabled, bands: state.eqBands });
+    });
+    const unsubHydrate = useSettings.persist.onFinishHydration(push);
+    return () => {
+      unsub();
+      unsubHydrate();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!session) {
       playback.detach();
       if (hadSession.current) {
         void playback.reset();
         queryClient.clear();
+        clearSrRecommendations();
       }
       hadSession.current = false;
       identity.current = null;
@@ -40,6 +62,7 @@ export function PlaybackHost() {
     useRecents.getState().adopt(key);
     if (identity.current && identity.current !== key) {
       queryClient.clear();
+      clearSrRecommendations();
     }
     identity.current = key;
     hadSession.current = true;
