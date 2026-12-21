@@ -1,0 +1,23 @@
+# Paste this into ZimaOS: Install a customized app, Import, Docker Compose.
+# The image must already be on the Zima host. Custom install tries to pull,
+# and a local tag is skipped when pull_policy is never.
+name: jellyfy
+services:
+  jellyfy:
+    image: jellyfy-web:1.0.0
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - target: 80
+        published: "8090"
+        protocol: tcp
+x-casaos:
+  id: app.jellyfy.web
+  main: jellyfy
+  index: /
+  port_map: "8090"
+  scheme: http
+  title:
+    en_US: Jellyfy
+  description:
+    en_US: Jellyfin music player for the browser.

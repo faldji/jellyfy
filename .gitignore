@@ -5,6 +5,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+*.tar.gz
 expo-env.d.ts
 
 # generated native folders
