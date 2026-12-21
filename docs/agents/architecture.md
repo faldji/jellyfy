@@ -52,7 +52,7 @@ Do not add a second HTTP client or a WebSocket for browse. See ADR-0007.
 1. `RootLayout` hydrates `useAuth` from SecureStore (AsyncStorage on web), then hides splash.
 2. `/` redirects to `/login` or `/(app)/(tabs)`.
 3. `(app)/_layout` redirects to `/login` if there is no session.
-4. `PlaybackHost` (always mounted after hydrate) attaches the engine, adopts a remote session if idle, resolves `musicViewId` from `userViews()`.
+4. `PlaybackHost` (always mounted after hydrate) attaches the engine, opens the session-control socket, adopts a remote session if idle, resolves `musicViewId` from `userViews()`. While a cast target is set it polls `GET /Sessions`. Logout stops that cast before detach.
 5. Logout or a hard 401 (`setUnauthorizedHandler`) clears the local session. `PlaybackHost` then `detach` + `reset` + `queryClient.clear()`.
 
 Device id is kept across logout.

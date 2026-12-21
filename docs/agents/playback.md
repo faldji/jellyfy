@@ -114,9 +114,13 @@ Queue tail + `continueWithSr`: `fetchSrNext` + hydrate, append unseen ids.
 
 ## Handoff
 
-`adoptRemoteIfIdle`: another device, same user, audio now playing, last check-in ≤ 120s. No-op if local persist already has a queue. Then `playItems(..., { keepOrder, paused, startPosition })` and `Stop` the remote if it was playing. This pull does not read `remoteControlEnabled`.
+`adoptRemoteIfIdle` runs after sign-in when this device has an empty queue, after settings have hydrated. With `remoteControlEnabled` on, it follows the other session and leaves that device playing. With the setting off, it copies the queue locally and `Stop`s the remote if it was playing.
 
-`remoteControlEnabled` (default off) shows Play on another device in Now playing. Opening that sheet does one `GET /Sessions`. Choosing a client posts `POST /Sessions/{id}/Playing` with `playCommand=PlayNow`, a play-all window of item ids, `startIndex`, and `startPositionTicks`. On 204 this phone pauses and keeps its queue. A failure leaves playback here. The other client streams by item id.
+`remoteControlEnabled` (default off) shows Play on another device. Opening the sheet reads `GET /Sessions` once. Choosing another device transfers the current queue and position there. This player stays the remote: play, pause, seek, next, previous, queue edits, volume, and repeat are sent to that device, and local speakers stay quiet. Choosing this device brings the queue back and stops the remote if it was playing. If nothing is playing here and the other device is already playing, this player joins that session. If both are idle, the next play starts on the chosen device.
+
+While a target is active, the client polls `GET /Sessions` every 3s. Two successful polls that omit the target drop the cast, leave the local queue paused, and toast `Lost {name}`. Switching devices sends `Stop` to the previous one. Volume is `SetVolume`. Repeat is `SetRepeatMode`. Shuffle resends the known queue. The socket still only carries session control (ADR-0007).
+
+Jellyfin sets `supportsRemoteControl` only when that client has posted `SupportsMediaControl` and holds an open `/socket`. `PlaybackHost` does both while signed in (`session-socket.ts`), on every platform. The socket answers `ForceKeepAlive` and applies `Play`, `Playstate`, and `GeneralCommand` (`SetVolume`, `SetRepeatMode`) on the local engine. It does not refresh the library (ADR-0007). A target is the same user, a different device id, controllable (`supportsRemoteControl` or `supportsMediaControl`), and active within 120s. A `lastPlaybackCheckIn` of year 0001 is ignored in favor of `lastActivityDate`. Two tabs in one browser share `jellyfy.deviceId`, so they are one device and do not list each other.
 
 ## Don't
 

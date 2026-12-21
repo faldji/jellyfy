@@ -33,6 +33,7 @@ import {
   resolveUserNext,
   type CompletionGate,
 } from '@/playback/advance';
+import { castTakes } from '@/playback/cast-gate';
 import { loadContinuationTracks } from '@/playback/catalog';
 import { silenceHtmlAudio } from '@/playback/html-audio';
 import { bindMediaSessionTransport } from '@/playback/media-session';
@@ -87,6 +88,8 @@ export type PlayItemsOptions = {
   repeat?: RepeatModeUi;
   /** When the queue runs out, try SR next-track (radio / recommended). */
   continueWithSr?: boolean;
+  /** Update the queue model and stop local audio. Used while this device is only a remote. */
+  silent?: boolean;
 };
 
 export type PlaybackSnapshot = {
@@ -261,6 +264,10 @@ export class PlaybackEngine {
   private attachGate: Promise<void> | null = null;
   private loadGen = 0;
   private wantPlaying = false;
+  /** Wall-clock position to report while a silent queue update must not read the paused player. */
+  private heldPosition: number | null = null;
+  /** Silent queue update did not load audio. The next play must open the current item. */
+  private sourceStale = false;
   private contextId: string | null = null;
   private continueWithSr = false;
   private pendingItem: BaseItem | null = null;
@@ -502,8 +509,11 @@ export class PlaybackEngine {
     this.prepareGen += 1;
     this.preparing = false;
     this.pendingItem = null;
+    this.heldPosition = null;
+    this.sourceStale = false;
 
     if (
+      !options?.silent &&
       options?.shuffle === undefined &&
       options?.startPosition === undefined &&
       !options?.paused &&
@@ -555,8 +565,20 @@ export class PlaybackEngine {
     this.startOffset = 0;
     this.pendingSeek = 0;
     this.restorePosition = 0;
-    this.wantPlaying = !options?.paused;
+    this.wantPlaying = options?.silent ? false : !options?.paused;
     this.lastStatus = null;
+    if (options?.silent) {
+      this.heldPosition = startSeconds;
+      this.sourceStale = true;
+      this.emit();
+      try {
+        this.player?.pause();
+      } catch {
+        // Player may already be released.
+      }
+      silenceHtmlAudio();
+      return;
+    }
     this.emit();
     await this.loadCurrent(this.wantPlaying, startSeconds);
   }
@@ -836,6 +858,7 @@ export class PlaybackEngine {
   }
 
   async togglePlay() {
+    if (castTakes('toggle')) return;
     if (this.preparing) {
       this.cancelPrepare();
       return;
@@ -857,7 +880,8 @@ export class PlaybackEngine {
     this.wantPlaying = true;
     this.emit();
     await this.applyPendingSeek();
-    if (!this.player.isLoaded && this.currentItem()) {
+    if (this.sourceStale || (!this.player.isLoaded && this.currentItem())) {
+      this.sourceStale = false;
       await this.loadCurrent(true, this.displayPosition());
       return;
     }
@@ -871,6 +895,7 @@ export class PlaybackEngine {
   }
 
   async pause() {
+    if (castTakes('pause')) return;
     if (!this.wantPlaying) {
       silenceHtmlAudio();
       try {
@@ -890,6 +915,7 @@ export class PlaybackEngine {
 
   /** Play if paused. A second play command from the lock screen does not pause. */
   async resume() {
+    if (castTakes('resume')) return;
     if (this.preparing) return;
     if (!this.wantPlaying) {
       await this.togglePlay();
@@ -904,6 +930,7 @@ export class PlaybackEngine {
   }
 
   async next() {
+    if (castTakes('next')) return;
     this.holdRemoteNav();
     return this.enqueueTransition((gen) => this.nextImpl(gen));
   }
@@ -1057,6 +1084,7 @@ export class PlaybackEngine {
   }
 
   async previous() {
+    if (castTakes('previous')) return;
     if (this.order.length === 0) return;
     const restart = this.displayPosition() > 3 || (this.index <= 0 && this.repeat !== 'all');
     if (restart) {
@@ -1087,6 +1115,7 @@ export class PlaybackEngine {
 
   /** Lock-screen / headset next: skip the current track even when repeat-one is on. */
   async userNext() {
+    if (castTakes('next')) return;
     if (this.order.length === 0) return;
     const decision = resolveUserNext({
       index: this.index,
@@ -1125,6 +1154,7 @@ export class PlaybackEngine {
   }
 
   async seek(seconds: number) {
+    if (castTakes('seek', seconds)) return;
     const duration = this.displayDuration();
     const target = Math.max(0, duration > 0 ? Math.min(seconds, Math.max(0, duration - 0.15)) : seconds);
     const resume = this.wantPlaying;
@@ -1336,6 +1366,7 @@ export class PlaybackEngine {
   }
 
   private displayPosition(): number {
+    if (this.heldPosition != null) return this.heldPosition;
     if (this.externalSeekWall != null) {
       const landed = this.startOffset + this.mediaTime();
       if (Math.abs(landed - this.externalSeekWall) > 1.25) return this.externalSeekWall;
@@ -1553,6 +1584,8 @@ export class PlaybackEngine {
   }
 
   private async loadCurrent(autoplay: boolean, startSeconds = 0) {
+    this.heldPosition = null;
+    this.sourceStale = false;
     const session = this.session;
     const player = this.player;
     const item = this.currentItem();

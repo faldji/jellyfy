@@ -1,7 +1,12 @@
 import type { Href } from 'expo-router';
 
+import { createApi } from '@/api/jellyfin';
+import { findArtistByName } from '@/api/library';
 import type { BaseItem } from '@/api/types';
 import { APP_TABS } from '@/lib/chrome';
+import { primaryArtistName } from '@/lib/format';
+import { getSession } from '@/store/auth';
+import { useToast } from '@/store/toast';
 import { useUi } from '@/store/ui';
 
 type OverlayRouter = {
@@ -26,6 +31,23 @@ export function hrefForItem(item: Pick<BaseItem, 'id' | 'type' | 'name'>): Href 
     default:
       return { pathname: '/album/[id]', params: { id: item.id } };
   }
+}
+
+/** Open the track's first artist. Looks the name up when the item has no artist id. */
+export function openPrimaryArtist(router: { push: (href: Href) => void }, item: BaseItem) {
+  const artistId = item.artistItems?.[0]?.id ?? item.albumArtists?.[0]?.id;
+  if (artistId) {
+    router.push({ pathname: '/artist/[id]', params: { id: artistId } });
+    return;
+  }
+  const artistName = primaryArtistName(item);
+  if (!artistName) return;
+  const session = getSession();
+  if (!session) return;
+  void findArtistByName(createApi(session), artistName).then((id) => {
+    if (id) router.push({ pathname: '/artist/[id]', params: { id } });
+    else useToast.getState().show('Could not open this artist.');
+  });
 }
 
 /** Close a modal (now playing, queue) without dispatching GO_BACK on an empty stack. */

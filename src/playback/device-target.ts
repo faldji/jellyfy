@@ -10,6 +10,21 @@ function idsMatch(a?: string | null, b?: string | null): boolean {
 /** Sessions older than this are not offered and are not pulled on attach. */
 export const SESSION_ACTIVE_SECONDS = 120;
 
+/** Jellyfin's unset `DateTime` is year 0001. That string is truthy and not a real check-in. */
+const REAL_STAMP = Date.parse('2000-01-01T00:00:00Z');
+
+function stampOf(value?: string | null): number {
+  if (!value) return 0;
+  const stamp = Date.parse(value);
+  if (!Number.isFinite(stamp) || stamp < REAL_STAMP) return 0;
+  return stamp;
+}
+
+/** Prefer a real playback check-in, otherwise the session's last activity. */
+export function sessionActivityAt(entry: Pick<SessionInfo, 'lastPlaybackCheckIn' | 'lastActivityDate'>): number {
+  return stampOf(entry.lastPlaybackCheckIn) || stampOf(entry.lastActivityDate);
+}
+
 export type PlayOnQuery = {
   playCommand: 'PlayNow';
   itemIds: string[];
@@ -21,9 +36,9 @@ export function sessionDeviceLabel(entry: Pick<SessionInfo, 'deviceName' | 'clie
   return entry.deviceName?.trim() || entry.client?.trim() || 'another device';
 }
 
-function checkedInAt(entry: SessionInfo): number {
-  const stamp = Date.parse(entry.lastPlaybackCheckIn || entry.lastActivityDate || '');
-  return Number.isFinite(stamp) ? stamp : 0;
+function canControl(entry: SessionInfo): boolean {
+  // Jellyfin sets both from the open socket. Some clients report only one.
+  return entry.supportsRemoteControl === true || entry.supportsMediaControl === true;
 }
 
 /** Other clients that can take a remote Play command. Stricter than the idle handoff pull. */
@@ -36,18 +51,18 @@ export function listTargetSessions(
   const oldest = newest - SESSION_ACTIVE_SECONDS * 1000;
   return sessions
     .filter((entry) => {
-      const seen = checkedInAt(entry);
+      const seen = sessionActivityAt(entry);
       return (
         Boolean(entry.id) &&
         idsMatch(entry.userId, local.userId) &&
         Boolean(entry.deviceId) &&
         !idsMatch(entry.deviceId, local.deviceId) &&
-        entry.supportsRemoteControl === true &&
+        canControl(entry) &&
         seen >= oldest &&
         seen <= newest
       );
     })
-    .sort((a, b) => checkedInAt(b) - checkedInAt(a));
+    .sort((a, b) => sessionActivityAt(b) - sessionActivityAt(a));
 }
 
 /** Current item plus neighbors, capped. The id order is the order already playing. */

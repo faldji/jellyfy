@@ -64,7 +64,9 @@ Spacing scale: `xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32`. Radii: `sm 4 / md
 | `/player`, `/queue`, `/add-to-playlist`, `/create-playlist` | Transparent overlay. The sheet slides in JS |
 | `/downloads`, `/settings` | Stack |
 
-Auth gate: `(app)/_layout` → `/login`. Persistent chrome: `NowPlayingBar` + `AppTabBar` (hidden on player / playlist editors via `hideAppChrome`).
+Auth gate: `(app)/_layout` → `/login`. On Android, iOS, and a web window under 900px, persistent chrome is `NowPlayingBar` + `AppTabBar` (hidden on player / playlist editors via `hideAppChrome`).
+
+A web window at 900px and wider uses `DeskShell` instead: a left sidebar (Home, Search, Your Library, Liked Songs, Create, and the account block), the current route, one queue or lyrics column, and `DeskBar`. From 1100px the queue column starts open. Crossing 1100px follows that band until the user toggles the icon. Under 900px the window returns to the phone chrome. `webShell` in `src/lib/web-shell.ts` decides. Fullscreen and the column live in `useDesk`, not in a route. The desktop bar does not push `/player` or `/queue`. If one of those routes is open on the desktop shell, the layout dismisses it and opens fullscreen or the queue column. The bar sits under the page, so `useNowPlayingPadding` adds only its extra gap on that shell. On the phone chrome it still includes the mini player and the tab bar.
 
 Player, queue, add-to-playlist, and the create-playlist route are `transparentModal` with `animation: 'none'`. `useSwipeDownClose` slides the sheet over the screen underneath. Android back, the chevron, and a downward swipe share that slide. `SheetBackdrop` and `SheetSurface` frost that screen with `GlassSurface`. Create playlist from the shell, and lyrics, use the same slide inside a transparent RN `Modal`. After a manual lyrics scroll, the active line is followed again about 2.5s after the finger lifts. `ActionSheet` and `CreateSheet` stay in the app shell.
 
@@ -81,6 +83,7 @@ New collection pages should use `useCollectionPlayback` and `useNowPlayingPaddin
 | Auth / settings / downloads / recents / home layout / library chrome | matching `src/store/*` |
 | Toasts | `useToast().show(message)` |
 | Create sheet / last tab | `useUi` |
+| Desk column and fullscreen | `useDesk` (web layout only, not persisted) |
 
 Do not duplicate player/auth/settings into a new global store.
 

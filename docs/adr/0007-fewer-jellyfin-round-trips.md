@@ -26,5 +26,5 @@ Jellyfin exposes a WebSocket at `/socket` for session and library events. This c
 
 - Opening an album and pressing play should not double-fetch tracks.
 - Home and search JSON counts drop without losing rails or typed search.
-- Remote-control sync still uses `/Sessions` once on idle attach, not a socket.
-- If we later need live UserDataChanged from another client, reopen this ADR for `/socket`.
+- Idle handoff still reads `/Sessions` once on attach. While this client is controlling another device it polls `GET /Sessions` about every 3s. That poll is not a library feed.
+- A signed-in client keeps one `/socket` and posts `/Sessions/Capabilities/Full` so another device can list it and send Play. That socket is not a library feed. UserDataChanged and library invalidation stay on REST. Reopen this ADR before using `/socket` for those.

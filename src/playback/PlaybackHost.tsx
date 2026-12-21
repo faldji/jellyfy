@@ -4,8 +4,10 @@ import { createApi } from '@/api/jellyfin';
 import { clearSrRecommendations } from '@/api/sr';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
+import { stopCast } from '@/playback/cast';
 import { playback } from '@/playback/engine';
 import { adoptRemoteIfIdle } from '@/playback/handoff';
+import { startSessionControl } from '@/playback/session-socket';
 import { bindPlayerStore } from '@/store/player';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
@@ -46,6 +48,7 @@ export function PlaybackHost() {
 
   useEffect(() => {
     if (!session) {
+      stopCast({ restore: false });
       playback.detach();
       if (hadSession.current) {
         void playback.reset();
@@ -66,6 +69,7 @@ export function PlaybackHost() {
     }
     identity.current = key;
     hadSession.current = true;
+    const stopControl = startSessionControl(session);
     let cancelled = false;
     (async () => {
       void useDownloads.getState().pruneMissing();
@@ -97,6 +101,7 @@ export function PlaybackHost() {
 
     return () => {
       cancelled = true;
+      stopControl();
     };
   }, [session]);
 

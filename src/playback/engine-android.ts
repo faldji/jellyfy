@@ -24,6 +24,7 @@ import {
   type VisitState,
 } from '@/playback/android-plan';
 import { alignRows, parseNativeEvent, resolvePlaybackTarget, syntheticItem } from '@/playback/android-queue';
+import { castTakes } from '@/playback/cast-gate';
 import { loadContinuationTracks, loadTracksForItem, loadTracksForMix } from '@/playback/catalog';
 import { clampVolume, eqCommandPayload, normalizeBands, type PlaybackTone } from '@/playback/eq';
 import {
@@ -101,6 +102,8 @@ export class AndroidPlaybackEngine {
   private toneTimer: ReturnType<typeof setTimeout> | null = null;
   private toneUnsupported = false;
   private playing = false;
+  /** Silent queue update did not reach the native player. The next play must push it. */
+  private queueUnpushed = false;
   private buffering = false;
   private preparing = false;
   private pending: BaseItem | null = null;
@@ -227,9 +230,11 @@ export class AndroidPlaybackEngine {
     this.prepareGen += 1;
     this.preparing = false;
     this.pending = null;
+    this.queueUnpushed = false;
 
     const start = Math.max(0, Math.min(startIndex, tracks.length - 1));
     const sameList =
+      !options?.silent &&
       options?.shuffle === undefined &&
       options?.startPosition === undefined &&
       !options?.paused &&
@@ -268,9 +273,23 @@ export class AndroidPlaybackEngine {
     this.index = index;
     this.positionSec = Math.max(0, options?.startPosition ?? 0);
     this.durationSec = ticksToSeconds(this.rows[index]?.item.runTimeTicks);
-    this.playing = !options?.paused;
+    const audible = this.playing;
+    this.playing = options?.silent ? false : !options?.paused;
     this.error = null;
     this.emit();
+    if (options?.silent) {
+      this.queueUnpushed = true;
+      if (audible) {
+        try {
+          await this.command('pause', '');
+        } catch {
+          this.error = null;
+          this.playing = false;
+          this.emit();
+        }
+      }
+      return;
+    }
     try {
       await this.pushQueue(this.playing, index, Math.round(this.positionSec * 1000));
     } catch (error) {
@@ -397,8 +416,24 @@ export class AndroidPlaybackEngine {
   }
 
   async togglePlay() {
+    if (castTakes('toggle')) return;
     if (this.preparing) {
       this.cancelPrepare();
+      return;
+    }
+    if (this.queueUnpushed) {
+      this.queueUnpushed = false;
+      this.playing = true;
+      this.error = null;
+      this.emit();
+      try {
+        await this.pushQueue(true, this.index, Math.round(this.positionSec * 1000));
+      } catch (error) {
+        this.playing = false;
+        this.error = safeMessage(error);
+        this.emit();
+        useToast.getState().show(this.error);
+      }
       return;
     }
     if (this.rows.length === 0) return;
@@ -408,11 +443,17 @@ export class AndroidPlaybackEngine {
   }
 
   async pause() {
+    if (castTakes('pause')) return;
     if (!this.playing) return;
     await this.command('pause', '');
   }
 
   async resume() {
+    if (castTakes('resume')) return;
+    if (this.queueUnpushed) {
+      await this.togglePlay();
+      return;
+    }
     if (this.preparing || this.playing) return;
     await this.command('play', '');
   }
@@ -422,6 +463,7 @@ export class AndroidPlaybackEngine {
   }
 
   async next() {
+    if (castTakes('next')) return;
     if (this.rows.length === 0) return;
     if (planNext(this.repeat) === 'replay') {
       await this.seek(0);
@@ -432,11 +474,13 @@ export class AndroidPlaybackEngine {
   }
 
   async previous() {
+    if (castTakes('previous')) return;
     if (this.rows.length === 0) return;
     await this.command('skipPrevious', '');
   }
 
   async userNext() {
+    if (castTakes('next')) return;
     if (this.rows.length === 0) return;
     await this.command('skipNext', '');
   }
@@ -459,6 +503,7 @@ export class AndroidPlaybackEngine {
   }
 
   async seek(seconds: number) {
+    if (castTakes('seek', seconds)) return;
     const duration = this.durationSec;
     const target = Math.max(0, duration > 0 ? Math.min(seconds, Math.max(0, duration - 0.15)) : seconds);
     this.positionSec = target;

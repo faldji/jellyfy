@@ -162,7 +162,7 @@ export default function SettingsScreen() {
 
       <Text style={[styles.section, { color: c.textSub }]}>Play on another device</Text>
       <Text style={[styles.blurb, { color: c.textMuted }]}>
-        Send the current queue to another Jellyfin client. Off asks the server nothing.
+        Pick another signed-in Jellyfy client and this player controls it. Pick this device to bring the music back.
       </Text>
       <Pressable
         style={[styles.option, { borderBottomColor: c.hairline }]}
@@ -170,7 +170,7 @@ export default function SettingsScreen() {
         <View style={{ flex: 1 }}>
           <Text style={[styles.rowTitle, { color: c.text }]}>Play on another device</Text>
           <Text style={[styles.hint, { color: c.textSub }]}>
-            {remoteControlEnabled ? 'Asks only when the device list is opened' : 'Disabled'}
+            {remoteControlEnabled ? 'Choose a device in the player to move playback there' : 'Off'}
           </Text>
         </View>
         <View

@@ -33,11 +33,30 @@ describe('listTargetSessions', () => {
         id: 'stale',
         lastPlaybackCheckIn: new Date(now - (SESSION_ACTIVE_SECONDS + 5) * 1000).toISOString(),
       }),
-      session({ id: 'uncontrolled', supportsRemoteControl: false }),
+      session({ id: 'uncontrolled', supportsRemoteControl: false, supportsMediaControl: false }),
       session({ id: 'unknown', supportsRemoteControl: undefined }),
       session({ id: '' }),
     ];
     expect(listTargetSessions(rows, local, now)).toEqual([]);
+  });
+
+  it('keeps an idle client whose playback check-in is unset and a client that only sets media control', () => {
+    const rows = [
+      session({
+        id: 'idle',
+        lastPlaybackCheckIn: '0001-01-01T00:00:00.0000000Z',
+        lastActivityDate: new Date(now - 20_000).toISOString(),
+      }),
+      session({
+        id: 'media',
+        deviceId: 'tablet',
+        supportsRemoteControl: false,
+        supportsMediaControl: true,
+        lastPlaybackCheckIn: '0001-01-01T00:00:00.0000000Z',
+        lastActivityDate: new Date(now - 5_000).toISOString(),
+      }),
+    ];
+    expect(listTargetSessions(rows, local, now).map((entry) => entry.id)).toEqual(['media', 'idle']);
   });
 });
 

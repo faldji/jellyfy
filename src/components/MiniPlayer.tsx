@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -24,6 +24,7 @@ import { hideAppChrome } from '@/lib/chrome';
 import { hexAlpha } from '@/lib/color';
 import { artistLine } from '@/lib/format';
 import { neighborIndex } from '@/lib/queue';
+import { isDeskShell, webShell } from '@/lib/web-shell';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -33,6 +34,9 @@ const ART = 56;
 export function useNowPlayingPadding(extra = 24): number {
   const insets = useSafeAreaInsets();
   const current = usePlayer((s) => s.current);
+  const { width } = useWindowDimensions();
+  // The desktop bar is in the frame, under the page, so lists only keep their extra gap.
+  if (isDeskShell(webShell(Platform.OS, width))) return extra;
   const bar = current ? MINI_PLAYER_HEIGHT + 12 : 0;
   const chrome = TAB_BAR_HEIGHT + Math.max(insets.bottom, 6);
   return chrome + bar + extra;

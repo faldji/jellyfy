@@ -231,12 +231,29 @@ export function createApi(session: Session) {
       return get<SessionInfo[]>('/Sessions', query);
     },
 
+    /** Lets Jellyfin list this device. The session socket must also be open. */
+    postCapabilities() {
+      return send<void>('/Sessions/Capabilities/Full', 'POST', {
+        PlayableMediaTypes: ['Audio'],
+        SupportedCommands: ['Play', 'PlayState'],
+        SupportsMediaControl: true,
+        SupportsPersistentIdentifier: true,
+      });
+    },
+
     sendPlaystateCommand(
       sessionId: string,
       command: PlaystateCommand,
       query?: { seekPositionTicks?: number; controllingUserId?: string }
     ) {
       return send<void>(`/Sessions/${sessionId}/Playing/${command}`, 'POST', undefined, query);
+    },
+
+    sendGeneralCommand(sessionId: string, name: string, args?: Record<string, string>) {
+      return send<void>(`/Sessions/${sessionId}/Command`, 'POST', {
+        Name: name,
+        Arguments: args ?? {},
+      });
     },
 
     playOnSession(

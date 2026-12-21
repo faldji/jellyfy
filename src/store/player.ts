@@ -1,9 +1,29 @@
 import { create } from 'zustand';
 
 import type { BaseItem, SessionInfo } from '@/api/types';
+import {
+  bindCast,
+  castCycleRepeat,
+  castEnqueue,
+  castMove,
+  castNext,
+  castPlayResolved,
+  castPrevious,
+  castReload,
+  castRemove,
+  castReplaceItem,
+  castSeek,
+  castSkip,
+  castToggle,
+  castToggleShuffle,
+  controlHere,
+  controlRemote,
+  isCasting,
+  useCast,
+} from '@/playback/cast';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
 import type { PlaybackTone } from '@/playback/eq';
-import { loadTargetSessions, sendQueueToSession } from '@/playback/handoff';
+import { loadTargetSessions } from '@/playback/handoff';
 
 type PlayerState = PlaybackSnapshot & {
   playItems: (items: BaseItem[], startIndex?: number, options?: PlayItemsOptions) => Promise<void>;
@@ -30,40 +50,101 @@ type PlayerState = PlaybackSnapshot & {
   updateItem: (item: BaseItem) => void;
   targetSessions: () => Promise<SessionInfo[]>;
   playOnDevice: (target: SessionInfo) => Promise<void>;
+  /** Pull playback back from the controlled device onto this one. */
+  playHere: () => Promise<void>;
 };
+
+function quietly(options?: PlayItemsOptions): PlayItemsOptions {
+  return { ...options, silent: true, paused: true };
+}
+
+function resolved(run: () => Promise<void>, options?: PlayItemsOptions): Promise<void> {
+  return castPlayResolved(run, options?.paused !== true);
+}
 
 export const usePlayer = create<PlayerState>(() => ({
   ...playback.snapshot(),
-  playItems: (items, startIndex, options) => playback.playItems(items, startIndex, options),
-  playItem: (item, options) => playback.playItem(item, options),
-  playMix: (item, options) => playback.playMix(item, options),
-  playCollection: (items, options) => playback.playCollection(items, options),
-  playItemInContext: (item, context, options) => playback.playItemInContext(item, context, options),
-  playNext: (item) => playback.playNext(item),
-  enqueue: (item) => playback.enqueue(item),
-  togglePlay: () => playback.togglePlay(),
-  next: () => playback.next(),
-  previous: () => playback.previous(),
-  skipTo: (index) => playback.skipTo(index),
-  userNext: () => playback.userNext(),
-  reloadCurrent: () => playback.reloadCurrent(),
-  seek: (seconds) => playback.seek(seconds),
-  toggleShuffle: () => playback.toggleShuffle(),
-  cycleRepeat: () => playback.cycleRepeat(),
-  cyclePlaybackSpeed: () => playback.cyclePlaybackSpeed(),
+  playItems: (items, startIndex, options) =>
+    isCasting()
+      ? resolved(() => playback.playItems(items, startIndex, quietly(options)), options)
+      : playback.playItems(items, startIndex, options),
+  playItem: (item, options) =>
+    isCasting()
+      ? resolved(() => playback.playItem(item, quietly(options)), options)
+      : playback.playItem(item, options),
+  playMix: (item, options) =>
+    isCasting()
+      ? resolved(() => playback.playMix(item, quietly(options)), options)
+      : playback.playMix(item, options),
+  playCollection: (items, options) =>
+    isCasting()
+      ? resolved(() => playback.playCollection(items, quietly(options)), options)
+      : playback.playCollection(items, options),
+  playItemInContext: (item, context, options) =>
+    isCasting()
+      ? resolved(() => playback.playItemInContext(item, context, quietly(options)), options)
+      : playback.playItemInContext(item, context, options),
+  playNext: (item) => (isCasting() ? castEnqueue(item, 'next') : playback.playNext(item)),
+  enqueue: (item) => {
+    if (isCasting()) {
+      void castEnqueue(item, 'last');
+      return;
+    }
+    playback.enqueue(item);
+  },
+  togglePlay: () => (isCasting() ? castToggle() : playback.togglePlay()),
+  next: () => (isCasting() ? castNext() : playback.next()),
+  previous: () => (isCasting() ? castPrevious() : playback.previous()),
+  skipTo: (index) => (isCasting() ? castSkip(index) : playback.skipTo(index)),
+  userNext: () => (isCasting() ? castNext() : playback.userNext()),
+  reloadCurrent: () => (isCasting() ? castReload() : playback.reloadCurrent()),
+  seek: (seconds) => (isCasting() ? castSeek(seconds) : playback.seek(seconds)),
+  toggleShuffle: () => (isCasting() ? castToggleShuffle() : playback.toggleShuffle()),
+  cycleRepeat: () => {
+    if (isCasting()) {
+      void castCycleRepeat();
+      return;
+    }
+    playback.cycleRepeat();
+  },
+  cyclePlaybackSpeed: () => {
+    if (isCasting()) return;
+    playback.cyclePlaybackSpeed();
+  },
   setVolume: (volume) => playback.setVolume(volume),
   setEq: (eq) => playback.setEq(eq),
-  removeAt: (index) => playback.removeAt(index),
-  move: (from, to) => playback.move(from, to),
-  updateItem: (item) => playback.updateItem(item),
+  removeAt: (index) => {
+    if (isCasting()) {
+      void castRemove(index);
+      return;
+    }
+    playback.removeAt(index);
+  },
+  move: (from, to) => {
+    if (isCasting()) {
+      void castMove(from, to);
+      return;
+    }
+    playback.move(from, to);
+  },
+  updateItem: (item) => {
+    playback.updateItem(item);
+    castReplaceItem(item);
+  },
   targetSessions: () => loadTargetSessions(),
-  playOnDevice: (target) => sendQueueToSession(target),
+  playOnDevice: (target) => controlRemote(target),
+  playHere: () => controlHere(),
 }));
 
 // Subscribe for the process lifetime. Do not tear this down on layout remount
 // (React Strict Mode would otherwise leave the store frozen).
 playback.subscribe((snapshot) => {
+  if (isCasting()) return;
   usePlayer.setState(snapshot);
+});
+
+bindCast((patch) => {
+  usePlayer.setState(patch);
 });
 
 export function bindPlayerStore() {
@@ -72,3 +153,4 @@ export function bindPlayerStore() {
 }
 
 export type { PlayItemsOptions, RepeatModeUi };
+export { useCast };

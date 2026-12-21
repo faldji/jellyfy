@@ -10,6 +10,8 @@ export type SheetAction = {
   label: string;
   destructive?: boolean;
   disabled?: boolean;
+  /** The device this player is controlling, or this device when playback is local. */
+  selected?: boolean;
   onPress: () => void;
 };
 
@@ -73,6 +75,7 @@ export function ActionSheetHost() {
                   styles.label,
                   { color: c.text },
                   action.destructive && { color: c.danger },
+                  action.selected && { color: c.accent },
                   action.disabled && { color: c.textMuted },
                 ]}>
                 {action.label}

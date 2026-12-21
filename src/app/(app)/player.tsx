@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -39,11 +39,13 @@ import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/
 import { resolveDeviceName } from '@/lib/device';
 import { artistLine, primaryArtistName } from '@/lib/format';
 import { colorFromId } from '@/lib/hash-color';
+import { sameId } from '@/lib/ids';
 import { closeOverlay } from '@/lib/navigation';
+import { playingFrom } from '@/lib/playing-from';
 import { neighborIndex } from '@/lib/queue';
 import { sessionDeviceLabel } from '@/playback/device-target';
 import { getSession } from '@/store/auth';
-import { usePlayer } from '@/store/player';
+import { useCast, usePlayer } from '@/store/player';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
@@ -54,72 +56,6 @@ const QUALITY_LABEL: Record<string, string> = {
   normal: 'Normal',
   low: 'Low',
 };
-
-function playingFrom(
-  contextId: string | null,
-  current: BaseItem
-): { kicker: string; label: string; href?: Href } {
-  if (contextId === 'likes') {
-    return { kicker: 'Playing from', label: 'Liked Songs', href: '/(app)/(tabs)/likes' };
-  }
-  if (contextId === 'downloads') {
-    return { kicker: 'Playing from', label: 'Downloads', href: '/downloads' };
-  }
-  if (contextId === 'library') {
-    return { kicker: 'Playing from', label: 'Your Library', href: '/(app)/(tabs)/library' };
-  }
-  if (contextId === 'search') {
-    return { kicker: 'Playing from', label: 'Search', href: '/(app)/(tabs)/search' };
-  }
-  if (contextId?.startsWith('radio:')) {
-    const id = contextId.slice(6);
-    return {
-      kicker: 'Playing from',
-      label: 'Radio',
-      href: { pathname: '/radio/[id]', params: { id } },
-    };
-  }
-  if (contextId?.startsWith('mix:')) {
-    const id = contextId.slice(4);
-    return {
-      kicker: 'Playing from',
-      label: 'Mix',
-      href: { pathname: '/artist/[id]', params: { id } },
-    };
-  }
-  if (contextId && current.albumId && contextId === current.albumId) {
-    return {
-      kicker: 'Playing from',
-      label: current.album ?? 'Album',
-      href: { pathname: '/album/[id]', params: { id: current.albumId } },
-    };
-  }
-  if (contextId && contextId !== current.id) {
-    const artistMatch =
-      current.artistItems?.some((entry) => entry.id === contextId) ||
-      current.albumArtists?.some((entry) => entry.id === contextId);
-    if (artistMatch) {
-      return {
-        kicker: 'Playing from',
-        label: current.albumArtist ?? current.artists?.[0] ?? 'Artist',
-        href: { pathname: '/artist/[id]', params: { id: contextId } },
-      };
-    }
-    return {
-      kicker: 'Playing from',
-      label: 'Playlist',
-      href: { pathname: '/playlist/[id]', params: { id: contextId } },
-    };
-  }
-  if (current.albumId) {
-    return {
-      kicker: 'Now playing',
-      label: current.album ?? 'Queue',
-      href: { pathname: '/album/[id]', params: { id: current.albumId } },
-    };
-  }
-  return { kicker: 'Now playing', label: 'Queue' };
-}
 
 function bumpSkip() {
   if (Platform.OS === 'web') return;
@@ -187,6 +123,9 @@ export default function PlayerScreen() {
   };
   const source = current ? playingFrom(contextId, current) : null;
   const device = resolveDeviceName();
+  const castSessionId = useCast((s) => s.sessionId);
+  const castName = useCast((s) => s.name);
+  const playingOn = castName ?? device;
 
   useEffect(() => {
     if (!devicesOpen || !remoteControlEnabled) return;
@@ -207,7 +146,16 @@ export default function PlayerScreen() {
     if (deviceTargets == null) {
       return [{ key: 'loading', label: 'Looking for devices…', disabled: true, onPress: () => undefined }];
     }
-    const rows: SheetAction[] = [{ key: 'here', label: 'This phone', onPress: () => undefined }];
+    const rows: SheetAction[] = [
+      {
+        key: 'here',
+        label: 'This phone',
+        selected: !castSessionId,
+        onPress: () => {
+          void usePlayer.getState().playHere();
+        },
+      },
+    ];
     if (deviceTargets.length === 0) {
       rows.push({ key: 'empty', label: 'No other devices', disabled: true, onPress: () => undefined });
     }
@@ -217,6 +165,7 @@ export default function PlayerScreen() {
       rows.push({
         key: target.id ?? name,
         label: track ? `${name} · ${track}` : name,
+        selected: sameId(target.id, castSessionId),
         onPress: () => {
           if (sendingDevice.current) return;
           sendingDevice.current = true;
@@ -230,7 +179,7 @@ export default function PlayerScreen() {
       });
     }
     return rows;
-  }, [deviceTargets]);
+  }, [castSessionId, deviceTargets]);
   const artSize = Math.round(Math.min(width - 64, Math.max(196, height * 0.34), 328));
   const wash = current ? colorFromId(current.id) : c.bg;
 
@@ -543,8 +492,8 @@ export default function PlayerScreen() {
             <IconButton
               name="tv-outline"
               size={22}
-              color={c.textSub}
-              accessibilityLabel="Play on another device"
+              color={devicesOpen || castName ? c.accent : c.textSub}
+              accessibilityLabel={castName ? `Playing on ${castName}` : 'Play on another device'}
               onPress={() => setDevicesOpen(true)}
             />
           ) : null}
@@ -557,10 +506,10 @@ export default function PlayerScreen() {
         onPress={() => router.push('/settings')}
         style={[styles.deviceChip, { backgroundColor: c.elevate }]}
         accessibilityRole="button"
-        accessibilityLabel={`Playing on ${device}`}>
+        accessibilityLabel={`Playing on ${playingOn}`}>
         <SpectrumBars playing={playing && !preparing && !error} color={playing ? c.accent : c.textMuted} height={14} />
-        <Text style={[styles.deviceName, { color: c.text }]} numberOfLines={1}>
-          {device}
+        <Text style={[styles.deviceName, { color: castName ? c.accent : c.text }]} numberOfLines={1}>
+          {playingOn}
           <Text style={[styles.deviceSub, { color: c.textMuted }]}>
             {`  ·  ${QUALITY_LABEL[quality] ?? quality}`}
           </Text>

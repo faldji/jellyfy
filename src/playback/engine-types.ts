@@ -18,6 +18,8 @@ export type PlayItemsOptions = {
   repeat?: RepeatModeUi;
   /** When the queue runs out, try SR next-track (radio / recommended). */
   continueWithSr?: boolean;
+  /** Update the queue model and stop local audio. Used while this device is only a remote. */
+  silent?: boolean;
 };
 
 export type PlaybackSnapshot = {

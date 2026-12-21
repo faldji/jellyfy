@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -28,9 +29,12 @@ import { useTrackActions } from '@/components/useTrackActions';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { radii, spacing } from '@/constants/theme';
-import { hrefForItem } from '@/lib/navigation';
 import { plural } from '@/lib/format';
+import { LIBRARY_GRID_GAP, LIBRARY_GRID_PAD, libraryGrid } from '@/lib/library-grid';
+import { hrefForItem } from '@/lib/navigation';
+import { DESK_COLUMN, DESK_SIDEBAR, isDeskShell, webShell } from '@/lib/web-shell';
 import { useAuth } from '@/store/auth';
+import { useDesk } from '@/store/desk';
 import { useDownloads } from '@/store/downloads';
 import { type LibrarySort, type LibraryTab, useLibrary } from '@/store/library';
 import { usePlayer } from '@/store/player';
@@ -50,9 +54,6 @@ const SORTS: { key: LibrarySort; label: string; hint: string }[] = [
   { key: 'alpha', label: 'Alphabetical', hint: 'A to Z' },
   { key: 'artist', label: 'Artist', hint: 'Album artist, then title' },
 ];
-
-const GRID_GAP = 12;
-const GRID_PAD = spacing.lg;
 
 function tabTypes(tab: LibraryTab): BaseItemKind[] {
   if (tab === 'playlists') return ['Playlist'];
@@ -75,7 +76,14 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const c = useColors();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const column = useDesk((s) => s.column);
+  const desk = isDeskShell(webShell(Platform.OS, windowWidth));
+  const [box, setBox] = useState({ estimate: 0, width: 0 });
+  const estimate = desk
+    ? Math.max(0, windowWidth - DESK_SIDEBAR - (column === 'closed' ? 0 : DESK_COLUMN))
+    : windowWidth;
+  const pageWidth = box.estimate === estimate && box.width > 0 ? box.width : estimate;
   const parentId = useMusicParent();
   const userName = useAuth((s) => s.session?.userName);
   const userId = useAuth((s) => s.session?.userId);
@@ -102,8 +110,7 @@ export default function LibraryScreen() {
   const bottomPad = useNowPlayingPadding();
 
   const grid = layout === 'grid';
-  const cols = width >= 900 ? 4 : 3;
-  const tile = Math.floor((width - GRID_PAD * 2 - GRID_GAP * (cols - 1)) / cols);
+  const { cols, tile } = libraryGrid(pageWidth, desk);
   const sorting = sortQuery(sort, tab);
   const artistsTab = tab === 'artists';
 
@@ -197,7 +204,14 @@ export default function LibraryScreen() {
     ) : undefined;
 
   return (
-    <View style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + 8 }]}>
+    <View
+      style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + 8 }]}
+      onLayout={(event) => {
+        const next = Math.floor(event.nativeEvent.layout.width);
+        setBox((current) =>
+          current.estimate === estimate && current.width === next ? current : { estimate, width: next },
+        );
+      }}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <UserAvatar onPress={() => router.push('/settings')} />
@@ -258,7 +272,14 @@ export default function LibraryScreen() {
         renderItem={({ item, index }) =>
           grid ? (
             <View
-              style={{ width: tile, marginLeft: index % cols === 0 ? GRID_PAD : GRID_GAP, marginBottom: spacing.lg }}>
+              style={{
+                width: tile,
+                maxWidth: tile,
+                flexGrow: 0,
+                flexShrink: 0,
+                marginLeft: index % cols === 0 ? LIBRARY_GRID_PAD : LIBRARY_GRID_GAP,
+                marginBottom: spacing.lg,
+              }}>
               <View>
                 <Pressable
                   onPress={() => openItem(item, index)}

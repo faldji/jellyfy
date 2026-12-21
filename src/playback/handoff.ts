@@ -1,16 +1,17 @@
 import { createApi, type Session } from '@/api/jellyfin';
 import type { BaseItem, RepeatMode, SessionInfo } from '@/api/types';
-import { secondsToTicks, ticksToSeconds } from '@/lib/format';
+import { ticksToSeconds } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit } from '@/lib/play-all';
 import {
-  playRequestForQueue,
   SESSION_ACTIVE_SECONDS,
+  sessionActivityAt,
   sessionDeviceLabel,
   windowAround,
   listTargetSessions,
 } from '@/playback/device-target';
+import type { RemotePlay } from '@/playback/session-messages';
 import { playback, type RepeatModeUi } from '@/playback/engine';
 import { getSession } from '@/store/auth';
 import { useSettings } from '@/store/settings';
@@ -36,11 +37,7 @@ export function pickHandoffSession(
       isAudio(entry.nowPlayingItem)
   );
   if (!candidates.length) return null;
-  candidates.sort((a, b) => {
-    const ta = Date.parse(a.lastPlaybackCheckIn || a.lastActivityDate || '') || 0;
-    const tb = Date.parse(b.lastPlaybackCheckIn || b.lastActivityDate || '') || 0;
-    return tb - ta;
-  });
+  candidates.sort((a, b) => sessionActivityAt(b) - sessionActivityAt(a));
   return candidates[0] ?? null;
 }
 
@@ -69,7 +66,7 @@ function startIndexOf(remote: SessionInfo, ids: string[]): number {
   return 0;
 }
 
-async function loadTracks(session: Session, ids: string[]): Promise<BaseItem[]> {
+export async function loadTracks(session: Session, ids: string[]): Promise<BaseItem[]> {
   if (!ids.length) return [];
   const api = createApi(session);
   const byId = new Map<string, BaseItem>();
@@ -94,7 +91,18 @@ async function loadTracks(session: Session, ids: string[]): Promise<BaseItem[]> 
  * If this device has no local queue, copy another same-user audio session
  * (GET /Sessions) and stop the remote player. Jellyfin has no transfer API.
  */
+async function whenSettingsReady() {
+  if (useSettings.persist.hasHydrated()) return;
+  await new Promise<void>((resolve) => {
+    const unsub = useSettings.persist.onFinishHydration(() => {
+      unsub();
+      resolve();
+    });
+  });
+}
+
 export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
+  await whenSettingsReady();
   const snap = playback.snapshot();
   if (snap.current || snap.queue.length || snap.preparing) return false;
 
@@ -106,6 +114,11 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
     return false;
   }
   if (!remote) return false;
+
+  if (useSettings.getState().remoteControlEnabled) {
+    const { followRemote } = await import('@/playback/cast');
+    return followRemote(remote);
+  }
 
   const allIds = queueIds(remote);
   if (!allIds.length) return false;
@@ -154,7 +167,29 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
   return true;
 }
 
-const FAILED = 'Could not play on that device.';
+/** Play a queue another client sent over the session socket. */
+export async function receiveRemotePlay(request: RemotePlay): Promise<void> {
+  const session = getSession();
+  if (!session || request.itemIds.length === 0) return;
+  const tracks = await loadTracks(session, request.itemIds);
+  if (!tracks.length) return;
+  if (request.playCommand === 'PlayNext') {
+    for (const item of tracks) await playback.playNext(item);
+    return;
+  }
+  if (request.playCommand === 'PlayLast') {
+    for (const item of tracks) playback.enqueue(item);
+    return;
+  }
+  if (request.playCommand !== 'PlayNow') return;
+  const start = Math.min(Math.max(0, request.startIndex), tracks.length - 1);
+  const position = ticksToSeconds(request.startPositionTicks);
+  await playback.playItems(tracks, start, {
+    keepOrder: true,
+    startPosition: position > 0 ? position : undefined,
+    paused: false,
+  });
+}
 
 /** One session list for the device sheet. Empty when signed out or the request fails. */
 export async function loadTargetSessions(): Promise<SessionInfo[]> {
@@ -166,35 +201,4 @@ export async function loadTargetSessions(): Promise<SessionInfo[]> {
   } catch {
     return [];
   }
-}
-
-/** Ask another client to play the current window, then pause here. The local queue stays. */
-export async function sendQueueToSession(target: SessionInfo): Promise<void> {
-  const session = getSession();
-  const label = sessionDeviceLabel(target);
-  const snap = playback.snapshot();
-  const query = playRequestForQueue(
-    snap.queue.map((item) => item.id),
-    snap.index,
-    secondsToTicks(snap.position),
-    resolvePlayAllLimit(useSettings.getState().playAllLimit),
-  );
-  if (!session || !target.id || !query) {
-    useToast.getState().show(FAILED);
-    return;
-  }
-  try {
-    await createApi(session).playOnSession(target.id, query);
-  } catch {
-    useToast.getState().show(FAILED);
-    return;
-  }
-  if (snap.playing) {
-    try {
-      await playback.pause();
-    } catch {
-      // The other client already accepted the queue.
-    }
-  }
-  useToast.getState().show(`Playing on ${label}`);
 }
