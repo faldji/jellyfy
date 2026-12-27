@@ -75,6 +75,8 @@ export type VisitState = {
   revision: number;
   /** SR extend already requested for this end-of-queue. */
   extended: boolean;
+  /** PLAY_START already sent for this play session. */
+  started: boolean;
   /** Logout already requested for this auth failure. */
   authNotified: boolean;
 };
@@ -91,6 +93,7 @@ export function idleVisit(): VisitState {
     generation: 0,
     revision: -1,
     extended: false,
+    started: false,
     authNotified: false,
   };
 }
@@ -102,6 +105,42 @@ export function planNext(repeat: RepeatModeUi): 'replay' | 'skip' {
 
 export function planUserNext(): 'skip' {
   return 'skip';
+}
+
+type PauseEffect = Extract<SrEffect, { type: 'pause' }>;
+
+/**
+ * Next on the last item pauses the player, then emits end.
+ * Hold that PAUSE so it is not stored as a user pause.
+ * A later extend drops it (posted only if the extend adds nothing).
+ * A leave drops it. Any other effect means the pause was real.
+ */
+export function takeSrEffects(
+  held: PauseEffect | null,
+  effects: SrEffect[],
+): { post: SrEffect[]; held: PauseEffect | null; restoreIfExtendEmpty: PauseEffect | null } {
+  const post: SrEffect[] = [];
+  let pause = held;
+  let restoreIfExtendEmpty: PauseEffect | null = null;
+  for (const effect of effects) {
+    if (effect.type === 'pause') {
+      pause = effect;
+      continue;
+    }
+    if (effect.type === 'extend' || effect.type === 'leave') {
+      restoreIfExtendEmpty = effect.type === 'extend' ? pause : null;
+      pause = null;
+      post.push(effect);
+      continue;
+    }
+    if (pause) {
+      post.push(pause);
+      pause = null;
+      restoreIfExtendEmpty = null;
+    }
+    post.push(effect);
+  }
+  return { post, held: pause, restoreIfExtendEmpty };
 }
 
 /** A living native playlist wins over a cold JavaScript restore. */
@@ -152,13 +191,26 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
     });
   }
 
+  // A skip onto the next item can arrive while playback is still paused.
+  // The following play is the start of that visit, not a resume.
+  let started = sessionChanged || sessionCleared ? false : state.started;
   if (event.reason === 'state' && state.playing !== event.playing && event.itemId && !sessionChanged) {
-    effects.push({
-      type: event.playing ? 'resume' : 'pause',
-      trackId: event.itemId,
-      positionMs: event.positionMs,
-      durationMs: event.durationMs,
-    });
+    if (event.playing && !started) {
+      effects.push({
+        type: 'start',
+        trackId: event.itemId,
+        positionMs: event.positionMs,
+        durationMs: event.durationMs,
+      });
+      started = true;
+    } else if (started) {
+      effects.push({
+        type: event.playing ? 'resume' : 'pause',
+        trackId: event.itemId,
+        positionMs: event.positionMs,
+        durationMs: event.durationMs,
+      });
+    }
   }
 
   if ((event.reason === 'track' || event.reason === 'queue') && event.playing && event.itemId && sessionChanged) {
@@ -168,10 +220,17 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
       positionMs: event.positionMs,
       durationMs: event.durationMs,
     });
+    started = true;
   }
 
-  let extended = event.reason === 'track' || event.reason === 'queue' ? false : state.extended;
-  if (event.reason === 'ended' && event.ended && !extended) {
+  // An append while the ended item is still current emits "queue" with the same session.
+  // Resetting there requested another SR page for the same end.
+  const sameEpisode =
+    event.itemId != null && event.itemId === state.itemId && event.playSessionId === state.playSessionId;
+  let extended = sameEpisode ? state.extended : false;
+  // Next on the last item pauses and emits "ended" without entering STATE_ENDED,
+  // so event.ended stays false. The reason is the end-of-queue signal.
+  if (event.reason === 'ended' && !extended) {
     effects.push({ type: 'extend' });
     extended = true;
   }
@@ -195,6 +254,7 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
       generation: event.generation,
       revision: event.revision,
       extended,
+      started,
       authNotified,
     },
     effects,

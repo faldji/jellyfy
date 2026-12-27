@@ -157,6 +157,26 @@ export async function fetchArtistTrackPage(
   return { ...byArtist, items: (byArtist.items ?? []).filter(isAudio) };
 }
 
+/** Exact artist, or a name that starts with the query. A loose first hit is the wrong person. */
+export async function findArtistByName(api: JellyfinApi, name: string, opts?: SignalOpts): Promise<string | undefined> {
+  const term = name.trim();
+  if (!term) return undefined;
+  const page = await api.items(
+    {
+      searchTerm: term,
+      includeItemTypes: ['MusicArtist'],
+      limit: 8,
+      recursive: true,
+    },
+    opts
+  );
+  const people = (page.items ?? []).filter((item) => item.type === 'MusicArtist' && item.id);
+  const n = term.toLowerCase();
+  const exact = people.find((item) => item.name?.toLowerCase() === n);
+  if (exact) return exact.id;
+  return people.find((item) => item.name?.toLowerCase().startsWith(n))?.id;
+}
+
 export async function fetchArtistTracks(
   api: JellyfinApi,
   artistId: string,

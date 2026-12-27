@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { JellyfinApi } from '@/api/jellyfin';
 import { abortError } from '@/api/shared-get';
 import type { ItemQuery, QueryResult } from '@/api/types';
-import { fetchArtistTracks, fetchLibraryArtists } from '@/api/library';
+import { fetchArtistTracks, fetchLibraryArtists, findArtistByName } from '@/api/library';
 
 const empty: QueryResult = { items: [], totalRecordCount: 0 };
 const page = (ids: string[]): QueryResult => ({
@@ -112,6 +112,34 @@ describe('fetchLibraryArtists', () => {
     });
     await expect(fetchLibraryArtists(api, baseQuery)).rejects.toMatchObject({ name: 'AbortError' });
     expect(api.artists).not.toHaveBeenCalled();
+  });
+});
+
+describe('findArtistByName', () => {
+  it('returns an exact name and skips a person who only shares a word', async () => {
+    const api = mockApi({
+      items: async () => ({
+        items: [
+          { id: 'other', type: 'MusicArtist', name: 'Kaaris Junior' },
+          { id: 'song', type: 'Audio', name: 'Kaaris' },
+          { id: 'kaaris', type: 'MusicArtist', name: 'Kaaris' },
+        ],
+        totalRecordCount: 3,
+      }),
+    });
+    await expect(findArtistByName(api, 'Kaaris')).resolves.toBe('kaaris');
+    await expect(findArtistByName(api, '  ')).resolves.toBeUndefined();
+    expect(api.items).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open the first search hit when the name does not match', async () => {
+    const api = mockApi({
+      items: async () => ({
+        items: [{ id: 'other', type: 'MusicArtist', name: 'Someone Else' }],
+        totalRecordCount: 1,
+      }),
+    });
+    await expect(findArtistByName(api, 'Kaaris')).resolves.toBeUndefined();
   });
 });
 

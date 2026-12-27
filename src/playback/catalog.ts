@@ -4,8 +4,9 @@ import { emitNet } from '@/api/net';
 import { COLLECTION_PAGE, takeLoadedPages } from '@/api/paging';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
-import { fetchSrRadio, hydrateSrTracks, isSrEnabled } from '@/api/sr';
+import { fetchSrNext, fetchSrRadio, hydrateSrTracks, isSrEnabled } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
+import { normId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 
 type Paged = { pages?: { items?: BaseItem[] | null; totalRecordCount?: number }[] };
@@ -71,6 +72,33 @@ export async function loadTracksForItem(session: Session, item: BaseItem, limit:
     return tracks.slice(0, limit);
   }
   return [];
+}
+
+/** Tracks to append when the queue is ending. SR next, then Instant Mix, skipping ids already queued. */
+export async function loadContinuationTracks(
+  session: Session,
+  currentId: string,
+  queuedIds: string[],
+  limit: number,
+): Promise<BaseItem[]> {
+  const seen = new Set(queuedIds.map((id) => normId(id)).filter(Boolean));
+  const fresh = (items: BaseItem[]) =>
+    items.filter((item) => isAudio(item) && !seen.has(normId(item.id))).slice(0, limit);
+  if (isSrEnabled()) {
+    try {
+      const payload = await fetchSrNext(currentId, limit);
+      const extra = fresh(await hydrateSrTracks(session, payload));
+      if (extra.length) return extra;
+    } catch {
+      // Smart Recommendations is optional. Instant Mix still extends the queue.
+    }
+  }
+  try {
+    const mix = await createApi(session).instantMix(currentId, limit);
+    return fresh(mix.items ?? []);
+  } catch {
+    return [];
+  }
 }
 
 /** SR radio when it is on, otherwise Jellyfin Instant Mix. */

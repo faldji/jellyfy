@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { BaseItem } from '@/api/types';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
@@ -11,7 +10,7 @@ import { CollectionActions } from '@/components/PlayControls';
 import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
-import { formatBytes } from '@/lib/download';
+import { formatBytes, itemFromDownload } from '@/lib/download';
 import { plural } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
@@ -38,20 +37,7 @@ export default function DownloadsScreen() {
     .filter(Boolean)
     .join(' • ');
   const playItems = usePlayer((s) => s.playItems);
-  const asTracks = items.map(
-    (d) =>
-      ({
-        id: d.id,
-        name: d.name,
-        type: 'Audio',
-        artists: d.artists,
-        album: d.album,
-        albumId: d.albumId,
-        imageTags: d.imageTags,
-        albumPrimaryImageTag: d.albumPrimaryImageTag,
-        runTimeTicks: d.runTimeTicks,
-      }) satisfies BaseItem
-  );
+  const asTracks = items.map((record) => itemFromDownload(record));
   const collection = useCollectionPlayback('downloads', asTracks);
   const bottomPad = useNowPlayingPadding();
 

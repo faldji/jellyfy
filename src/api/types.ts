@@ -333,6 +333,9 @@ export type PlaystateCommand =
   | 'FastForward'
   | 'PlayPause';
 
+/** POST /Sessions/{sessionId}/Playing query. Jellyfin 12.4 takes this on the query string. */
+export type PlayCommand = 'PlayNow' | 'PlayNext' | 'PlayLast' | 'PlayInstantMix' | 'PlayShuffle';
+
 export type AuthenticationResult = {
   user?: UserDto;
   sessionInfo?: SessionInfo;

@@ -26,6 +26,8 @@ export type DownloadRecord = {
   id: string;
   name: string;
   artists?: string[];
+  /** Jellyfin artist id, so Now Playing can open the artist while offline. */
+  artistId?: string;
   album?: string;
   albumId?: string;
   imageTags?: BaseItem['imageTags'];
@@ -257,7 +259,7 @@ export const useDownloads = create<DownloadsState>()(
           if (current) return current;
           const job = (async () => {
             assertNative();
-            if (item.canDownload === false) throw new Error('This item cannot be downloaded.');
+            if (isAudio(item) && item.canDownload === false) throw new Error('This item cannot be downloaded.');
             const tracks = await loadCollectionTracks(item);
             if (!tracks.length) throw new Error('Nothing to download.');
             return saveTracks(tracks);
@@ -390,6 +392,7 @@ async function saveItem(item: BaseItem, job: DownloadJob) {
       id: item.id,
       name: item.name ?? 'Track',
       artists: item.artists,
+      artistId: item.artistItems?.[0]?.id ?? item.albumArtists?.[0]?.id,
       album: item.album,
       albumId: item.albumId,
       imageTags: item.imageTags,

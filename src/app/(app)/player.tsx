@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -22,11 +22,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { BaseItem } from '@/api/types';
+import { createApi } from '@/api/jellyfin';
+import { findArtistByName } from '@/api/library';
+import type { BaseItem, SessionInfo } from '@/api/types';
 import { useFavoriteMutation } from '@/api/hooks';
-import { ActionSheet } from '@/components/ActionSheet';
+import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
 import { IconButton } from '@/components/IconButton';
+import { PlaybackToneControls } from '@/components/PlaybackTone';
 import { LyricsCard } from '@/components/LyricsCard';
 import { SeekBar } from '@/components/SeekBar';
 import { SpectrumBars } from '@/components/SpectrumBars';
@@ -34,12 +37,15 @@ import { useTrackActions } from '@/components/useTrackActions';
 import { spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { resolveDeviceName } from '@/lib/device';
-import { artistLine } from '@/lib/format';
+import { artistLine, primaryArtistName } from '@/lib/format';
 import { colorFromId } from '@/lib/hash-color';
 import { closeOverlay } from '@/lib/navigation';
 import { neighborIndex } from '@/lib/queue';
+import { sessionDeviceLabel } from '@/playback/device-target';
+import { getSession } from '@/store/auth';
 import { usePlayer } from '@/store/player';
 import { useSettings } from '@/store/settings';
+import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
 
 const QUALITY_LABEL: Record<string, string> = {
@@ -150,9 +156,13 @@ export default function PlayerScreen() {
   const toggleShuffle = usePlayer((s) => s.toggleShuffle);
   const cycleRepeat = usePlayer((s) => s.cycleRepeat);
   const quality = useSettings((s) => s.quality);
+  const remoteControlEnabled = useSettings((s) => s.remoteControlEnabled);
   const favorite = useFavoriteMutation();
   const actions = useTrackActions();
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const [deviceTargets, setDeviceTargets] = useState<SessionInfo[] | null>(null);
+  const sendingDevice = useRef(false);
 
   const wrap = repeat === 'all';
   const prevIndex = current ? neighborIndex(index, queue.length, -1, wrap) : null;
@@ -160,8 +170,67 @@ export default function PlayerScreen() {
   const canNext = repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
   const liked = Boolean(current?.userData?.isFavorite);
   const artistId = current?.artistItems?.[0]?.id ?? current?.albumArtists?.[0]?.id;
+  const artistName = current ? primaryArtistName(current) : '';
+  const openArtist = () => {
+    if (!current) return;
+    if (artistId) {
+      router.push({ pathname: '/artist/[id]', params: { id: artistId } });
+      return;
+    }
+    if (!artistName) return;
+    const session = getSession();
+    if (!session) return;
+    void findArtistByName(createApi(session), artistName).then((id) => {
+      if (id) router.push({ pathname: '/artist/[id]', params: { id } });
+      else useToast.getState().show('Could not open this artist.');
+    });
+  };
   const source = current ? playingFrom(contextId, current) : null;
   const device = resolveDeviceName();
+
+  useEffect(() => {
+    if (!devicesOpen || !remoteControlEnabled) return;
+    let cancelled = false;
+    setDeviceTargets(null);
+    void usePlayer
+      .getState()
+      .targetSessions()
+      .then((list) => {
+        if (!cancelled) setDeviceTargets(list);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [devicesOpen, remoteControlEnabled]);
+
+  const deviceActions = useMemo(() => {
+    if (deviceTargets == null) {
+      return [{ key: 'loading', label: 'Looking for devices…', disabled: true, onPress: () => undefined }];
+    }
+    const rows: SheetAction[] = [{ key: 'here', label: 'This phone', onPress: () => undefined }];
+    if (deviceTargets.length === 0) {
+      rows.push({ key: 'empty', label: 'No other devices', disabled: true, onPress: () => undefined });
+    }
+    for (const target of deviceTargets) {
+      const name = sessionDeviceLabel(target);
+      const track = target.nowPlayingItem?.name;
+      rows.push({
+        key: target.id ?? name,
+        label: track ? `${name} · ${track}` : name,
+        onPress: () => {
+          if (sendingDevice.current) return;
+          sendingDevice.current = true;
+          void usePlayer
+            .getState()
+            .playOnDevice(target)
+            .finally(() => {
+              sendingDevice.current = false;
+            });
+        },
+      });
+    }
+    return rows;
+  }, [deviceTargets]);
   const artSize = Math.round(Math.min(width - 64, Math.max(196, height * 0.34), 328));
   const wash = current ? colorFromId(current.id) : c.bg;
 
@@ -287,7 +356,7 @@ export default function PlayerScreen() {
       style={[styles.screen, sheetStyle, { paddingTop: insets.top + 2, paddingBottom: insets.bottom + 10 }]}>
       <LinearGradient colors={[wash, c.bg]} style={styles.wash} pointerEvents="none" />
       <GestureDetector gesture={dismissPan}>
-        <View>
+        <View style={styles.stage}>
           <SheetGrabber color={c.textMuted} />
           <View style={styles.topBar}>
             <IconButton name="chevron-down" accessibilityLabel="Close" onPress={dismiss} />
@@ -310,6 +379,7 @@ export default function PlayerScreen() {
             />
           </View>
 
+          <View style={styles.stageBody}>
           <GestureDetector gesture={skipPan}>
             <View
               style={[
@@ -344,9 +414,9 @@ export default function PlayerScreen() {
               <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
                 {current.name}
               </Text>
-              {artistId ? (
+              {artistId || artistName ? (
                 <Pressable
-                  onPress={() => router.push({ pathname: '/artist/[id]', params: { id: artistId } })}
+                  onPress={openArtist}
                   accessibilityRole="button"
                   accessibilityLabel={`Open artist ${artistLine(current)}`}>
                   <Text style={[styles.artist, { color: c.textSub }]} numberOfLines={1}>
@@ -367,6 +437,7 @@ export default function PlayerScreen() {
               onPress={() => favorite.mutate({ item: current, favorite: !liked })}
             />
           </View>
+          </View>
         </View>
       </GestureDetector>
 
@@ -384,93 +455,117 @@ export default function PlayerScreen() {
       </View>
 
       <View style={styles.controls}>
-        <IconButton
-          name="shuffle"
-          color={shuffle ? c.accent : c.textSub}
-          accessibilityLabel={shuffle ? 'Shuffle on' : 'Shuffle off'}
-          onPress={() => void toggleShuffle()}
-        />
-        <IconButton
-          name="play-skip-back"
-          size={36}
-          accessibilityLabel="Previous"
-          onPress={() => void previous()}
-        />
-        <Pressable
-          onPress={() => void togglePlay()}
-          style={({ pressed }) => [
-            styles.bigPlay,
-            styles.playLift,
-            { backgroundColor: c.text, transform: [{ scale: pressed ? 0.96 : 1 }] },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}>
-          {preparing || (buffering && !playing) ? (
-            <ActivityIndicator color={c.bg} />
-          ) : (
-            <Ionicons
-              name={playing ? 'pause' : 'play'}
-              size={34}
-              color={c.bg}
-              style={playing ? undefined : styles.playNudge}
-            />
-          )}
-        </Pressable>
-        <IconButton
-          name="play-skip-forward"
-          size={36}
-          color={canNext ? c.text : c.textMuted}
-          disabled={!canNext}
-          accessibilityLabel="Next"
-          onPress={goNextTrack}
-        />
-        <IconButton
-          name="list"
-          color={c.textSub}
-          accessibilityLabel="Queue"
-          onPress={() => router.push('/queue')}
-        />
+        <View style={styles.slot}>
+          <IconButton
+            name="shuffle"
+            color={shuffle ? c.accent : c.textSub}
+            accessibilityLabel={shuffle ? 'Shuffle on' : 'Shuffle off'}
+            onPress={() => void toggleShuffle()}
+          />
+        </View>
+        <View style={styles.slot}>
+          <IconButton
+            name="play-skip-back"
+            size={34}
+            accessibilityLabel="Previous"
+            onPress={() => void previous()}
+          />
+        </View>
+        <View style={styles.slot}>
+          <Pressable
+            onPress={() => void togglePlay()}
+            style={({ pressed }) => [
+              styles.bigPlay,
+              styles.playLift,
+              { backgroundColor: c.text, transform: [{ scale: pressed ? 0.96 : 1 }] },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}>
+            {preparing || (buffering && !playing) ? (
+              <ActivityIndicator color={c.bg} />
+            ) : (
+              <Ionicons
+                name={playing ? 'pause' : 'play'}
+                size={32}
+                color={c.bg}
+                style={playing ? undefined : styles.playNudge}
+              />
+            )}
+          </Pressable>
+        </View>
+        <View style={styles.slot}>
+          <IconButton
+            name="play-skip-forward"
+            size={34}
+            color={canNext ? c.text : c.textMuted}
+            disabled={!canNext}
+            accessibilityLabel="Next"
+            onPress={goNextTrack}
+          />
+        </View>
+        <View style={styles.slot}>
+          <IconButton
+            name="list"
+            color={c.text}
+            accessibilityLabel="Queue"
+            onPress={() => router.push('/queue')}
+          />
+        </View>
       </View>
 
-      <View style={styles.footer}>
-        <Pressable
-          onPress={() => router.push('/settings')}
-          style={styles.device}
-          accessibilityRole="button"
-          accessibilityLabel={`Playing on ${device}`}>
-          <SpectrumBars playing={playing && !preparing && !error} color={playing ? c.accent : c.textMuted} height={16} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.deviceName, { color: c.text }]} numberOfLines={1}>
-              {device}
-            </Text>
-            <Text style={[styles.deviceSub, { color: c.textMuted }]} numberOfLines={1}>
-              {QUALITY_LABEL[quality] ?? quality}
-            </Text>
+      <View style={styles.secondary}>
+        <View style={styles.tools}>
+          <Pressable
+            onPress={() => cyclePlaybackSpeed()}
+            accessibilityRole="button"
+            accessibilityLabel={`Playback speed ${playbackSpeed}×`}
+            style={styles.speed}>
+            <Text style={[styles.speedText, { color: playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
+          </Pressable>
+          <View>
+            <IconButton
+              name="repeat"
+              size={22}
+              color={repeat === 'off' ? c.textSub : c.accent}
+              accessibilityLabel={repeatLabel}
+              onPress={cycleRepeat}
+            />
+            {repeat === 'one' ? <Text style={[styles.one, { color: c.accent }]}>1</Text> : null}
           </View>
-        </Pressable>
-        <Pressable
-          onPress={() => cyclePlaybackSpeed()}
-          accessibilityRole="button"
-          accessibilityLabel={`Playback speed ${playbackSpeed}×`}
-          style={styles.speed}>
-          <Text style={[styles.speedText, { color: playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
-        </Pressable>
-        <View>
           <IconButton
-            name={repeat === 'one' ? 'repeat' : 'repeat'}
-            color={repeat === 'off' ? c.textSub : c.accent}
-            accessibilityLabel={repeatLabel}
-            onPress={cycleRepeat}
+            name="chatbubble-ellipses-outline"
+            size={22}
+            color={lyricsOpen ? c.accent : c.textSub}
+            accessibilityLabel={lyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
+            onPress={() => setLyricsOpen((open) => !open)}
           />
-          {repeat === 'one' ? <Text style={[styles.one, { color: c.accent }]}>1</Text> : null}
+          {remoteControlEnabled ? (
+            <IconButton
+              name="tv-outline"
+              size={22}
+              color={c.textSub}
+              accessibilityLabel="Play on another device"
+              onPress={() => setDevicesOpen(true)}
+            />
+          ) : null}
         </View>
-        <IconButton
-          name="chatbubble-ellipses-outline"
-          color={lyricsOpen ? c.accent : c.textSub}
-          accessibilityLabel={lyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
-          onPress={() => setLyricsOpen((open) => !open)}
-        />
+        <View style={styles.toneGap} />
+        <PlaybackToneControls />
       </View>
+
+      <Pressable
+        onPress={() => router.push('/settings')}
+        style={[styles.deviceChip, { backgroundColor: c.elevate }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Playing on ${device}`}>
+        <SpectrumBars playing={playing && !preparing && !error} color={playing ? c.accent : c.textMuted} height={14} />
+        <Text style={[styles.deviceName, { color: c.text }]} numberOfLines={1}>
+          {device}
+          <Text style={[styles.deviceSub, { color: c.textMuted }]}>
+            {`  ·  ${QUALITY_LABEL[quality] ?? quality}`}
+          </Text>
+        </Text>
+      </Pressable>
 
       <LyricsCard open={lyricsOpen} onClose={() => setLyricsOpen(false)} />
 
@@ -480,6 +575,12 @@ export default function PlayerScreen() {
         subtitle={artistLine(actions.target ?? current)}
         actions={actions.actions}
         onClose={actions.close}
+      />
+      <ActionSheet
+        visible={remoteControlEnabled && devicesOpen}
+        title="Play on"
+        actions={deviceActions}
+        onClose={() => setDevicesOpen(false)}
       />
     </SheetSurface>
     </View>
@@ -515,6 +616,8 @@ const styles = StyleSheet.create({
     height: '46%',
     opacity: 0.55,
   },
+  stage: { flex: 1, minHeight: 0 },
+  stageBody: { flex: 1, justifyContent: 'flex-end', minHeight: 0 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -563,14 +666,14 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 28,
-    marginTop: 8,
+    paddingHorizontal: spacing.md,
+    marginTop: 10,
   },
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   bigPlay: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -588,24 +691,33 @@ const styles = StyleSheet.create({
   },
   playNudge: { marginLeft: 3 },
   one: { position: 'absolute', right: -2, top: -4, fontSize: 10, fontWeight: '900' },
-  footer: {
+  secondary: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    marginTop: 16,
-    gap: 12,
+    paddingHorizontal: spacing.lg,
+    marginTop: 8,
   },
-  device: {
-    flex: 1,
-    minWidth: 0,
+  tools: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 16,
+  },
+  toneGap: { flexGrow: 1, flexShrink: 0, minWidth: 28 },
+  deviceChip: {
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 14,
+    maxWidth: '88%',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  deviceName: { fontSize: 13, fontWeight: '700' },
-  deviceSub: { fontSize: 11, marginTop: 1 },
-  speed: { minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  deviceName: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  deviceSub: { fontSize: 12, fontWeight: '600' },
+  speed: { minWidth: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
   speedText: { fontSize: 13, fontWeight: '800' },
   emptyTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 64 },
   emptySub: { fontSize: 15, textAlign: 'center', marginTop: 8 },

@@ -1,9 +1,18 @@
 /** Jellyfy SR plugin client. Unused unless the user enabled SR and set a URL. */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 
 import { authorizationHeader, fetchWithRetry, type Session } from '@/api/client';
 import { createApi } from '@/api/jellyfin';
+import {
+  mergeRecommendationMemory,
+  parseRecommendationMemory,
+  recommendationForTrack,
+  rememberTrackRecommendation,
+  serializeRecommendationMemory,
+  type SrRecommendationMemory,
+} from '@/api/sr-recommendations';
 import type { BaseItem, QueryResult } from '@/api/types';
 import { normalizeServerUrl } from '@/lib/format';
 import { normId } from '@/lib/ids';
@@ -27,7 +36,6 @@ export type SrRecommendationResponse = {
 
 export type SrEventType =
   | 'PLAY_START'
-  | 'PLAY_PROGRESS'
   | 'PLAY_COMPLETE'
   | 'SKIP'
   | 'PAUSE'
@@ -36,8 +44,53 @@ export type SrEventType =
   | 'FAVORITE'
   | 'UNFAVORITE';
 
-const recByTrack = new Map<string, { requestId: string; position: number }>();
+const REC_KEY = 'jellyfy.sr.recommendations';
+
+/** Process lifetime only. A restart starts a new SR session; recommendation ids are stored separately. */
 let clientSessionId: string | null = null;
+let recommendationMemory: SrRecommendationMemory | null = null;
+let memoryGeneration = 0;
+let memoryReady: Promise<void> | null = null;
+
+function loadRecommendationMemory(): Promise<void> {
+  if (memoryReady) return memoryReady;
+  const generation = memoryGeneration;
+  memoryReady = (async () => {
+    let stored: SrRecommendationMemory | null = null;
+    try {
+      stored = parseRecommendationMemory(await AsyncStorage.getItem(REC_KEY));
+    } catch {
+      stored = null;
+    }
+    if (generation !== memoryGeneration) return;
+    recommendationMemory = mergeRecommendationMemory(stored, recommendationMemory, Date.now());
+  })();
+  return memoryReady;
+}
+
+async function persistRecommendationMemory(): Promise<void> {
+  const generation = memoryGeneration;
+  const snapshot = recommendationMemory;
+  try {
+    if (!snapshot || Object.keys(snapshot.refs).length === 0) {
+      await AsyncStorage.removeItem(REC_KEY);
+      return;
+    }
+    if (generation !== memoryGeneration) return;
+    await AsyncStorage.setItem(REC_KEY, serializeRecommendationMemory(snapshot));
+    if (generation !== memoryGeneration) await AsyncStorage.removeItem(REC_KEY);
+  } catch {
+    // A missed write only drops the link after the next process start.
+  }
+}
+
+/** Drop recommendation ids on logout. The next sign-in must not inherit them. */
+export function clearSrRecommendations(): void {
+  memoryGeneration += 1;
+  recommendationMemory = null;
+  memoryReady = Promise.resolve();
+  void persistRecommendationMemory();
+}
 
 export function srClientSessionId(): string {
   if (!clientSessionId) {
@@ -64,13 +117,27 @@ export function srBaseUrl(): string {
 }
 
 function rememberRecommendations(payload: SrRecommendationResponse) {
-  payload.recommendations.forEach((item, position) => {
-    recByTrack.set(item.trackId, { requestId: payload.requestId, position });
-  });
+  const userId = getSession()?.userId;
+  if (!userId) return;
+  const at = Date.now();
+  for (const [position, item] of payload.recommendations.entries()) {
+    if (!normId(item.trackId)) continue;
+    recommendationMemory = rememberTrackRecommendation(
+      recommendationMemory,
+      userId,
+      item.trackId,
+      payload.requestId,
+      position,
+      at,
+    );
+  }
+  void persistRecommendationMemory();
 }
 
 export function recommendationRef(trackId: string): { requestId: string; position: number } | undefined {
-  return recByTrack.get(trackId);
+  const userId = getSession()?.userId;
+  if (!userId) return undefined;
+  return recommendationForTrack(recommendationMemory, userId, trackId, Date.now());
 }
 
 async function srFetch<T>(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | undefined> } = {}): Promise<T> {
@@ -161,6 +228,7 @@ export async function postSrEvent(input: {
   userId: string;
 }): Promise<void> {
   if (!isSrEnabled()) return;
+  await loadRecommendationMemory();
   const rec = recommendationRef(input.trackId);
   await srFetch('/api/v1/events', {
     method: 'POST',

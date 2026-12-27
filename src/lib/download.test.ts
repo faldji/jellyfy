@@ -9,6 +9,7 @@ import {
   downloadFileName,
   formatBytes,
   isDownloadCancelled,
+  itemFromDownload,
   tracksToSave,
 } from '@/lib/download';
 
@@ -80,6 +81,26 @@ describe('tracksToSave', () => {
     const plan = tracksToSave([album, blocked, done, next, next], (id) => id === 'done');
     expect(plan.todo.map((item) => item.id)).toEqual(['next']);
     expect(plan.skipped).toBe(1);
+  });
+});
+
+describe('itemFromDownload', () => {
+  it('keeps the artist id so now playing can open the artist', () => {
+    const item = itemFromDownload({
+      id: 't1',
+      name: 'Jefe',
+      artists: ['Ninho'],
+      artistId: 'artist-1',
+    });
+    expect(item.artistItems?.[0]?.id).toBe('artist-1');
+    expect(item.albumArtists?.[0]?.name).toBe('Ninho');
+    expect(item.type).toBe('Audio');
+  });
+
+  it('leaves the artist as a name when the save has no id', () => {
+    const item = itemFromDownload({ id: 't1', name: 'Jefe', artists: ['Ninho'] });
+    expect(item.artistItems).toBeUndefined();
+    expect(item.artists).toEqual(['Ninho']);
   });
 });
 

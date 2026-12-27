@@ -1,8 +1,9 @@
 import { Redirect, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -44,6 +46,28 @@ export default function LoginScreen() {
   const [serverName, setServerName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const formTop = useRef(0);
+  const fieldY = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const reveal = (key: string) => {
+    const y = formTop.current + (fieldY.current[key] ?? 0);
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - 72), animated: true });
+    }, 80);
+  };
 
   useEffect(() => {
     if (lastServerUrl) setServer((current) => current || lastServerUrl);
@@ -132,10 +156,12 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.bgDeep }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scroll}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          contentContainerStyle={[styles.scroll, keyboardOpen && styles.scrollKeyboard]}
           showsVerticalScrollIndicator={false}>
           <View style={styles.hero}>
             <Image
@@ -147,18 +173,30 @@ export default function LoginScreen() {
             <Text style={[styles.tag, { color: c.textSub }]}>Music from your Jellyfin server</Text>
           </View>
 
-          <View style={styles.form}>
+          <View
+            style={styles.form}
+            onLayout={(event) => {
+              formTop.current = event.nativeEvent.layout.y;
+            }}>
             <Text style={[styles.label, { color: c.text }]}>Server</Text>
             <TextInput
               value={server}
               onChangeText={setServer}
               autoCapitalize="none"
               autoCorrect={false}
+              autoComplete="url"
+              textContentType="URL"
+              importantForAutofill="yes"
+              inputMode="url"
               keyboardType="url"
               placeholder="https://jellyfin.example.com"
               placeholderTextColor={c.textMuted}
               style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
               editable={!busy}
+              onFocus={() => reveal('server')}
+              onLayout={(event) => {
+                fieldY.current.server = event.nativeEvent.layout.y;
+              }}
             />
 
             {serverName ? (
@@ -175,21 +213,37 @@ export default function LoginScreen() {
               onChangeText={setUsername}
               autoCapitalize="none"
               autoCorrect={false}
+              autoComplete="username"
+              textContentType="username"
+              importantForAutofill="yes"
               placeholder="Username"
               placeholderTextColor={c.textMuted}
               style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
               editable={!busy}
+              onFocus={() => reveal('username')}
+              onLayout={(event) => {
+                fieldY.current.username = event.nativeEvent.layout.y;
+              }}
             />
 
             <Text style={[styles.label, { color: c.text }]}>Password</Text>
             <TextInput
               value={password}
               onChangeText={setPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="password"
+              textContentType="password"
+              importantForAutofill="yes"
               secureTextEntry
               placeholder="Password"
               placeholderTextColor={c.textMuted}
               style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
               editable={!busy}
+              onFocus={() => reveal('password')}
+              onLayout={(event) => {
+                fieldY.current.password = event.nativeEvent.layout.y;
+              }}
               onSubmitEditing={() => void onLogin()}
             />
 
@@ -216,11 +270,19 @@ export default function LoginScreen() {
                   onChangeText={setSrUrl}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="url"
+                  textContentType="URL"
+                  importantForAutofill="yes"
+                  inputMode="url"
                   keyboardType="url"
                   placeholder="https://sr.example.com"
                   placeholderTextColor={c.textMuted}
                   style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
                   editable={!busy}
+                  onFocus={() => reveal('sr')}
+                  onLayout={(event) => {
+                    fieldY.current.sr = event.nativeEvent.layout.y;
+                  }}
                 />
                 <Pressable
                   style={styles.srToggle}
@@ -252,6 +314,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, paddingVertical: 24 },
+  scrollKeyboard: { justifyContent: 'flex-start', paddingBottom: 32 },
   hero: { alignItems: 'center', marginBottom: 32, gap: 8 },
   logo: { width: 88, height: 88, borderRadius: 22, marginBottom: 8 },
   mark: { fontSize: 48, fontWeight: '900', letterSpacing: -1.5 },
