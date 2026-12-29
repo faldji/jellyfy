@@ -234,10 +234,12 @@ export default function HomeScreen() {
               style={[
                 styles.filter,
                 {
-                  backgroundColor: on ? c.accent : c.glass,
+                  backgroundColor: on ? c.accent : c.elevate,
                   borderColor: on ? c.accent : c.hairline,
                 },
-              ]}>
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}>
               <Text style={[styles.filterText, { color: on ? c.onAccent : c.text }]}>{chip.label}</Text>
             </Pressable>
           );
@@ -249,7 +251,7 @@ export default function HomeScreen() {
       ) : null}
 
       {showEmpty ? (
-        <EmptyState title="Nothing to show yet" subtitle="Add music on your Jellyfin server, then pull to refresh." />
+        <EmptyState icon="musical-notes-outline" title="Nothing to show yet" subtitle="Add music on your Jellyfin server, then pull to refresh." />
       ) : null}
 
       {loadingHero ? (
@@ -459,10 +461,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   hello: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '800',
+    letterSpacing: -0.5,
     paddingHorizontal: spacing.lg,
-    marginBottom: 4,
+    marginTop: spacing.xs,
+    marginBottom: spacing.xs,
   },
   filter: {
     paddingHorizontal: 14,
@@ -484,6 +488,6 @@ const styles = StyleSheet.create({
   moreLikeMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
   seeAll: { fontSize: 13, fontWeight: '700' },
   moreKicker: { fontSize: 12 },
-  moreName: { fontSize: 22, fontWeight: '800' },
+  moreName: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
   skelRow: { flexDirection: 'row', gap: 16, paddingHorizontal: 16, marginTop: 24 },
 });

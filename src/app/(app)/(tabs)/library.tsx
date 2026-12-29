@@ -191,6 +191,7 @@ export default function LibraryScreen() {
   const empty =
     !query.isLoading && items.length === 0 ? (
       <EmptyState
+        icon={likedOnly ? 'heart-outline' : 'library-outline'}
         title="Nothing here yet"
         subtitle={likedOnly ? 'Like something to see it here.' : 'Add music in Jellyfin, then pull to refresh.'}
       />
@@ -225,7 +226,7 @@ export default function LibraryScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: active ? c.text : c.glass,
+                    backgroundColor: active ? c.text : c.elevate,
                     borderColor: active ? c.text : c.hairline,
                   },
                 ]}>
@@ -240,7 +241,7 @@ export default function LibraryScreen() {
               style={[
                 styles.chip,
                 {
-                  backgroundColor: likedOnly ? c.accent : c.glass,
+                  backgroundColor: likedOnly ? c.accent : c.elevate,
                   borderColor: likedOnly ? c.accent : c.hairline,
                 },
               ]}>
@@ -372,7 +373,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerActions: { flexDirection: 'row', gap: 4 },
-  title: { fontSize: 24, fontWeight: '800' },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
   chipWrap: { marginTop: 4, flexGrow: 0, flexShrink: 0 },
   chipList: { flexGrow: 0 },
   list: { flex: 1 },
@@ -414,7 +415,7 @@ const styles = StyleSheet.create({
   downloadPin: {
     width: 64,
     height: 64,
-    borderRadius: 4,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

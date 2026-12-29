@@ -34,7 +34,7 @@ import { LyricsCard } from '@/components/LyricsCard';
 import { SeekBar } from '@/components/SeekBar';
 import { SpectrumBars } from '@/components/SpectrumBars';
 import { useTrackActions } from '@/components/useTrackActions';
-import { spacing } from '@/constants/theme';
+import { radii, spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { resolveDeviceName } from '@/lib/device';
 import { artistLine, primaryArtistName } from '@/lib/format';
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 22,
     overflow: 'hidden',
-    borderRadius: 8,
+    borderRadius: radii.lg,
   },
   artSlider: { flexDirection: 'row', width: '300%', height: '100%' },
   artSlide: { alignItems: 'center', justifyContent: 'center' },
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 12,
   },
-  title: { fontSize: 22, fontWeight: '800' },
+  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   artist: { fontSize: 15, marginTop: 4 },
   status: { fontSize: 12, marginTop: 4 },
   controls: {
