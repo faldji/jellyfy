@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,6 +20,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
 import { CoverPlayDisc } from '@/components/CoverActions';
 import { EmptyState } from '@/components/EmptyState';
+import { postSrDisplayedSafe } from '@/api/sr';
 import { IconButton } from '@/components/IconButton';
 import { MediaCard } from '@/components/MediaCard';
 import { HorizontalRail, Section } from '@/components/Section';
@@ -208,6 +209,11 @@ export default function SearchScreen() {
 
   const loadingTop = mixed.isLoading;
   const hasTop = Boolean(featured) || feed.length > 0;
+
+  useEffect(() => {
+    if (filter !== 'all') return;
+    postSrDisplayedSafe(featured ? [featured, ...feed] : feed);
+  }, [feed, featured, filter]);
 
   const openItem = (item: BaseItem, list?: BaseItem[]) => {
     if (enabled) touchQuery(q);
