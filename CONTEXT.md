@@ -31,7 +31,7 @@ Use these words. Do not invent synonyms in issues, ADRs, or new types.
 | **Queue** | Engine `source` + `order`. Snapshot field `queue` is the playable permutation. |
 | **Mix / radio** | Jellyfin Instant Mix, or SR radio when SR is on. Context ids `radio:{id}` and `mix:{id}`. |
 | **Similar / fans also like / more like** | Jellyfin `/Similar` plus local ranking. Not SR. |
-| **Recommended / SR** | Optional plugin. Returns `trackId`s; hydrate through Jellyfin `/Items?ids=`. |
+| **Recommended / SR** | Optional plugin. Returns `trackId`s; hydrate through Jellyfin `/Items?ids=`. Home rail and radio report which positions were on screen. |
 | **Session (auth)** | `src/api/client.ts` `Session`: server URL, token, user, device. |
 | **Session (Jellyfin)** | `SessionInfo` from `GET /Sessions`. Used for handoff. |
 | **playSessionId** | Per-track playback id sent to `/Sessions/Playing*`. |

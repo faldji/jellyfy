@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 
 import { authorizationHeader, fetchWithRetry, type Session } from '@/api/client';
 import { createApi } from '@/api/jellyfin';
-import { orderRecommended, recommendationRef } from '@/api/sr-attribution';
+import { orderRecommended, recommendationRef, takeNewDisplays } from '@/api/sr-attribution';
 import type { BaseItem, QueryResult } from '@/api/types';
 import { normalizeServerUrl } from '@/lib/format';
 import { logger } from '@/lib/logger';
@@ -161,6 +161,22 @@ export async function postSrEvent(input: {
       context: { attribution: 'explicit' },
     },
   });
+}
+
+const reportedDisplays = new Set<string>();
+
+/** Tell SR which recommendations were actually on screen; unseen ones are not learned from. */
+export function postSrDisplayedSafe(items: Pick<BaseItem, 'srRef'>[]): void {
+  if (!getSession() || !isSrEnabled()) return;
+  for (const [requestId, positions] of takeNewDisplays(items, reportedDisplays, Date.now())) {
+    void srFetch(`/api/v1/recommendations/${encodeURIComponent(requestId)}/displayed`, {
+      method: 'POST',
+      body: { positions },
+    }).catch((err) => {
+      for (const position of positions) reportedDisplays.delete(`${requestId}:${position}`);
+      logger.warn('SR display report failed', { requestId, error: err });
+    });
+  }
 }
 
 export function postSrEventSafe(input: {

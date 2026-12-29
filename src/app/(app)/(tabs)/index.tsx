@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { musicScope, useItems, useLatest, useMusicParent, useSimilar, useSrHomeTracks } from '@/api/hooks';
+import { postSrDisplayedSafe } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
 import { CoverArt } from '@/components/CoverArt';
 import { CoverPlayDisc } from '@/components/CoverActions';
@@ -154,6 +155,27 @@ export default function HomeScreen() {
   const recommendedLimit = sectionConfig(layout, 'recommendedForYou').limit;
   const recommended = useSrHomeTracks(recommendedLimit, railsReady && recOn);
 
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, [])
+  );
+  const [scrollY, setScrollY] = useState(0);
+  const [viewportH, setViewportH] = useState(0);
+  const [recY, setRecY] = useState(0);
+  // Header plus half a cover must be on screen, above the mini player.
+  const recOnScreen = focused && recY + 120 < scrollY + viewportH - bottomPad && recY + 120 > scrollY;
+  const shownRecommended = useMemo(
+    () => takeRail(recommended.data ?? [], recommendedLimit).shown,
+    [recommended.data, recommendedLimit]
+  );
+  const reportRecommended = useCallback(
+    (from: number, to: number) => postSrDisplayedSafe(shownRecommended.slice(from, to)),
+    [shownRecommended]
+  );
+
   const refreshing =
     likedSongs.isRefetching ||
     likedAlbums.isRefetching ||
@@ -184,6 +206,9 @@ export default function HomeScreen() {
       nestedScrollEnabled
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}
+      onLayout={(event) => setViewportH(event.nativeEvent.layout.height)}
+      onScroll={(event) => setScrollY(event.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={100}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -237,8 +262,8 @@ export default function HomeScreen() {
       {layout.map((section) => {
         if (!section.visible) return null;
         const show = (kind: HomeFilter) => filter === 'all' || filter === kind;
-        const rail = (items: BaseItem[], size = 148) => (
-          <HorizontalRail>
+        const rail = (items: BaseItem[], size = 148, onVisible?: (from: number, to: number) => void) => (
+          <HorizontalRail onVisible={onVisible}>
             {markLiked(items).map((item) => (
               <MediaCard
                 key={item.id}
@@ -264,9 +289,11 @@ export default function HomeScreen() {
           const { shown } = takeRail(recommended.data ?? [], section.limit);
           if (!shown.length) return null;
           return (
-            <Section key={section.id} title={HOME_SECTION_META.recommendedForYou.label}>
-              {rail(shown)}
-            </Section>
+            <View key={section.id} onLayout={(event) => setRecY(event.nativeEvent.layout.y)}>
+              <Section title={HOME_SECTION_META.recommendedForYou.label}>
+                {rail(shown, 148, recOnScreen ? reportRecommended : undefined)}
+              </Section>
+            </View>
           );
         }
 

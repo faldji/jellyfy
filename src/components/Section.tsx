@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Children, useRef, useState } from 'react';
+import { Children, useEffect, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -15,6 +15,7 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { spacing } from '@/constants/theme';
+import { visibleRange } from '@/lib/rail';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
@@ -50,13 +51,30 @@ function railItems(children: React.ReactNode) {
   );
 }
 
-export function HorizontalRail({ children }: { children: React.ReactNode }) {
+export function HorizontalRail({
+  children,
+  onVisible,
+}: {
+  children: React.ReactNode;
+  /** Called with the [from, to) child indices that stayed on screen briefly. */
+  onVisible?: (from: number, to: number) => void;
+}) {
   const c = useColors();
   const { width: windowW } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [offset, setOffset] = useState(0);
   const [viewport, setViewport] = useState(0);
   const [contentW, setContentW] = useState(0);
+  const count = Children.count(children);
+
+  useEffect(() => {
+    if (!onVisible || !count) return;
+    const stride = (contentW - spacing.lg) / count;
+    const [from, to] = visibleRange(offset, viewport, spacing.lg, stride, count);
+    if (to <= from) return;
+    const handle = setTimeout(() => onVisible(from, to), 500);
+    return () => clearTimeout(handle);
+  }, [contentW, count, offset, onVisible, viewport]);
 
   const overflow = contentW > viewport + 8;
   const showArrows = overflow && (Platform.OS === 'web' || windowW >= 768);

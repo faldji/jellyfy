@@ -29,3 +29,17 @@ export function recommendationRef(item: { srRef?: SrRef }, now: number): { reque
   if (!ref || now - ref.at > SR_REF_TTL_MS) return undefined;
   return { requestId: ref.requestId, position: ref.position };
 }
+
+/** Positions not yet reported as on screen, grouped by request; marks them as reported. */
+export function takeNewDisplays(items: { srRef?: SrRef }[], reported: Set<string>, now: number): Map<string, number[]> {
+  const grouped = new Map<string, number[]>();
+  for (const item of items) {
+    const ref = recommendationRef(item, now);
+    if (!ref) continue;
+    const key = `${ref.requestId}:${ref.position}`;
+    if (reported.has(key)) continue;
+    reported.add(key);
+    grouped.set(ref.requestId, [...(grouped.get(ref.requestId) ?? []), ref.position]);
+  }
+  return grouped;
+}

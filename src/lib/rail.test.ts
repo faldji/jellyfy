@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canSeeAll, takeRail } from '@/lib/rail';
+import { canSeeAll, takeRail, visibleRange } from '@/lib/rail';
 
 describe('takeRail', () => {
   it('does not pad when the list is shorter than the cap', () => {
@@ -14,6 +14,16 @@ describe('takeRail', () => {
   it('treats a non-positive cap as empty', () => {
     expect(takeRail(['a'], 0).shown).toEqual([]);
     expect(takeRail(['a'], -2).shown).toEqual([]);
+  });
+});
+
+describe('visibleRange', () => {
+  it('counts items whose centre is inside the viewport', () => {
+    expect(visibleRange(0, 390, 16, 164, 10)).toEqual([0, 2]);
+    expect(visibleRange(164, 390, 16, 164, 10)).toEqual([1, 3]);
+    expect(visibleRange(0, 390, 1000, 164, 10)).toEqual([0, 0]);
+    expect(visibleRange(2000, 390, 16, 164, 10)).toEqual([0, 0]);
+    expect(visibleRange(0, 390, 16, Number.NaN, 0)).toEqual([0, 0]);
   });
 });
 

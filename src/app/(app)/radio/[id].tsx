@@ -1,8 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useItem, useRadioMix } from '@/api/hooks';
+import { postSrDisplayedSafe } from '@/api/sr';
 import { IconButton } from '@/components/IconButton';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { CollectionActions } from '@/components/PlayControls';
@@ -10,6 +12,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
 import { closeOverlay } from '@/lib/navigation';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
+import { visibleRange } from '@/lib/rail';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -25,8 +28,24 @@ export default function RadioScreen() {
   const collection = useCollectionPlayback(id ? `radio:${id}` : undefined, items, seed.data);
   const bottomPad = useNowPlayingPadding();
 
+  const [scrollY, setScrollY] = useState(0);
+  const [viewportH, setViewportH] = useState(0);
+  const [list, setList] = useState({ y: 0, height: 0 });
+  useEffect(() => {
+    const found = mix.data?.items ?? [];
+    const [from, to] = visibleRange(scrollY, viewportH - bottomPad, list.y, list.height / found.length, found.length);
+    if (to <= from) return;
+    const handle = setTimeout(() => postSrDisplayedSafe(found.slice(from, to)), 500);
+    return () => clearTimeout(handle);
+  }, [bottomPad, list, mix.data, scrollY, viewportH]);
+
   return (
-    <ScrollView style={[styles.screen, { backgroundColor: c.bg }]} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}>
+    <ScrollView
+      style={[styles.screen, { backgroundColor: c.bg }]}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}
+      onLayout={(event) => setViewportH(event.nativeEvent.layout.height)}
+      onScroll={(event) => setScrollY(event.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={100}>
       <View style={styles.nav}>
         <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
       </View>
@@ -41,13 +60,19 @@ export default function RadioScreen() {
         onShuffle={collection.shuffle}
       />
       {mix.isLoading ? <ActivityIndicator color={c.text} style={{ marginTop: 24 }} /> : null}
-      {items.map((item, index) => (
-        <TrackRow
-          key={`${item.id}-${index}`}
-          item={item}
-          onPress={() => void playItems(items, index, { contextId: id ? `radio:${id}` : undefined, continueWithSr: true })}
-        />
-      ))}
+      <View
+        onLayout={(event) => {
+          const { y, height } = event.nativeEvent.layout;
+          setList({ y, height });
+        }}>
+        {items.map((item, index) => (
+          <TrackRow
+            key={`${item.id}-${index}`}
+            item={item}
+            onPress={() => void playItems(items, index, { contextId: id ? `radio:${id}` : undefined, continueWithSr: true })}
+          />
+        ))}
+      </View>
     </ScrollView>
   );
 }
