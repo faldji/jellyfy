@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { BaseItem } from '@/api/types';
 import { CoverArt } from '@/components/CoverArt';
@@ -6,6 +7,7 @@ import { CoverActions, isItemActive } from '@/components/CoverActions';
 import { CARD_SIZE, spacing } from '@/constants/theme';
 import { artistLine, yearOf } from '@/lib/format';
 import { isAudio } from '@/lib/media';
+import { webItemProps } from '@/lib/web-items';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -25,6 +27,8 @@ export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continue
   const contextId = usePlayer((s) => s.contextId);
   const active = isItemActive(item, current, contextId);
   const circle = item.type === 'MusicArtist';
+  const [hover, setHover] = useState(false);
+  const hideDisc = Platform.OS === 'web' && !hover && !(active && playing);
   const subtitle =
     item.type === 'MusicArtist'
       ? 'Artist'
@@ -35,23 +39,30 @@ export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continue
           : artistLine(item);
 
   return (
-    <View style={{ width: size, flexShrink: 0 }}>
+    <Pressable
+      accessible={false}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={[{ width: size, flexShrink: 0 }, Platform.OS === 'web' && hover && styles.hover]}
+      {...webItemProps(item)}>
       <View>
         <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.name}>
           <CoverArt item={item} size={size} rounded={circle ? 'circle' : 'album'} />
         </Pressable>
-        <CoverActions
-          item={item}
-          size={size}
-          onPlay={
-            playQueue?.length && isAudio(item)
-              ? () => {
-                  const start = Math.max(0, playQueue.findIndex((row) => row.id === item.id));
-                  void usePlayer.getState().playItems(playQueue, start, { continueWithSr });
-                }
-              : undefined
-          }
-        />
+        <View style={[StyleSheet.absoluteFill, styles.discLayer, hideDisc && styles.discHidden]}>
+          <CoverActions
+            item={item}
+            size={size}
+            onPlay={
+              playQueue?.length && isAudio(item)
+                ? () => {
+                    const start = Math.max(0, playQueue.findIndex((row) => row.id === item.id));
+                    void usePlayer.getState().playItems(playQueue, start, { continueWithSr });
+                  }
+                : undefined
+            }
+          />
+        </View>
       </View>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.name}>
         <Text style={[styles.title, { color: active && playing ? c.accent : c.text }]} numberOfLines={1}>
@@ -63,11 +74,14 @@ export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continue
           </Text>
         ) : null}
       </Pressable>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  hover: { opacity: 0.96 },
+  discLayer: { pointerEvents: 'box-none' },
+  discHidden: { opacity: 0 },
   title: {
     fontSize: 13,
     fontWeight: '700',

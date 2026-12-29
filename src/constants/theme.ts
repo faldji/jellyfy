@@ -17,4 +17,6 @@ export const radii = {
 
 export const MINI_PLAYER_HEIGHT = 72;
 export const TAB_BAR_HEIGHT = 54;
+/** Desktop web bottom player bar. */
+export const WEB_PLAYER_BAR_HEIGHT = 88;
 export const CARD_SIZE = 148;

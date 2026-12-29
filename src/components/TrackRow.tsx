@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useFavoriteMutation } from '@/api/hooks';
@@ -10,6 +11,7 @@ import { SpectrumBars } from '@/components/SpectrumBars';
 import { spacing } from '@/constants/theme';
 import { albumTrackNumber } from '@/lib/album';
 import { artistLine, formatTicks } from '@/lib/format';
+import { webItemProps } from '@/lib/web-items';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
@@ -38,13 +40,20 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
   const currentId = usePlayer((s) => s.current?.id);
   const playing = usePlayer((s) => s.playing);
   const favorite = useFavoriteMutation();
+  const [hover, setHover] = useState(false);
+  const web = Platform.OS === 'web';
   const active = currentId === item.id;
   const liked = Boolean(item.userData?.isFavorite);
   const line = subtitle ?? [artistLine(item), item.album].filter(Boolean).join(' • ');
   const number = !showCover ? albumTrackNumber(item, index) : null;
 
   return (
-    <View style={styles.row}>
+    <Pressable
+      accessible={false}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={[styles.row, web && hover && { backgroundColor: c.surface, borderRadius: 8 }]}
+      {...webItemProps(item)}>
       {number != null ? (
         <Pressable
           onPress={onPress}
@@ -88,21 +97,26 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
         </View>
         <Text style={[styles.duration, { color: c.textMuted }]}>{formatTicks(item.runTimeTicks)}</Text>
       </Pressable>
-      <IconButton
-        name={liked ? 'heart' : 'heart-outline'}
-        size={18}
-        color={liked ? c.accent : c.textSub}
-        accessibilityLabel={liked ? 'Unlike' : 'Like'}
-        onPress={() => favorite.mutate({ item, favorite: !liked })}
-      />
+      <View style={web && !hover && !liked ? styles.hiddenAction : undefined}>
+        <IconButton
+          name={liked ? 'heart' : 'heart-outline'}
+          size={18}
+          color={liked ? c.accent : c.textSub}
+          accessibilityLabel={liked ? 'Unlike' : 'Like'}
+          onPress={() => favorite.mutate({ item, favorite: !liked })}
+        />
+      </View>
       {onMore ? (
-        <IconButton name="ellipsis-horizontal" size={20} color={c.textSub} onPress={onMore} accessibilityLabel="More" />
+        <View style={web && !hover ? styles.hiddenAction : undefined}>
+          <IconButton name="ellipsis-horizontal" size={20} color={c.textSub} onPress={onMore} accessibilityLabel="More" />
+        </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  hiddenAction: { opacity: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

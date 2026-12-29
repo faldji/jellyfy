@@ -18,7 +18,8 @@ import { CoverArt } from '@/components/CoverArt';
 import { GlassSurface } from '@/components/GlassSurface';
 import { IconButton } from '@/components/IconButton';
 import { ProgressTrack } from '@/components/ProgressTrack';
-import { MINI_PLAYER_HEIGHT, radii, spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
+import { MINI_PLAYER_HEIGHT, radii, spacing, TAB_BAR_HEIGHT, WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { useSmoothProgress } from '@/hooks/use-smooth-progress';
 import { hideAppChrome } from '@/lib/chrome';
 import { hexAlpha } from '@/lib/color';
@@ -32,7 +33,9 @@ const ART = 56;
 /** Bottom inset so content clears the persistent now-playing bar and tab bar. */
 export function useNowPlayingPadding(extra = 24): number {
   const insets = useSafeAreaInsets();
+  const desktop = useDesktopWeb();
   const current = usePlayer((s) => s.current);
+  if (desktop) return (current ? WEB_PLAYER_BAR_HEIGHT : 0) + extra;
   const bar = current ? MINI_PLAYER_HEIGHT + 12 : 0;
   const chrome = TAB_BAR_HEIGHT + Math.max(insets.bottom, 6);
   return chrome + bar + extra;
