@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useFavoriteMutation } from '@/api/hooks';
@@ -58,10 +59,20 @@ export function SearchResultRow({ item, onPress, onMore }: Props) {
           <Text style={[styles.name, { color: active ? c.accent : c.text }]} numberOfLines={1}>
             {item.name}
           </Text>
-          <Text style={[styles.sub, { color: active && playing ? c.accent : c.textSub }]} numberOfLines={1}>
-            {active && playing ? 'Playing • ' : ''}
-            {searchResultLine(item)}
-          </Text>
+          <View style={styles.metaRow}>
+            <Text style={[styles.sub, { color: active && playing ? c.accent : c.textSub }, styles.subFlex]} numberOfLines={1}>
+              {active && playing ? 'Playing • ' : ''}
+              {searchResultLine(item)}
+            </Text>
+            {item.srRef ? (
+              <View
+                style={[styles.srTag, { backgroundColor: c.accentDim }]}
+                accessibilityLabel="Ranked by Smart Recommendations">
+                <Ionicons name="sparkles" size={10} color={c.accent} />
+                <Text style={[styles.srTagText, { color: c.accent }]}>SR</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
       </Pressable>
       <IconButton
@@ -99,4 +110,15 @@ const styles = StyleSheet.create({
   meta: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: 16, fontWeight: '500' },
   sub: { fontSize: 13 },
+  subFlex: { flexShrink: 1 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  srTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  srTagText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
 });

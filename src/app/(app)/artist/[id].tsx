@@ -12,6 +12,7 @@ import { COLLECTION_PAGE } from '@/api/paging';
 import { imageUrl } from '@/api/jellyfin';
 import { ActionSheet } from '@/components/ActionSheet';
 import { IconButton } from '@/components/IconButton';
+import { RadioPill } from '@/components/RadioPill';
 import { LibraryRow } from '@/components/LibraryRow';
 import { MediaCard } from '@/components/MediaCard';
 import { HorizontalRail, Section } from '@/components/Section';
@@ -127,12 +128,7 @@ export default function ArtistScreen() {
             {following ? 'Following' : 'Follow'}
           </Text>
         </Pressable>
-        <IconButton
-          name="radio-outline"
-          color={c.textSub}
-          accessibilityLabel="Start radio"
-          onPress={() => id && router.push({ pathname: '/radio/[id]', params: { id } })}
-        />
+        <RadioPill id={id} />
         {Platform.OS === 'web' || !artist.data ? null : (
           <IconButton
             name="download-outline"

@@ -1,14 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useIsAdmin, useSrDebug, useSrHealth } from '@/api/hooks';
-import { spacing } from '@/constants/theme';
+import { selectSrEnabled } from '@/api/sr';
+import { radii, spacing } from '@/constants/theme';
 import { usePlayer } from '@/store/player';
 import { useSettings } from '@/store/settings';
-import { selectSrEnabled } from '@/api/sr';
 import { useColors } from '@/theme/useColors';
 
-/** SR health line plus, for Jellyfin admins, a debug view of one recommendation request. Unstyled on purpose. */
+/** SR health card plus, for Jellyfin admins, a debug view of one recommendation request. */
 export function SrStatus() {
   const c = useColors();
   const srOn = useSettings(selectSrEnabled);
@@ -20,38 +21,56 @@ export function SrStatus() {
   const debug = useSrDebug(shown);
   if (!srOn) return null;
 
-  const status = health.isLoading
-    ? 'Checking…'
+  const model = String(health.data?.modelStatus ?? health.data?.status ?? 'unknown');
+  const state = health.isLoading
+    ? { label: 'Checking…', detail: 'Contacting the recommendation service', color: c.textMuted }
     : health.isError
-      ? 'Unreachable. Using Jellyfin only.'
-      : `Model: ${String(health.data?.modelStatus ?? health.data?.status ?? 'unknown')}`;
+      ? { label: 'Unreachable', detail: 'Using Jellyfin only', color: c.danger }
+      : model === 'ok'
+        ? { label: 'Healthy', detail: 'Model: ok', color: c.accent }
+        : { label: model === 'baseline' ? 'Baseline' : 'Degraded', detail: `Model: ${model}`, color: c.textSub };
   const lastRequest = current?.srRef?.requestId;
 
   return (
-    <View style={styles.wrap}>
-      <Text style={[styles.line, { color: health.isError ? c.textMuted : c.textSub }]}>{status}</Text>
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>
+      <View style={styles.head}>
+        <View style={[styles.icon, { backgroundColor: c.elevate }]}>
+          <Ionicons name="sparkles" size={18} color={c.accent} />
+        </View>
+        <View style={styles.headText}>
+          <Text style={[styles.title, { color: c.text }]}>Smart Recommendations</Text>
+          <Text style={[styles.detail, { color: c.textSub }]}>{state.detail}</Text>
+        </View>
+        <View style={[styles.badge, { backgroundColor: c.elevate }]}>
+          <View style={[styles.dot, { backgroundColor: state.color }]} />
+          <Text style={[styles.badgeText, { color: c.text }]}>{state.label}</Text>
+        </View>
+      </View>
       {admin.data ? (
-        <View style={styles.debug}>
-          <Text style={[styles.line, { color: c.textSub }]}>Debug a recommendation request</Text>
-          <TextInput
-            value={requestId}
-            onChangeText={setRequestId}
-            placeholder={lastRequest ?? 'requestId'}
-            placeholderTextColor={c.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setShown(requestId.trim() || lastRequest)}
-            style={styles.button}>
-            <Text style={{ color: c.accent, fontWeight: '700' }}>Load</Text>
-          </Pressable>
+        <View style={[styles.debug, { borderTopColor: c.hairline }]}>
+          <Text style={[styles.label, { color: c.textSub }]}>Debug a recommendation request</Text>
+          <View style={styles.inputRow}>
+            <TextInput
+              value={requestId}
+              onChangeText={setRequestId}
+              placeholder={lastRequest ?? 'requestId'}
+              placeholderTextColor={c.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Load request"
+              onPress={() => setShown(requestId.trim() || lastRequest)}
+              style={[styles.button, { backgroundColor: c.accent }]}>
+              <Text style={{ color: c.onAccent, fontWeight: '800' }}>Load</Text>
+            </Pressable>
+          </View>
           {debug.isLoading ? <Text style={{ color: c.textSub }}>Loading…</Text> : null}
           {debug.isError ? <Text style={{ color: c.textMuted }}>Request not found or not allowed.</Text> : null}
           {debug.data !== undefined ? (
-            <Text selectable style={[styles.json, { color: c.text }]}>
+            <Text selectable style={[styles.json, { color: c.text, backgroundColor: c.elevate }]}>
               {JSON.stringify(debug.data, null, 2)}
             </Text>
           ) : null}
@@ -62,10 +81,33 @@ export function SrStatus() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: spacing.lg, gap: 8, marginBottom: 8 },
-  line: { fontSize: 13 },
-  debug: { gap: 8 },
-  input: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  button: { alignSelf: 'flex-start', paddingVertical: 6 },
-  json: { fontSize: 11, fontFamily: 'monospace' },
+  card: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  headText: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 15, fontWeight: '700' },
+  detail: { fontSize: 13 },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  badgeText: { fontSize: 12, fontWeight: '700' },
+  debug: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
+  label: { fontSize: 13, fontWeight: '600' },
+  inputRow: { flexDirection: 'row', gap: spacing.sm },
+  input: { flex: 1, minWidth: 0, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+  button: { borderRadius: radii.md, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  json: { fontSize: 11, fontFamily: 'monospace', padding: spacing.sm, borderRadius: radii.md },
 });

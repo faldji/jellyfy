@@ -17,6 +17,7 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
 import { GlassSurface } from '@/components/GlassSurface';
 import { IconButton } from '@/components/IconButton';
+import { RadioPill } from '@/components/RadioPill';
 import { CollectionActions } from '@/components/PlayControls';
 import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
@@ -101,6 +102,7 @@ export default function PlaylistScreen() {
 
       {canEdit || Platform.OS !== 'web' ? (
         <View style={styles.toolbar}>
+          <RadioPill id={id} />
           <IconButton name="ellipsis-horizontal" color={c.textSub} accessibilityLabel="More" onPress={() => setMenu(true)} />
         </View>
       ) : null}

@@ -8,6 +8,7 @@ import { useAlbumTrackPages, useFavoriteMutation, useItem } from '@/api/hooks';
 import { ActionSheet } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
 import { IconButton } from '@/components/IconButton';
+import { RadioPill } from '@/components/RadioPill';
 import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { spacing } from '@/constants/theme';
@@ -98,6 +99,7 @@ export default function AlbumScreen() {
           onPress={() => album.data && actions.open(album.data)}
         />
         <View style={{ flex: 1 }} />
+        <RadioPill id={id} />
         <IconButton
           name="shuffle"
           color={c.text}
@@ -167,8 +169,15 @@ export default function AlbumScreen() {
 
 const styles = StyleSheet.create({
   nav: { paddingHorizontal: spacing.lg, marginBottom: 8 },
-  artWrap: { alignItems: 'center', marginBottom: 20 },
-  title: { fontSize: 26, fontWeight: '800', paddingHorizontal: spacing.lg },
+  artWrap: {
+    alignItems: 'center',
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+  },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: spacing.lg },
   artistRow: {
     flexDirection: 'row',
     alignItems: 'center',

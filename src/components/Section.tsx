@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-between',
   },
-  title: { fontSize: 22, fontWeight: '800', flex: 1, paddingRight: spacing.md },
+  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3, flex: 1, paddingRight: spacing.md },
   seeAll: { fontSize: 13, fontWeight: '700' },
   railWrap: { position: 'relative' },
   railScroll: { flexGrow: 0, flexShrink: 0 },

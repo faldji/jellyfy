@@ -24,12 +24,12 @@ export function SearchField({
 }: Props) {
   const c = useColors();
   const inverse = variant === 'inverse';
-  const bg = inverse ? c.text : c.glass;
-  const fg = inverse ? c.bg : c.text;
-  const muted = inverse ? (c.isDark ? '#6A6A6A' : '#8A8A8A') : c.textMuted;
+  const bg = inverse ? c.elevate : c.glass;
+  const fg = c.text;
+  const muted = c.textMuted;
 
   return (
-    <View style={[styles.box, { backgroundColor: bg, borderColor: inverse ? 'transparent' : c.hairline }, style]}>
+    <View style={[styles.box, { backgroundColor: bg, borderColor: c.hairline }, style]}>
       <Ionicons name="search" size={18} color={muted} />
       <TextInput
         value={value}
@@ -64,9 +64,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 44,
-    borderRadius: 24,
-    paddingHorizontal: 12,
+    minHeight: 46,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
   input: {

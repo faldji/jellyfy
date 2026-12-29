@@ -272,10 +272,12 @@ export default function SearchScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: active ? c.accent : 'transparent',
-                    borderColor: active ? c.accent : c.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)',
+                    backgroundColor: active ? c.accent : c.elevate,
+                    borderColor: active ? c.accent : c.hairline,
                   },
-                ]}>
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}>
                 <Text style={{ color: active ? c.onAccent : c.text, fontWeight: '700', fontSize: 13 }}>{item.label}</Text>
               </Pressable>
             );
@@ -365,7 +367,7 @@ export default function SearchScreen() {
               ))}
             </View>
           ) : !hasTop ? (
-            <EmptyState title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
+            <EmptyState icon="search-outline" title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
           ) : (
             <>
               {featured ? (
@@ -516,7 +518,7 @@ export default function SearchScreen() {
             paged.isLoading ? (
               <ActivityIndicator color={c.text} style={{ marginTop: 32 }} />
             ) : (
-              <EmptyState title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
+              <EmptyState icon="search-outline" title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
             )
           }
           ListFooterComponent={
@@ -549,7 +551,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: 12,
   },
-  title: { fontSize: 24, fontWeight: '800' },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -558,14 +560,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   searchFlex: { flex: 1 },
-  chipsScroll: { flexGrow: 0, flexShrink: 0, maxHeight: 52 },
-  chips: { paddingHorizontal: spacing.lg, gap: 8, paddingBottom: 6, alignItems: 'center' },
+  chipsScroll: { flexGrow: 0, flexShrink: 0, height: 44 },
+  chips: { paddingHorizontal: spacing.lg, gap: 8, alignItems: 'center' },
   results: { flex: 1 },
   emptyResults: { paddingTop: 8, paddingBottom: 24 },
   chip: {
     borderRadius: radii.pill,
+    height: 34,
     paddingHorizontal: 16,
-    paddingVertical: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
   sectionLabel: {
@@ -593,8 +597,8 @@ const styles = StyleSheet.create({
     width: '47%',
     flexGrow: 1,
     height: 100,
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: radii.lg,
+    padding: 14,
     overflow: 'hidden',
   },
   tileLabel: { color: '#fff', fontWeight: '800', fontSize: 16, zIndex: 1 },

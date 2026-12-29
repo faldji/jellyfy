@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   hint: { marginTop: 2 },
-  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2 },
   urlInput: {
     marginHorizontal: spacing.lg,
     marginTop: 8,

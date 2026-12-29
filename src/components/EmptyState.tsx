@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { spacing } from '@/constants/theme';
@@ -6,12 +8,18 @@ import { useColors } from '@/theme/useColors';
 type Props = {
   title: string;
   subtitle?: string;
+  icon?: ComponentProps<typeof Ionicons>['name'];
 };
 
-export function EmptyState({ title, subtitle }: Props) {
+export function EmptyState({ title, subtitle, icon }: Props) {
   const c = useColors();
   return (
     <View style={styles.wrap}>
+      {icon ? (
+        <View style={[styles.badge, { backgroundColor: c.elevate }]}>
+          <Ionicons name={icon} size={30} color={c.textSub} />
+        </View>
+      ) : null}
       <Text style={[styles.title, { color: c.text }]}>{title}</Text>
       {subtitle ? <Text style={[styles.subtitle, { color: c.textSub }]}>{subtitle}</Text> : null}
     </View>
@@ -25,8 +33,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  badge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     textAlign: 'center',
   },
