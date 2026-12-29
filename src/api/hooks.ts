@@ -11,7 +11,18 @@ import {
 import { COLLECTION_PAGE, nextStartIndex } from '@/api/paging';
 import { queryClient } from '@/api/query';
 import { invalidateAfterFavorite, invalidateLibraryQueries, queryKeys } from '@/api/query-keys';
-import { fetchSrHome, fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe, selectSrEnabled } from '@/api/sr';
+import {
+  fetchSrDebug,
+  fetchSrHealth,
+  fetchSrHome,
+  fetchSrRadio,
+  fetchSrSearch,
+  hydrateSrTracks,
+  isSrEnabled,
+  postSrEventSafe,
+  selectSrEnabled,
+} from '@/api/sr';
+import { mergeSrSearch } from '@/api/sr-attribution';
 import type { BaseItem, ItemQuery, QueryResult } from '@/api/types';
 import { rankFansAlsoLike } from '@/lib/fans-also-like';
 import { normId, sameId } from '@/lib/ids';
@@ -155,11 +166,19 @@ export function usePlaylistTrackPages(id?: string) {
 export function useSearchAll(term: string, enabled = true) {
   const api = useApi();
   const parentId = useMusicParent();
+  const srOn = useSettings(selectSrEnabled);
   return useQuery({
-    queryKey: queryKeys.searchAll.detail(api?.session.userId, term),
+    queryKey: queryKeys.searchAll.detail(api?.session.userId, term, srOn ? 'sr' : 'jellyfin'),
     queryFn: async ({ signal }) => {
       if (!api) throw new Error('Not signed in');
-      return fetchSearchAll(api, term, musicScope(parentId), { signal });
+      const result = await fetchSearchAll(api, term, musicScope(parentId), { signal });
+      if (!srOn || !isSrEnabled()) return result;
+      try {
+        const ranked = await hydrateSrTracks(api.session, await fetchSrSearch(term, 40));
+        return { ...result, items: mergeSrSearch(result.items ?? [], ranked) };
+      } catch {
+        return result;
+      }
     },
     enabled: Boolean(api) && enabled && term.length >= 2,
     staleTime: 20_000,
@@ -205,6 +224,38 @@ export function useSrHomeTracks(limit: number, enabled = true) {
       const payload = await fetchSrHome(limit);
       return hydrateSrTracks(api.session, payload);
     },
+  });
+}
+
+export function useSrHealth() {
+  const srOn = useSettings(selectSrEnabled);
+  const baseUrl = useSettings((s) => s.srBaseUrl);
+  return useQuery({
+    queryKey: ['sr-health', baseUrl],
+    enabled: srOn,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: fetchSrHealth,
+  });
+}
+
+export function useIsAdmin() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['current-user-admin', api?.session.userId],
+    enabled: Boolean(api),
+    staleTime: 10 * 60_000,
+    queryFn: async () => Boolean((await api!.currentUser()).Policy?.IsAdministrator),
+  });
+}
+
+export function useSrDebug(requestId?: string) {
+  const srOn = useSettings(selectSrEnabled);
+  return useQuery({
+    queryKey: ['sr-debug', requestId],
+    enabled: srOn && Boolean(requestId),
+    retry: false,
+    queryFn: () => fetchSrDebug(requestId!),
   });
 }
 

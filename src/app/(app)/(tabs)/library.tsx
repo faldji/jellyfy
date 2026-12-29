@@ -212,6 +212,7 @@ export default function LibraryScreen() {
       <View style={styles.chipWrap}>
         <FlatList
           horizontal
+          style={styles.chipList}
           data={TABS}
           keyExtractor={(item) => item.key}
           showsHorizontalScrollIndicator={false}
@@ -337,7 +338,8 @@ export default function LibraryScreen() {
             tintColor={c.text}
           />
         }
-        contentContainerStyle={{ paddingBottom: bottomPad }}
+        style={styles.list}
+        contentContainerStyle={[{ paddingBottom: bottomPad }, items.length === 0 && styles.listEmpty]}
       />
 
       <ActionSheet
@@ -371,7 +373,10 @@ const styles = StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerActions: { flexDirection: 'row', gap: 4 },
   title: { fontSize: 24, fontWeight: '800' },
-  chipWrap: { marginTop: 4 },
+  chipWrap: { marginTop: 4, flexGrow: 0, flexShrink: 0 },
+  chipList: { flexGrow: 0 },
+  list: { flex: 1 },
+  listEmpty: { flexGrow: 1 },
   chips: { paddingHorizontal: spacing.lg, gap: 8, paddingVertical: 12, alignItems: 'center' },
   chip: {
     flexDirection: 'row',

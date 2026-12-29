@@ -24,6 +24,23 @@ export function orderRecommended(
   });
 }
 
+const isAudioType = (item: BaseItem) => item.type === 'Audio';
+
+/**
+ * Jellyfin search hits with songs re-ranked by SR: SR-ranked songs first (kept in SR order),
+ * then the remaining Jellyfin hits unchanged. Non-song hits are untouched. SR only ranks songs
+ * that Jellyfin also matched, so it never adds unrelated tracks.
+ */
+export function mergeSrSearch(jellyfin: BaseItem[], ranked: BaseItem[]): BaseItem[] {
+  const hits = new Set(jellyfin.filter(isAudioType).map((item) => trackKey(item.id)));
+  const top = ranked.filter((item) => hits.has(trackKey(item.id)));
+  if (!top.length) return jellyfin;
+  const used = new Set(top.map((item) => trackKey(item.id)));
+  const songs = [...top, ...jellyfin.filter((item) => isAudioType(item) && !used.has(trackKey(item.id)))];
+  let next = 0;
+  return jellyfin.map((item) => (isAudioType(item) ? songs[next++] : item));
+}
+
 export function recommendationRef(item: { srRef?: SrRef }, now: number): { requestId: string; position: number } | undefined {
   const ref = item.srRef;
   if (!ref || now - ref.at > SR_REF_TTL_MS) return undefined;

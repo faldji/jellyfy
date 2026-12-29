@@ -86,7 +86,8 @@ export const queryKeys = {
   },
   searchAll: {
     all: ['search-all'] as const,
-    detail: (userId: string | undefined, term: string) => ['search-all', userId, term] as const,
+    detail: (userId: string | undefined, term: string, source = 'jellyfin') =>
+      ['search-all', userId, term, source] as const,
   },
   userViews: {
     all: ['user-views'] as const,

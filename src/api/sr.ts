@@ -112,6 +112,26 @@ export async function fetchSrRadio(kind: 'track' | 'artist' | 'album', id: strin
   });
 }
 
+export async function fetchSrSearch(query: string, limit = 40): Promise<SrRecommendationResponse> {
+  return srFetch<SrRecommendationResponse>('/api/v1/recommendations/search', {
+    query: { query, limit, sessionId: srClientSessionId() },
+  });
+}
+
+export type SrModelStatus = 'ok' | 'baseline' | 'degraded';
+
+export type SrHealth = { status?: string; modelStatus?: SrModelStatus | string; [key: string]: unknown };
+
+/** `/health` is unversioned. */
+export async function fetchSrHealth(): Promise<SrHealth> {
+  return srFetch<SrHealth>('/health');
+}
+
+/** Admin only: how a recommendation request was built. Shape is server-defined. */
+export async function fetchSrDebug(requestId: string): Promise<unknown> {
+  return srFetch<unknown>(`/api/v1/debug/recommendations/${encodeURIComponent(requestId)}`);
+}
+
 export async function fetchSrNext(currentTrackId: string, limit = 20): Promise<SrRecommendationResponse> {
   return srFetch<SrRecommendationResponse>('/api/v1/recommendations/next', {
     method: 'POST',

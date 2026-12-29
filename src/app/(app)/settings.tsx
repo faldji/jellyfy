@@ -13,6 +13,7 @@ import { resolveDeviceName } from '@/lib/device';
 import { normalizeServerUrl } from '@/lib/format';
 import { closeOverlay } from '@/lib/navigation';
 import { PLAY_ALL_LIMITS } from '@/lib/play-all';
+import { SrStatus } from '@/components/SrStatus';
 import { radii, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
@@ -159,6 +160,7 @@ export default function SettingsScreen() {
         placeholderTextColor={c.textMuted}
         style={[styles.urlInput, { backgroundColor: c.elevate, color: c.text }]}
       />
+      <SrStatus />
 
       <Text style={[styles.section, { color: c.textSub }]}>Play on another device</Text>
       <Text style={[styles.blurb, { color: c.textMuted }]}>

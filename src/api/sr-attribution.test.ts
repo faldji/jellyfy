@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { SR_REF_TTL_MS, orderRecommended, recommendationRef, takeNewDisplays } from '@/api/sr-attribution';
+import { SR_REF_TTL_MS, mergeSrSearch, orderRecommended, recommendationRef, takeNewDisplays } from '@/api/sr-attribution';
 
 const at = 1_700_000_000_000;
 const payload = { requestId: 'req-1', recommendations: [{ trackId: 'Ab-Cd' }, { trackId: 'gone' }, { trackId: 'ef' }] };
+
+describe('mergeSrSearch', () => {
+  it('puts SR-ranked songs first in SR order and leaves other hits in place', () => {
+    const jf = [{ id: 'a1', type: 'MusicArtist' as const }, { id: 's1', type: 'Audio' as const }, { id: 's2', type: 'Audio' as const }, { id: 's3', type: 'Audio' as const }];
+    const ranked = orderRecommended({ requestId: 'r', recommendations: [{ trackId: 'S3' }, { trackId: 'zz' }, { trackId: 's2' }] }, [{ id: 's2' }, { id: 's3' }], at);
+    const merged = mergeSrSearch(jf, ranked);
+    expect(merged.map((i) => i.id)).toEqual(['a1', 's3', 's2', 's1']);
+    expect(merged[1].srRef?.requestId).toBe('r');
+  });
+
+  it('returns Jellyfin hits when SR matched none of them', () => {
+    const jf = [{ id: 's1', type: 'Audio' as const }];
+    expect(mergeSrSearch(jf, [{ id: 'other', type: 'Audio' as const }])).toBe(jf);
+  });
+});
 
 describe('SR attribution', () => {
   it('tags hydrated items with the backend position and keeps backend order', () => {
