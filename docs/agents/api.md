@@ -69,6 +69,8 @@ Off unless `srEnabled` and `normalizeServerUrl(srBaseUrl)` (`selectSrEnabled` / 
 
 `hydrateSrTracks` loads Jellyfin items by id and matches with `normId`. Empty or failed SR → Instant Mix / existing Jellyfin path. Events must never throw into the engine (`postSrEventSafe`).
 
+`hydrateSrTracks` also tags each item with `srRef` (request id, position). Events carry `recommendation` only from that tag, so the same track played from an album, search or Instant Mix is not credited to a recommendation. The tag stays with the queued item across restarts and expires after 24 hours (`src/api/sr-attribution.ts`). Pass the item, not just its id, to `postSrEventSafe`. Every event also sends `context.attribution: "explicit"`, so the server never guesses an origin for an untagged play.
+
 Radio play (`playMix` / `tracksForMix`) uses the same SR-then-InstantMix rule as `useRadioMix`.
 
 This repo does **not** host the SR model. Do not add training, embeddings, or Postgres from old dump specs.

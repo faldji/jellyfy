@@ -406,7 +406,7 @@ export function useFavoriteMutation() {
               : 'Removed from Liked Songs';
       toast(liked);
       if (item.type === 'Audio') {
-        postSrEventSafe({ eventType: favorite ? 'FAVORITE' : 'UNFAVORITE', trackId: item.id });
+        postSrEventSafe({ eventType: favorite ? 'FAVORITE' : 'UNFAVORITE', item });
       }
     },
   });

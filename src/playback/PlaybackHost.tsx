@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 
 import { createApi } from '@/api/jellyfin';
-import { clearSrRecommendations } from '@/api/sr';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
 import { playback } from '@/playback/engine';
@@ -50,7 +49,6 @@ export function PlaybackHost() {
       if (hadSession.current) {
         void playback.reset();
         queryClient.clear();
-        clearSrRecommendations();
       }
       hadSession.current = false;
       identity.current = null;
@@ -62,7 +60,6 @@ export function PlaybackHost() {
     useRecents.getState().adopt(key);
     if (identity.current && identity.current !== key) {
       queryClient.clear();
-      clearSrRecommendations();
     }
     identity.current = key;
     hadSession.current = true;

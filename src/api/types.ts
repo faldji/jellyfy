@@ -194,7 +194,11 @@ export type UserItemData = {
   itemId?: string;
 };
 
+/** Set by the app, not Jellyfin: the Smart Recommendations request that produced this item. */
+export type SrRef = { requestId: string; position: number; at: number };
+
 export type BaseItem = {
+  srRef?: SrRef;
   name?: string;
   originalTitle?: string;
   serverId?: string;

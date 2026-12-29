@@ -91,6 +91,7 @@ function safeMessage(error: unknown): string {
 export class AndroidPlaybackEngine {
   private session: Session | null = null;
   private rows: Row[] = [];
+  private replacedRows: Row[] = [];
   private index = -1;
   private shuffle = false;
   private repeat: RepeatModeUi = 'off';
@@ -241,6 +242,13 @@ export class AndroidPlaybackEngine {
     if (sameList) {
       if (options?.contextId) this.contextId = options.contextId;
       if (options?.continueWithSr !== undefined) this.continueWithSr = options.continueWithSr;
+      // Same ids, but where they came from (recommendation or not) may differ.
+      [...this.rows]
+        .sort((a, b) => a.sourceIndex - b.sourceIndex)
+        .forEach((row, i) => {
+          row.item = tracks[i] as BaseItem;
+        });
+      this.queued = null;
       const playIndex = this.rows.findIndex((row) => row.sourceIndex === start);
       const nextIndex = playIndex >= 0 ? playIndex : 0;
       if (nextIndex === this.index) {
@@ -258,6 +266,7 @@ export class AndroidPlaybackEngine {
       options?.continueWithSr !== undefined ? Boolean(options.continueWithSr) : isMixContext(this.contextId);
     const order = this.shuffle && !options?.keepOrder ? shuffledOrder(tracks.length, start) : identityOrder(tracks.length);
     const index = this.shuffle && !options?.keepOrder ? 0 : start;
+    this.replacedRows = this.rows;
     this.rows = order.map((sourceIndex) => ({
       item: tracks[sourceIndex] as BaseItem,
       id: createPlaySessionId(),
@@ -564,8 +573,9 @@ export class AndroidPlaybackEngine {
   }
 
   updateItem(item: BaseItem) {
-    this.rows = this.rows.map((row) => (row.item.id === item.id ? { ...row, item: { ...row.item, ...item } } : row));
-    if (this.pending?.id === item.id) this.pending = { ...this.pending, ...item };
+    const { srRef: _origin, ...changes } = item;
+    this.rows = this.rows.map((row) => (row.item.id === item.id ? { ...row, item: { ...row.item, ...changes } } : row));
+    if (this.pending?.id === item.id) this.pending = { ...this.pending, ...changes };
     this.queued = null;
     this.emit();
   }
@@ -830,14 +840,16 @@ export class AndroidPlaybackEngine {
             : effect.type === 'resume'
               ? 'RESUME'
               : 'REPLAY';
+    const item = this.rows.find((row) => row.item.id === effect.trackId)?.item;
+    // A skip can arrive after the queue was replaced, so the old rows still name its origin.
+    const left = item ?? this.replacedRows.find((row) => row.item.id === effect.trackId)?.item;
     postSrEventSafe({
       eventType,
-      trackId: effect.trackId,
+      item: left ?? { id: effect.trackId },
       positionMs: effect.positionMs,
       durationMs: effect.durationMs,
     });
     if (effect.type === 'start' || effect.type === 'replay') {
-      const item = this.rows.find((row) => row.item.id === effect.trackId)?.item;
       if (item) useRecents.getState().touch(item);
     }
   }

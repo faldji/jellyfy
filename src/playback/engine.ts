@@ -513,6 +513,8 @@ export class PlaybackEngine {
     ) {
       if (options?.contextId) this.contextId = options.contextId;
       if (options?.continueWithSr !== undefined) this.continueWithSr = options.continueWithSr;
+      // Same ids, but where they came from (recommendation or not) may differ.
+      this.source = [...tracks];
       const playIndex = this.shuffle
         ? this.order.findIndex((sourceIndex) => sourceIndex === startIndex)
         : startIndex;
@@ -1008,7 +1010,7 @@ export class PlaybackEngine {
     if (!item || !isSrEnabled()) return;
     postSrEventSafe({
       eventType,
-      trackId: item.id,
+      item,
       positionMs: this.displayPosition() * 1000,
       durationMs: this.displayDuration() * 1000,
     });
@@ -1018,7 +1020,7 @@ export class PlaybackEngine {
     if (!item || !isSrEnabled()) return;
     postSrEventSafe({
       eventType: leaveEventType(position, duration, naturalEnd),
-      trackId: item.id,
+      item,
       positionMs: position * 1000,
       durationMs: duration * 1000,
     });
@@ -1028,7 +1030,7 @@ export class PlaybackEngine {
     if (!item || !isSrEnabled()) return;
     postSrEventSafe({
       eventType: 'REPLAY',
-      trackId: item.id,
+      item,
       positionMs: 0,
       durationMs: this.displayDuration() * 1000,
     });
@@ -1305,7 +1307,8 @@ export class PlaybackEngine {
   }
 
   updateItem(item: BaseItem) {
-    this.source = this.source.map((entry) => (sameId(entry.id, item.id) ? { ...entry, ...item } : entry));
+    const { srRef: _origin, ...changes } = item;
+    this.source = this.source.map((entry) => (sameId(entry.id, item.id) ? { ...entry, ...changes } : entry));
     this.emit();
   }
 
@@ -2051,7 +2054,7 @@ export class PlaybackEngine {
         this.srStartFor = item.id;
         postSrEventSafe({
           eventType: 'PLAY_START',
-          trackId: item.id,
+          item,
           positionMs: this.displayPosition() * 1000,
           durationMs: this.displayDuration() * 1000,
         });
