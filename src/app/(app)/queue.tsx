@@ -1,21 +1,22 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionSheet } from '@/components/ActionSheet';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { closeOverlay } from '@/lib/navigation';
+import type { BaseItem } from '@/api/types';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
-// The chevrons sit against each other. Side slop makes Move up fire Move down.
-const queueNudgeSlop = { top: 12, bottom: 12, left: 0, right: 0 };
-
 export default function QueueScreen() {
+  const [menu, setMenu] = useState<{ item: BaseItem; realIndex: number } | null>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
@@ -71,30 +72,12 @@ export default function QueueScreen() {
                     <TrackRow item={item} onPress={() => void skipTo(realIndex)} />
                   </View>
                   <IconButton
-                    name="chevron-up"
-                    size={18}
+                    name="ellipsis-horizontal"
+                    size={20}
                     color={c.textSub}
-                    accessibilityLabel="Move up"
-                    disabled={i === 0}
-                    hitSlop={queueNudgeSlop}
-                    onPress={() => move(realIndex, realIndex - 1)}
+                    accessibilityLabel="Queue item options"
+                    onPress={() => setMenu({ item, realIndex })}
                   />
-                  <IconButton
-                    name="chevron-down"
-                    size={18}
-                    color={c.textSub}
-                    accessibilityLabel="Move down"
-                    disabled={realIndex >= queue.length - 1}
-                    hitSlop={queueNudgeSlop}
-                    onPress={() => move(realIndex, realIndex + 1)}
-                  />
-                  <Pressable
-                    onPress={() => removeAt(realIndex)}
-                    style={styles.remove}
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove">
-                    <Text style={[styles.removeText, { color: c.textSub }]}>Remove</Text>
-                  </Pressable>
                 </View>
               );
             })}
@@ -104,6 +87,31 @@ export default function QueueScreen() {
           </>
         )}
       </ScrollView>
+      <ActionSheet
+        visible={!!menu}
+        title={menu?.item.name}
+        subtitle={menu?.item.album}
+        onClose={() => setMenu(null)}
+        actions={
+          menu
+            ? [
+                {
+                  key: 'up',
+                  label: 'Move up',
+                  disabled: menu.realIndex <= index + 1,
+                  onPress: () => move(menu.realIndex, menu.realIndex - 1),
+                },
+                {
+                  key: 'down',
+                  label: 'Move down',
+                  disabled: menu.realIndex >= queue.length - 1,
+                  onPress: () => move(menu.realIndex, menu.realIndex + 1),
+                },
+                { key: 'remove', label: 'Remove from queue', destructive: true, onPress: () => removeAt(menu.realIndex) },
+              ]
+            : []
+        }
+      />
     </SheetSurface>
     </View>
   );
@@ -128,8 +136,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 8,
   },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  remove: { paddingRight: 16 },
-  removeText: { fontWeight: '700', fontSize: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
   empty: { padding: 24 },
 });
