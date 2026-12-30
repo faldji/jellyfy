@@ -229,6 +229,7 @@ export function MiniPlayer() {
           accessibilityRole="button"
           accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}
           hitSlop={4}
+          onPress={togglePlay}
           style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed ? 0.82 : 1 }]}>
           {isTransportBusy({ preparing, buffering, playing }) ? (
             <ActivityIndicator color={c.onAccent} size="small" />
