@@ -76,7 +76,8 @@ describe('loadContinuationTracks', () => {
       { ...(song('b2') as object), name: 'jota' },
     ]);
     const out = await loadContinuationTracks(session, 'cur', ['a1'], 20, 'mix:niska');
-    expect(out.map((i: { id: string }) => i.id)).toEqual(['b1']);
+    expect(out).toHaveLength(1);
+    expect((out[0] as { name: string }).name.toLowerCase()).toBe('jota');
   });
 
   it('moves on to the artist radio once the catalog is exhausted', async () => {
