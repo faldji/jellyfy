@@ -32,8 +32,8 @@ export function listTargetSessions(
   local: { userId: string; deviceId: string },
   now = Date.now(),
 ): SessionInfo[] {
-  const newest = now;
-  const oldest = newest - SESSION_ACTIVE_SECONDS * 1000;
+  // No upper bound: the server clock can run ahead of ours, so a device that just checked in looks "in the future".
+  const oldest = now - SESSION_ACTIVE_SECONDS * 1000;
   return sessions
     .filter((entry) => {
       const seen = checkedInAt(entry);
@@ -43,8 +43,7 @@ export function listTargetSessions(
         Boolean(entry.deviceId) &&
         !idsMatch(entry.deviceId, local.deviceId) &&
         entry.supportsRemoteControl === true &&
-        seen >= oldest &&
-        seen <= newest
+        seen >= oldest
       );
     })
     .sort((a, b) => checkedInAt(b) - checkedInAt(a));

@@ -25,6 +25,11 @@ describe('listTargetSessions', () => {
     expect(listTargetSessions([target], local, now).map((entry) => entry.id)).toEqual(['session-1']);
   });
 
+  it('keeps a device whose server timestamp is ahead of the local clock', () => {
+    const target = session({ lastPlaybackCheckIn: new Date(now + 500).toISOString() });
+    expect(listTargetSessions([target], local, now)).toHaveLength(1);
+  });
+
   it('drops this device, another user, a stale check-in, and a client that cannot be controlled', () => {
     const rows = [
       session({ id: 'self', deviceId: 'this-phone' }),
