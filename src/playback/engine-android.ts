@@ -17,6 +17,8 @@ import {
   planNext,
   reduceNativeEvent,
   shouldAdoptNativeQueue,
+  shouldExtendBeforeNext,
+  shouldPrefetchSr,
   shouldPushRestoredQueue,
   takeSrEffects,
   type NativeEvent,
@@ -129,6 +131,8 @@ export class AndroidPlaybackEngine {
   private persistGen = 0;
   private lastPersistRequest = 0;
   private extending = false;
+  private extendBusy = false;
+  private prefetchedFor: string | null = null;
   private heldPause: Extract<SrEffect, { type: 'pause' }> | null = null;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -439,7 +443,7 @@ export class AndroidPlaybackEngine {
       await this.command('play', '');
       return;
     }
-    await this.command('skipNext', '');
+    await this.skipNextExtendingFirst();
   }
 
   async previous() {
@@ -449,7 +453,7 @@ export class AndroidPlaybackEngine {
 
   async userNext() {
     if (this.rows.length === 0) return;
-    await this.command('skipNext', '');
+    await this.skipNextExtendingFirst();
   }
 
   async reloadCurrent() {
@@ -661,6 +665,7 @@ export class AndroidPlaybackEngine {
       clearTimeout(this.pauseTimer);
       this.pauseTimer = null;
     }
+    if (event.reason !== 'position') this.maybePrefetchSr();
     const taken = takeSrEffects(this.heldPause, reduced.effects);
     this.heldPause = taken.held;
     if (this.heldPause) {
@@ -791,18 +796,24 @@ export class AndroidPlaybackEngine {
     });
   }
 
-  private async extendFromSr(naturalEnd: boolean, heldPause: Extract<SrEffect, { type: 'pause' }> | null) {
-    if (this.extending || !this.continueWithSr || !this.session) {
+  private async extendFromSr(
+    naturalEnd: boolean,
+    heldPause: Extract<SrEffect, { type: 'pause' }> | null,
+    mode: 'end' | 'userNext' | 'prefetch' = 'end',
+  ): Promise<boolean> {
+    if (this.extendBusy || !this.continueWithSr || !this.session) {
       if (heldPause) this.postSr(heldPause);
-      return;
+      return false;
     }
     const current = this.rows[this.index]?.item;
     if (!current) {
       if (heldPause) this.postSr(heldPause);
-      return;
+      return false;
     }
-    this.extending = true;
-    this.emit();
+    const silent = mode === 'prefetch';
+    this.extendBusy = true;
+    this.extending = !silent;
+    if (!silent) this.emit();
     try {
       const extra = await withTimeout(
         loadContinuationTracks(
@@ -815,7 +826,7 @@ export class AndroidPlaybackEngine {
       );
       if (!extra.length) {
         if (heldPause) this.postSr(heldPause);
-        return;
+        return false;
       }
       let sourceIndex = this.rows.reduce((max, row) => Math.max(max, row.sourceIndex), -1) + 1;
       const added = extra.map((item) => {
@@ -826,14 +837,36 @@ export class AndroidPlaybackEngine {
       this.rows.push(...added);
       this.queued = null;
       await this.command('append', JSON.stringify(added.map((row) => this.entry(row, false, 0))));
-      if (!naturalEnd) await this.command('skipNext', '');
+      if (mode === 'userNext' || (mode === 'end' && !naturalEnd)) await this.command('skipNext', '');
+      return true;
     } catch {
       // The queue stays as it is. The held pause is the real stop.
       if (heldPause) this.postSr(heldPause);
+      return false;
     } finally {
+      this.extendBusy = false;
+      const wasVisible = this.extending;
       this.extending = false;
-      this.emit();
+      if (wasVisible) this.emit();
     }
+  }
+
+  /** Next on the last track extends first so the current audio keeps playing until the batch lands. */
+  private async skipNextExtendingFirst(): Promise<void> {
+    if (shouldExtendBeforeNext(this.index, this.rows.length, this.repeat, this.continueWithSr && !!this.session)) {
+      if (await this.extendFromSr(false, null, 'userNext')) return;
+    }
+    await this.command('skipNext', '');
+  }
+
+  /** Fetch the SR batch while the last tracks play so the queue never runs dry. */
+  private maybePrefetchSr() {
+    if (this.extendBusy || !this.session || !this.continueWithSr) return;
+    const lastId = this.rows[this.rows.length - 1]?.id;
+    if (!lastId || this.prefetchedFor === lastId) return;
+    if (!shouldPrefetchSr(this.index, this.rows.length, this.repeat)) return;
+    this.prefetchedFor = lastId;
+    void this.extendFromSr(true, null, 'prefetch');
   }
 
   private postSr(effect: Exclude<SrEffect, { type: 'extend' } | { type: 'unauthorized' }>) {

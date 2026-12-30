@@ -215,7 +215,7 @@ export function useRadioMix(id?: string) {
 export function useSrHomeTracks(limit: number, enabled = true) {
   const api = useApi();
   const srOn = useSettings(selectSrEnabled);
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.srHome.list(api?.session.userId, limit),
     enabled: Boolean(api && srOn && enabled),
     staleTime: 60_000,
@@ -225,6 +225,8 @@ export function useSrHomeTracks(limit: number, enabled = true) {
       return hydrateSrTracks(api.session, payload);
     },
   });
+  // A disabled query still returns cached SR picks. With SR off they must not be shown as recommendations.
+  return srOn ? query : { ...query, data: undefined };
 }
 
 export function useSrHealth() {

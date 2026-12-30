@@ -146,6 +146,21 @@ export function takeSrEffects(
   return { post, held: pause, restoreIfExtendEmpty };
 }
 
+/** Next on the last item of an SR queue fetches the next batch before skipping, so audio never pauses. */
+export function shouldExtendBeforeNext(
+  index: number,
+  length: number,
+  repeat: RepeatModeUi,
+  canExtend: boolean,
+): boolean {
+  return canExtend && repeat === 'off' && length > 0 && index >= length - 1;
+}
+
+/** Prefetch the SR batch once the final two tracks are playing. */
+export function shouldPrefetchSr(index: number, length: number, repeat: RepeatModeUi): boolean {
+  return repeat === 'off' && length > 0 && index >= 0 && index >= length - 2;
+}
+
 /** A living native playlist wins over a cold JavaScript restore. */
 export function shouldAdoptNativeQueue(nativeItemCount: number): boolean {
   return nativeItemCount > 0;

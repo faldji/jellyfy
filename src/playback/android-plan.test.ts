@@ -7,10 +7,29 @@ import {
   planUserNext,
   reduceNativeEvent,
   shouldAdoptNativeQueue,
+  shouldExtendBeforeNext,
+  shouldPrefetchSr,
   shouldPushRestoredQueue,
   takeSrEffects,
   type NativeEvent,
 } from '@/playback/android-plan';
+
+describe('end-of-queue SR extension', () => {
+  it('extends before Next only on the last item with repeat off and SR available', () => {
+    expect(shouldExtendBeforeNext(9, 10, 'off', true)).toBe(true);
+    expect(shouldExtendBeforeNext(8, 10, 'off', true)).toBe(false);
+    expect(shouldExtendBeforeNext(9, 10, 'all', true)).toBe(false);
+    expect(shouldExtendBeforeNext(9, 10, 'off', false)).toBe(false);
+  });
+
+  it('prefetches once the last two tracks play, never under repeat', () => {
+    expect(shouldPrefetchSr(7, 10, 'off')).toBe(false);
+    expect(shouldPrefetchSr(8, 10, 'off')).toBe(true);
+    expect(shouldPrefetchSr(9, 10, 'off')).toBe(true);
+    expect(shouldPrefetchSr(9, 10, 'one')).toBe(false);
+    expect(shouldPrefetchSr(-1, 0, 'off')).toBe(false);
+  });
+});
 
 function event(patch: Partial<NativeEvent> = {}): NativeEvent {
   return {
