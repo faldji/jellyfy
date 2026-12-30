@@ -33,9 +33,12 @@ internal class JellyfinReporter(
   private var visit: Visit? = null
   private var lastPostAt = 0L
   private var lastPaused: Boolean? = null
+  /** The queue Jellyfin holds for this session. */
+  private var publishedQueue: List<String>? = null
 
   fun setCreds(next: ReportCreds?) {
     if (next == null) leave(failed = false)
+    if (next?.authorization != creds?.authorization) publishedQueue = null
     creds = next
   }
 
@@ -107,10 +110,29 @@ internal class JellyfinReporter(
     val body = baseBody(current, current.positionMs, paused = true, includeQueue = true)
     if (failed) body.put("failed", true)
     send("/Sessions/Playing/Stopped", body)
+    publishedQueue = current.itemIds
   }
 
   private fun post(current: Visit, path: String, includeQueue: Boolean, paused: Boolean) {
+    if (includeQueue) publishQueue(current.itemIds)
     send(path, baseBody(current, current.positionMs, paused, includeQueue))
+  }
+
+  /**
+   * Jellyfin stores a session's queue only from a stopped report, so a live queue change is
+   * published as one. Without an item or play session it touches no user data or transcode,
+   * and the playing or progress report that follows restores "now playing".
+   */
+  private fun publishQueue(itemIds: List<String>) {
+    if (itemIds == publishedQueue) return
+    publishedQueue = itemIds
+    send("/Sessions/Playing/Stopped", JSONObject().put("failed", true).put("nowPlayingQueue", queueJson(itemIds)))
+  }
+
+  private fun queueJson(itemIds: List<String>): JSONArray {
+    val queue = JSONArray()
+    for (id in itemIds) queue.put(JSONObject().put("id", id))
+    return queue
   }
 
   private fun baseBody(current: Visit, positionMs: Long, paused: Boolean, includeQueue: Boolean): JSONObject {
@@ -126,11 +148,7 @@ internal class JellyfinReporter(
     body.put("playMethod", current.entry.playMethod)
     body.put("repeatMode", jellyfinRepeat(current.repeat))
     body.put("playbackOrder", if (current.shuffle) "Shuffle" else "Default")
-    if (includeQueue) {
-      val queue = JSONArray()
-      for (id in current.itemIds) queue.put(JSONObject().put("id", id))
-      body.put("nowPlayingQueue", queue)
-    }
+    if (includeQueue) body.put("nowPlayingQueue", queueJson(current.itemIds))
     return body
   }
 

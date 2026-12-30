@@ -50,7 +50,7 @@ import {
   type RemoteSeekDecision,
   type RepeatModeName,
 } from '@/playback/remote';
-import { buildPlayingBody } from '@/playback/report';
+import { buildPlayingBody, queueKey, queueSyncBody } from '@/playback/report';
 import {
   isNativeLoopWrap,
   leaveEventType,
@@ -247,6 +247,8 @@ export class PlaybackEngine {
   private lastProgressAt = 0;
   private lastProgressPostAt = 0;
   private lastPostedPaused: boolean | null = null;
+  /** The queue Jellyfin holds for this session. */
+  private publishedQueue = '';
   private reportedStartFor: string | null = null;
   private listeners = new Set<Listener>();
   private error: string | null = null;
@@ -836,6 +838,7 @@ export class PlaybackEngine {
     this.order = next;
     this.queued = null;
     this.emit();
+    void this.report('progress');
   }
 
   enqueue(item: BaseItem) {
@@ -851,6 +854,7 @@ export class PlaybackEngine {
     this.order = [...this.order, this.source.length - 1];
     this.queued = null;
     this.emit();
+    void this.report('progress');
   }
 
   async togglePlay() {
@@ -2108,6 +2112,13 @@ export class PlaybackEngine {
       if (this.reportedStartFor === item.id) return;
       this.reportedStartFor = item.id;
     }
+    if (
+      kind === 'progress' &&
+      this.reportedStartFor === item.id &&
+      queueKey(this.playQueue()) !== this.publishedQueue
+    ) {
+      includeQueue = true;
+    }
     if (kind === 'progress' && !includeQueue) {
       const pauseChanged = this.lastPostedPaused !== isPaused;
       if (!pauseChanged && Date.now() - this.lastProgressPostAt < 8_000) return;
@@ -2150,6 +2161,11 @@ export class PlaybackEngine {
         });
       }
       try {
+        const key = queueKey(queue);
+        if (body.nowPlayingQueue && key !== this.publishedQueue) {
+          await api.reportStopped(queueSyncBody(queue));
+          this.publishedQueue = key;
+        }
         if (kind === 'start') {
           await api.reportPlaying(body);
           if (this.playSessionId !== playSessionId) return;
@@ -2195,6 +2211,7 @@ export class PlaybackEngine {
         positionTicks,
         nowPlayingQueue: queue,
       });
+      this.publishedQueue = queueKey(queue);
     } catch {
       // Best-effort.
     }

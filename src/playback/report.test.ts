@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPlayingBody, shouldSendProgress } from '@/playback/report';
+import { buildPlayingBody, queueSyncBody, shouldSendProgress } from '@/playback/report';
 
 describe('buildPlayingBody', () => {
   const base = {
@@ -37,6 +37,13 @@ describe('buildPlayingBody', () => {
     expect(progressB.itemId).toBe('b');
     expect(progressB.playSessionId).toBe('s-b');
     expect(progressB.nowPlayingQueue).toBeUndefined();
+  });
+});
+
+describe('queueSyncBody', () => {
+  it('names no item or play session, so the server touches no play data or transcode', () => {
+    const body = queueSyncBody([{ id: 't1' }]);
+    expect(body).toEqual({ failed: true, nowPlayingQueue: [{ id: 't1' }] });
   });
 });
 

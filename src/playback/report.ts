@@ -1,4 +1,4 @@
-import type { PlaybackOrder, PlaybackStartInfo, PlayMethod, RepeatMode } from '@/api/types';
+import type { PlaybackOrder, PlaybackStartInfo, PlaybackStopInfo, PlayMethod, RepeatMode } from '@/api/types';
 
 export type PlayingReportKind = 'start' | 'progress';
 
@@ -16,6 +16,19 @@ export function shouldSendProgress(input: {
   if (input.includeQueue) return true;
   if (input.lastPostedPaused !== input.isPaused) return true;
   return input.now - input.lastProgressPostAt >= (input.minGapMs ?? PROGRESS_MIN_GAP_MS);
+}
+
+export function queueKey(queue: { id: string }[]): string {
+  return queue.map((entry) => entry.id).join(',');
+}
+
+/**
+ * Jellyfin stores a session's queue only from a stopped report, so a live queue change is
+ * published as one. Without an item or play session it touches no user data or transcode,
+ * and the playing or progress report that follows restores "now playing".
+ */
+export function queueSyncBody(queue: { id: string }[]): PlaybackStopInfo {
+  return { failed: true, nowPlayingQueue: queue };
 }
 
 export function buildPlayingBody(input: {
