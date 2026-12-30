@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,12 +10,32 @@ import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/
 import { useUi } from '@/store/ui';
 import { useColors } from '@/theme/useColors';
 
+/** Android modals do not resize for the keyboard, so lift the sheet above its top edge. */
+function useAndroidKeyboardHeight(overlay: RefObject<ComponentRef<typeof View> | null>) {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      const top = e.endCoordinates.screenY;
+      overlay.current?.measureInWindow((_x, y, _w, h) => setHeight(Math.max(0, y + h - top)));
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [overlay]);
+  return height;
+}
+
 export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose: () => void; interceptBack?: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
   const create = useCreatePlaylist();
   const [name, setName] = useState('');
+  const overlayRef = useRef<ComponentRef<typeof View>>(null);
+  const keyboardHeight = useAndroidKeyboardHeight(overlayRef);
   const pendingId = useRef<string | null>(null);
   const { gesture, style, backdropStyle, dismiss } = useSwipeDownClose(
     () => {
@@ -28,9 +48,11 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
   );
 
   return (
-    <View style={styles.overlay}>
+    <View ref={overlayRef} collapsable={false} style={styles.overlay}>
       <SheetBackdrop style={backdropStyle} />
-      <SheetSurface wash={c.bg} style={[styles.sheet, style, { paddingBottom: insets.bottom + 24 }]}>
+      <SheetSurface
+        wash={c.bg}
+        style={[styles.sheet, style, { paddingBottom: (keyboardHeight ? 0 : insets.bottom) + 24, marginBottom: keyboardHeight }]}>
       <GestureDetector gesture={gesture}>
         <View>
           <SheetGrabber color={c.textMuted} />
