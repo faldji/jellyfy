@@ -92,7 +92,7 @@ export default function PlaylistScreen() {
       <View style={styles.hero}>
         <CoverArt item={playlist.data} size={120} />
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: c.text }]}>{playlist.data?.name ?? 'Playlist'}</Text>
+          <Text numberOfLines={3} style={[styles.title, { color: c.text }]}>{playlist.data?.name ?? 'Playlist'}</Text>
           <View style={styles.owner}>
             {canEdit ? <UserAvatar size={22} /> : null}
             <Text style={{ color: c.text, fontWeight: '600' }}>{ownerLabel}</Text>
