@@ -19,6 +19,7 @@ import {
   shouldAdoptNativeQueue,
   shouldExtendBeforeNext,
   shouldPrefetchSr,
+  shouldHoldAtEnd,
   shouldPushRestoredQueue,
   takeSrEffects,
   type NativeEvent,
@@ -132,7 +133,10 @@ export class AndroidPlaybackEngine {
   private lastPersistRequest = 0;
   private extending = false;
   private extendBusy = false;
+  private extendInflight: Promise<boolean> | null = null;
   private prefetchedFor: string | null = null;
+  private extendFailedFor: string | null = null;
+  private holdSent = false;
   private heldPause: Extract<SrEffect, { type: 'pause' }> | null = null;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -665,7 +669,10 @@ export class AndroidPlaybackEngine {
       clearTimeout(this.pauseTimer);
       this.pauseTimer = null;
     }
-    if (event.reason !== 'position') this.maybePrefetchSr();
+    if (event.reason !== 'position') {
+      this.syncHold();
+      this.maybePrefetchSr();
+    }
     const taken = takeSrEffects(this.heldPause, reduced.effects);
     this.heldPause = taken.held;
     if (this.heldPause) {
@@ -796,18 +803,68 @@ export class AndroidPlaybackEngine {
     });
   }
 
+  /** Native Next on the last item (notification, headset) keeps playing while SR extends. */
+  private syncHold() {
+    const want = shouldHoldAtEnd(this.continueWithSr, !!this.session);
+    if (want === this.holdSent) return;
+    this.holdSent = want;
+    void this.command('holdAtEnd', JSON.stringify({ enabled: want }));
+  }
+
   private async extendFromSr(
     naturalEnd: boolean,
     heldPause: Extract<SrEffect, { type: 'pause' }> | null,
     mode: 'end' | 'userNext' | 'prefetch' = 'end',
   ): Promise<boolean> {
+    const userDriven = mode === 'userNext' || (mode === 'end' && !naturalEnd);
+    if (this.extendBusy && userDriven && this.extendInflight) {
+      // A silent prefetch is already loading the batch. Join it, then advance.
+      if (heldPause) this.postSr(heldPause);
+      this.extending = true;
+      this.emit();
+      let ok = false;
+      try {
+        ok = await this.extendInflight;
+      } finally {
+        this.extending = false;
+        this.emit();
+      }
+      if (ok && this.rows.length > this.index + 1) await this.command('skipNext', '');
+      else if (this.holdSent) void this.command('pause', '');
+      return ok;
+    }
+    const run = this.extendFromSrRun(naturalEnd, heldPause, mode);
+    if (!this.extendBusy) return run;
+    this.extendInflight = run;
+    const result = await run;
+    if (this.extendInflight === run) this.extendInflight = null;
+    return result;
+  }
+
+  private async extendFromSrRun(
+    naturalEnd: boolean,
+    heldPause: Extract<SrEffect, { type: 'pause' }> | null,
+    mode: 'end' | 'userNext' | 'prefetch',
+  ): Promise<boolean> {
+    const lastId = this.rows[this.rows.length - 1]?.id ?? null;
+    // Native held playback for this extension. When it cannot happen, stop for real.
+    const stopIfHeld = () => {
+      if (mode === 'end' && !naturalEnd && this.holdSent) void this.command('pause', '');
+    };
+    if (mode === 'end' && !naturalEnd && this.extendFailedFor !== null && this.extendFailedFor === lastId) {
+      if (heldPause) this.postSr(heldPause);
+      stopIfHeld();
+      return false;
+    }
     if (this.extendBusy || !this.continueWithSr || !this.session) {
       if (heldPause) this.postSr(heldPause);
+      if (!this.extendBusy) stopIfHeld();
       return false;
     }
     const current = this.rows[this.index]?.item;
     if (!current) {
       if (heldPause) this.postSr(heldPause);
+      stopIfHeld();
       return false;
     }
     const silent = mode === 'prefetch';
@@ -825,7 +882,9 @@ export class AndroidPlaybackEngine {
         EXTEND_TIMEOUT_MS,
       );
       if (!extra.length) {
+        this.extendFailedFor = lastId;
         if (heldPause) this.postSr(heldPause);
+        stopIfHeld();
         return false;
       }
       let sourceIndex = this.rows.reduce((max, row) => Math.max(max, row.sourceIndex), -1) + 1;
@@ -841,7 +900,9 @@ export class AndroidPlaybackEngine {
       return true;
     } catch {
       // The queue stays as it is. The held pause is the real stop.
+      this.extendFailedFor = lastId;
       if (heldPause) this.postSr(heldPause);
+      stopIfHeld();
       return false;
     } finally {
       this.extendBusy = false;

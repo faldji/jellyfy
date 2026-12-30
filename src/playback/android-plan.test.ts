@@ -9,6 +9,7 @@ import {
   shouldAdoptNativeQueue,
   shouldExtendBeforeNext,
   shouldPrefetchSr,
+  shouldHoldAtEnd,
   shouldPushRestoredQueue,
   takeSrEffects,
   type NativeEvent,
@@ -274,5 +275,13 @@ describe('android playback plan', () => {
     const nextFailure = reduceNativeEvent(recovered.state, event({ reason: 'error', revision: 4, authExpired: true, playing: false }));
     expect(again.effects).toEqual([]);
     expect(nextFailure.effects.map((effect) => effect.type)).toEqual(['unauthorized']);
+  });
+});
+
+describe('shouldHoldAtEnd', () => {
+  it('holds only for SR queues with a session', () => {
+    expect(shouldHoldAtEnd(true, true)).toBe(true);
+    expect(shouldHoldAtEnd(true, false)).toBe(false);
+    expect(shouldHoldAtEnd(false, true)).toBe(false);
   });
 });

@@ -345,13 +345,20 @@ internal object PlaybackRuntime {
       else -> -1
     }
     if (next < 0) {
-      player.pause()
+      // With a queue extender (SR) the current audio keeps playing until JS appends the next batch.
+      if (!holdAtEnd) player.pause()
       emit("ended", naturalEnd = false)
       return
     }
     player.seekToDefaultPosition(next)
     player.play()
     startHost()
+  }
+
+  @Volatile private var holdAtEnd = false
+
+  fun setHoldAtEnd(payload: String) {
+    holdAtEnd = JSONObject(payload).optBoolean("enabled", false)
   }
 
   fun skipPrevious() {
