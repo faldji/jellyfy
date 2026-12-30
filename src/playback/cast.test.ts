@@ -66,6 +66,18 @@ describe('cast controller after a page reload', () => {
 });
 
 describe('cast controller', () => {
+  it('keeps watching the target when it is restarted mid-cast', async () => {
+    mocks.playing = false;
+    mocks.sessions = [{ id: 'web', nowPlayingItem: { id: 'a' } }];
+    useCast.getState().begin({ id: 'web', label: 'Web' });
+    const stop = initCastController();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(useCast.getState().remote?.nowPlayingItem?.id).toBe('a');
+    stop();
+    useCast.getState().end();
+    mocks.sessions = [{ id: 'web' }];
+  });
+
   it('survives a late "playing" tick after the transfer, and ends when local audio starts again', () => {
     mocks.send.mockClear();
     mocks.playing = true;

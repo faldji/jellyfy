@@ -70,15 +70,18 @@ export function initCastController(): () => void {
     }
   };
 
+  const watch = () => {
+    misses = 0;
+    stopTimer();
+    void tick();
+    timer = setInterval(() => void tick(), POLL_MS);
+  };
+
   const unsubCast = useCast.subscribe((state, prev) => {
     playback.setCasting(Boolean(state.target));
     if (state.target !== prev.target) saveCast(getSession(), state.target);
-    if (state.target && state.target.id !== prev.target?.id) {
-      misses = 0;
-      stopTimer();
-      void tick();
-      timer = setInterval(() => void tick(), POLL_MS);
-    } else if (!state.target) stopTimer();
+    if (state.target && state.target.id !== prev.target?.id) watch();
+    else if (!state.target) stopTimer();
   });
 
   // Only a start counts: ticks still saying "playing" arrive after casting begins, before the pause lands.
@@ -100,8 +103,12 @@ export function initCastController(): () => void {
     else void castControl.togglePlay();
   });
 
-  const saved = useCast.getState().target ? null : savedCast(getSession());
-  if (saved) void resume(saved);
+  // A restart of the controller (new session object) keeps watching the current target.
+  if (useCast.getState().target) watch();
+  else {
+    const saved = savedCast(getSession());
+    if (saved) void resume(saved);
+  }
 
   return () => {
     stopTimer();
