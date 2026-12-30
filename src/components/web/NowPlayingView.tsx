@@ -13,11 +13,10 @@ import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
 import { colorFromId } from '@/lib/hash-color';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
-import { SIDEBAR_RAIL } from '@/store/web-shell';
+import { SIDEBAR_RAIL, useWebShell } from '@/store/web-shell';
 import { artistLine } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
-import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
 
 /** Full-screen now playing view. Opened from the bottom bar; Esc or the chevron closes it. */
