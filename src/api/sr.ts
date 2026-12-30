@@ -37,8 +37,28 @@ export type SrEventType =
 
 /** Process lifetime only. A restart starts a new SR session. */
 let clientSessionId: string | null = null;
+/** The session of a listen transferred here, until something else is started. */
+let adoptedSessionId: string | null = null;
+/** A track replaced by a queue change can report its leave afterwards; it keeps its session. */
+let leaving: { trackId: string; sessionId: string } | null = null;
+
+export function adoptSrSession(sessionId: string | null, leavingTrackId?: string | null): void {
+  const previous = srClientSessionId();
+  adoptedSessionId = sessionId;
+  leaving = leavingTrackId && srClientSessionId() !== previous ? { trackId: leavingTrackId, sessionId: previous } : null;
+}
+
+function eventSessionId(eventType: SrEventType, trackId: string): string {
+  if (leaving?.trackId !== trackId || (eventType !== 'SKIP' && eventType !== 'PLAY_COMPLETE')) {
+    return srClientSessionId();
+  }
+  const { sessionId } = leaving;
+  leaving = null;
+  return sessionId;
+}
 
 export function srClientSessionId(): string {
+  if (adoptedSessionId) return adoptedSessionId;
   if (!clientSessionId) {
     try {
       clientSessionId =
@@ -176,7 +196,7 @@ export async function postSrEvent(input: {
       eventType: input.eventType,
       occurredAt: new Date().toISOString(),
       userId: input.userId,
-      sessionId: srClientSessionId(),
+      sessionId: eventSessionId(input.eventType, input.item.id),
       trackId: input.item.id,
       source: SR_SOURCE,
       positionMs: input.positionMs !== undefined ? Math.round(input.positionMs) : undefined,

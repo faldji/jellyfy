@@ -14,7 +14,7 @@ import { fetchAlbumTracks, fetchArtistTracks, fetchPlaylistTracks } from '@/api/
 import { emitNet } from '@/api/net';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
-import { fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
+import { adoptSrSession, fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
 import type { BaseItem, PlaybackOrder, PlayMethod, RepeatMode } from '@/api/types';
 import { COLLECTION_PAGE, takeLoadedPages } from '@/api/paging';
 import { artistLine, secondsToTicks, ticksToSeconds } from '@/lib/format';
@@ -63,7 +63,7 @@ import {
   revokeMediaSourceUrl,
 } from '@/playback/web-source';
 import { clampVolume, normalizeBands, type PlaybackTone } from '@/playback/eq';
-import { clampPlaybackSpeed, cyclePlaybackSpeed as nextPlaybackSpeed } from '@/playback/engine-types';
+import { clampPlaybackSpeed, cyclePlaybackSpeed as nextPlaybackSpeed, type CastKey } from '@/playback/engine-types';
 import { applyWebTone, resumeWebTone } from '@/playback/web-tone';
 import { useDownloads } from '@/store/downloads';
 import { useRecents } from '@/store/recents';
@@ -89,6 +89,8 @@ export type PlayItemsOptions = {
   repeat?: RepeatModeUi;
   /** When the queue runs out, try SR next-track (radio / recommended). */
   continueWithSr?: boolean;
+  /** This queue was transferred from another device: the listen continues. */
+  transfer?: { srSessionId?: string; startedItemId?: string };
 };
 
 export type PlaybackSnapshot = {
@@ -258,6 +260,7 @@ export class PlaybackEngine {
   private restorePosition = 0;
   private advancing = false;
   private releasedForCast = false;
+  private adoptedStartId: string | null = null;
   private endedHandled = false;
   private ignoreEndUntil = 0;
   private lastPos = 0;
@@ -520,6 +523,7 @@ export class PlaybackEngine {
       sameTrackList(tracks, this.source) &&
       this.order.length === tracks.length
     ) {
+      adoptSrSession(null);
       if (options?.contextId) this.contextId = options.contextId;
       if (options?.continueWithSr !== undefined) this.continueWithSr = options.continueWithSr;
       // Same ids, but where they came from (recommendation or not) may differ.
@@ -546,6 +550,9 @@ export class PlaybackEngine {
     this.leaveCurrent(false);
     this.releaseSession();
     this.queued = null;
+    // After the leave above, so the replaced track reports under its own session.
+    adoptSrSession(options?.transfer?.srSessionId ?? null);
+    this.adoptedStartId = options?.transfer?.startedItemId ?? null;
     if (options?.shuffle !== undefined) this.shuffle = options.shuffle;
     if (options?.repeat !== undefined) this.repeat = options.repeat;
     this.contextId = options?.contextId ?? null;
@@ -905,6 +912,22 @@ export class PlaybackEngine {
     await this.report('progress', true);
     this.emitSrTransport('PAUSE');
     this.emit();
+  }
+
+  /** What a device taking over this queue needs besides the track ids. */
+  handoffState() {
+    return {
+      contextId: this.contextId,
+      continueWithSr: this.continueWithSr,
+      started: this.srStartFor !== null && this.srStartFor === this.currentItem()?.id,
+    };
+  }
+
+  /** Only Android has a system media session to hide while another device plays. */
+  setCasting(_casting: boolean) {}
+
+  onCastKey(_listener: (key: CastKey) => void): () => void {
+    return () => undefined;
   }
 
   /**
@@ -1657,6 +1680,8 @@ export class PlaybackEngine {
     this.releasedForCast = false;
     this.reportedStartFor = null;
     this.srStartFor = null;
+    if (this.adoptedStartId === item.id) this.srStartFor = item.id;
+    this.adoptedStartId = null;
     this.emitSrOnStart = true;
     this.armLeave();
 

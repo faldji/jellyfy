@@ -4,6 +4,7 @@ import { createApi, type Session } from '@/api/jellyfin';
 import { ticksToSeconds } from '@/lib/format';
 import { loadTracks } from '@/playback/handoff';
 import { playback } from '@/playback/engine';
+import { handoffMatches, HANDOFF_TTL_MS, withRefs, type Handoff } from '@/playback/transfer';
 import {
   capabilitiesQuery,
   parseRemoteMessage,
@@ -33,9 +34,20 @@ function applyMute(muted: boolean | null) {
   }
 }
 
+/** Context for the Play command that follows. */
+let pending: { handoff: Handoff; at: number } | null = null;
+
 async function run(session: Session, cmd: RemoteCommand) {
   switch (cmd.kind) {
+    case 'handoff':
+      pending = { handoff: cmd.handoff, at: Date.now() };
+      return;
     case 'play': {
+      const sent =
+        pending && Date.now() - pending.at < HANDOFF_TTL_MS && handoffMatches(pending.handoff, cmd.itemIds[cmd.startIndex])
+          ? pending.handoff
+          : null;
+      pending = null;
       const tracks = await loadTracks(session, cmd.itemIds);
       if (!tracks.length) return;
       if (cmd.mode === 'next') {
@@ -47,10 +59,15 @@ async function run(session: Session, cmd: RemoteCommand) {
         const found = tracks.findIndex((t) => t.id.replace(/-/g, '').toLowerCase() === wanted);
         // A paused track replaced from another device was not skipped by this listener.
         if (!playback.snapshot().playing) playback.releaseForCast();
-        await playback.playItems(tracks, found >= 0 ? found : 0, {
+        await playback.playItems(sent ? withRefs(tracks, sent.refs) : tracks, found >= 0 ? found : 0, {
           keepOrder: true,
           shuffle: false,
           startPosition: ticksToSeconds(cmd.startPositionTicks),
+          contextId: sent?.contextId ?? undefined,
+          continueWithSr: sent?.continueWithSr,
+          transfer: sent?.srSessionId
+            ? { srSessionId: sent.srSessionId, startedItemId: sent.started ? tracks[Math.max(0, found)]?.id : undefined }
+            : undefined,
         });
       }
       return;

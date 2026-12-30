@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 
 import type { BaseItem, SessionInfo } from '@/api/types';
+import { castControl } from '@/playback/cast';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
 import type { PlaybackTone } from '@/playback/eq';
-import { loadTargetSessions, sendQueueToSession } from '@/playback/handoff';
+import { loadTargetSessions, playQueueRowOnTarget, sendQueueToSession } from '@/playback/handoff';
+import { useCast } from '@/store/cast';
 
 type PlayerState = PlaybackSnapshot & {
   playItems: (items: BaseItem[], startIndex?: number, options?: PlayItemsOptions) => Promise<void>;
@@ -41,10 +43,11 @@ export const usePlayer = create<PlayerState>(() => ({
   playItemInContext: (item, context, options) => playback.playItemInContext(item, context, options),
   playNext: (item) => playback.playNext(item),
   enqueue: (item) => playback.enqueue(item),
-  togglePlay: () => playback.togglePlay(),
-  next: () => playback.next(),
-  previous: () => playback.previous(),
-  skipTo: (index) => playback.skipTo(index),
+  // While another device plays, transport from any surface controls it instead of starting audio here.
+  togglePlay: () => (useCast.getState().target ? castControl.togglePlay() : playback.togglePlay()),
+  next: () => (useCast.getState().target ? castControl.next() : playback.next()),
+  previous: () => (useCast.getState().target ? castControl.previous() : playback.previous()),
+  skipTo: (index) => (useCast.getState().target ? playQueueRowOnTarget(index) : playback.skipTo(index)),
   userNext: () => playback.userNext(),
   reloadCurrent: () => playback.reloadCurrent(),
   seek: (seconds) => playback.seek(seconds),

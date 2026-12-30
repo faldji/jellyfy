@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
+import { useCastMirror } from '@/hooks/use-cast-mirror';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { closeOverlay } from '@/lib/navigation';
 import type { BaseItem } from '@/api/types';
@@ -21,9 +22,14 @@ export default function QueueScreen() {
   const insets = useSafeAreaInsets();
   const c = useColors();
   const queue = usePlayer((s) => s.queue);
-  const index = usePlayer((s) => s.index);
-  const current = usePlayer((s) => s.current);
-  const playing = usePlayer((s) => s.playing);
+  const localIndex = usePlayer((s) => s.index);
+  const localCurrent = usePlayer((s) => s.current);
+  const localPlaying = usePlayer((s) => s.playing);
+  const cast = useCastMirror();
+  // While casting the rows follow the other device, and tapping one plays it there.
+  const index = cast && cast.index >= 0 ? cast.index : localIndex;
+  const current = cast ? (cast.item ?? localCurrent) : localCurrent;
+  const playing = cast ? cast.playing : localPlaying;
   const skipTo = usePlayer((s) => s.skipTo);
   const removeAt = usePlayer((s) => s.removeAt);
   const move = usePlayer((s) => s.move);
@@ -71,13 +77,15 @@ export default function QueueScreen() {
                   <View style={{ flex: 1 }}>
                     <TrackRow item={item} onPress={() => void skipTo(realIndex)} />
                   </View>
-                  <IconButton
-                    name="ellipsis-horizontal"
-                    size={20}
-                    color={c.textSub}
-                    accessibilityLabel="Queue item options"
-                    onPress={() => setMenu({ item, realIndex })}
-                  />
+                  {cast ? null : (
+                    <IconButton
+                      name="ellipsis-horizontal"
+                      size={20}
+                      color={c.textSub}
+                      accessibilityLabel="Queue item options"
+                      onPress={() => setMenu({ item, realIndex })}
+                    />
+                  )}
                 </View>
               );
             })}

@@ -1,5 +1,7 @@
 import { createApi, type Session } from '@/api/jellyfin';
+import { isSrEnabled, srClientSessionId } from '@/api/sr';
 import type { BaseItem, RepeatMode, SessionInfo } from '@/api/types';
+import { APP_NAME } from '@/constants/app';
 import { secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
@@ -13,6 +15,7 @@ import {
   listTargetSessions,
 } from '@/playback/device-target';
 import { playback, type RepeatModeUi } from '@/playback/engine';
+import { HANDOFF_ARGUMENT, refsOf, stillSameQueue, withRefs, type Handoff } from '@/playback/transfer';
 import { getSession } from '@/store/auth';
 import { useCast } from '@/store/cast';
 import { useSettings } from '@/store/settings';
@@ -117,6 +120,7 @@ export async function adoptFromRemote(
   remote: SessionInfo,
   force: boolean,
   sentIds?: string[],
+  sent?: Handoff,
 ): Promise<boolean> {
   const listed = queueIds(remote);
   const nowId = remote.nowPlayingItem?.id;
@@ -148,12 +152,20 @@ export async function adoptFromRemote(
   if (duration > 0 && position > duration - 2) position = 0;
 
   const remotePlaying = remote.playState?.isPaused === false;
-  await playback.playItems(tracks, startIndex, {
+  // Context and SR session come back only if the other device still plays what was sent.
+  const resumed = sent && stillSameQueue(listed.length ? listed : [currentId], sentIds) ? sent : null;
+  const reported = resumed && (resumed.started || remotePlaying || !sameId(resumed.startItemId, currentId));
+  await playback.playItems(resumed ? withRefs(tracks, resumed.refs) : tracks, startIndex, {
     shuffle: remote.playState?.playbackOrder === 'Shuffle',
     keepOrder: true,
     startPosition: position,
     paused: !remotePlaying,
     repeat: toRepeat(remote.playState?.repeatMode),
+    contextId: resumed?.contextId ?? undefined,
+    continueWithSr: resumed?.continueWithSr,
+    transfer: resumed?.srSessionId
+      ? { srSessionId: resumed.srSessionId, startedItemId: reported ? currentId : undefined }
+      : undefined,
   });
 
   if (remote.id && remotePlaying) {
@@ -187,6 +199,7 @@ export async function sendQueueToSession(target: SessionInfo): Promise<void> {
   const session = getSession();
   const label = sessionDeviceLabel(target);
   const snap = playback.snapshot();
+  const state = playback.handoffState();
   const query = playRequestForQueue(
     snap.queue.map((item) => item.id),
     snap.index,
@@ -197,13 +210,78 @@ export async function sendQueueToSession(target: SessionInfo): Promise<void> {
     useToast.getState().show(FAILED);
     return;
   }
+  const handoff = outgoingHandoff(snap.queue, query.itemIds, query.startIndex, state);
   try {
-    await createApi(session).playOnSession(target.id, query);
+    await playOnTarget(session, target.id, target.client, query, handoff);
   } catch {
     useToast.getState().show(FAILED);
     return;
   }
   playback.releaseForCast();
-  useCast.getState().begin({ id: target.id, label, queue: query.itemIds });
+  useCast.getState().begin({ id: target.id, label, client: target.client, queue: query.itemIds, handoff });
   useToast.getState().show(`Playing on ${label}`);
+}
+
+function outgoingHandoff(
+  queue: BaseItem[],
+  ids: string[],
+  startIndex: number,
+  state: ReturnType<typeof playback.handoffState>,
+): Handoff {
+  const reporting = isSrEnabled();
+  return {
+    srSessionId: reporting ? srClientSessionId() : undefined,
+    startItemId: ids[startIndex] ?? '',
+    started: reporting && state.started,
+    contextId: state.contextId,
+    continueWithSr: state.continueWithSr,
+    refs: refsOf(queue, ids),
+  };
+}
+
+async function playOnTarget(
+  session: Session,
+  targetId: string,
+  client: string | null | undefined,
+  query: NonNullable<ReturnType<typeof playRequestForQueue>>,
+  handoff: Handoff,
+) {
+  const api = createApi(session);
+  // Other clients may treat a string command as typed input, so only Jellyfy gets it.
+  if (client === APP_NAME) {
+    await api
+      .sendGeneralCommand(targetId, 'SendString', { [HANDOFF_ARGUMENT]: JSON.stringify(handoff) })
+      .catch(() => undefined);
+  }
+  await api.playOnSession(targetId, query);
+}
+
+/** A queue row chosen while casting plays on the target and keeps casting. */
+export async function playQueueRowOnTarget(index: number): Promise<void> {
+  const session = getSession();
+  const { target, remote } = useCast.getState();
+  if (!session || !target) return;
+  const snap = playback.snapshot();
+  const picked = snap.queue[index];
+  if (!picked || (remote?.nowPlayingItem && sameId(picked.id, remote.nowPlayingItem.id))) return;
+  const query = playRequestForQueue(
+    snap.queue.map((item) => item.id),
+    index,
+    0,
+    resolvePlayAllLimit(useSettings.getState().playAllLimit),
+  );
+  if (!query) return;
+  const handoff = {
+    ...outgoingHandoff(snap.queue, query.itemIds, query.startIndex, playback.handoffState()),
+    started: false,
+  };
+  try {
+    await playOnTarget(session, target.id, target.client, query, handoff);
+  } catch {
+    useToast.getState().show(FAILED);
+    return;
+  }
+  if (useCast.getState().target?.id === target.id) {
+    useCast.getState().setTarget({ ...target, queue: query.itemIds, handoff });
+  }
 }

@@ -3,7 +3,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { notifyUnauthorized, authorizationHeader } from '@/api/client';
 import { imageUrl, streamUrl, type Session } from '@/api/jellyfin';
-import { postSrEventSafe } from '@/api/sr';
+import { adoptSrSession, postSrEventSafe } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
 import { artistLine, ticksToSeconds } from '@/lib/format';
 import { createPlaySessionId } from '@/lib/ids';
@@ -32,6 +32,7 @@ import { clampVolume, eqCommandPayload, normalizeBands, type PlaybackTone } from
 import {
   clampPlaybackSpeed,
   cyclePlaybackSpeed as nextPlaybackSpeed,
+  type CastKey,
   type PlaybackSnapshot,
   type PlayItemsOptions,
   type RepeatModeUi,
@@ -138,6 +139,9 @@ export class AndroidPlaybackEngine {
   private heldPause: Extract<SrEffect, { type: 'pause' }> | null = null;
   /** Set while a cast hand-off pause is in flight, so it reaches SR as nothing. */
   private castQuiet = false;
+  private casting = false;
+  private castKeyListener: ((key: CastKey) => void) | null = null;
+  private adoptedStartId: string | null = null;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly port: NativePort) {}
@@ -250,6 +254,7 @@ export class AndroidPlaybackEngine {
         tracks.map((item) => item.id)
       );
     if (sameList) {
+      this.adoptSession(undefined);
       if (options?.contextId) this.contextId = options.contextId;
       if (options?.continueWithSr !== undefined) this.continueWithSr = options.continueWithSr;
       // Same ids, but where they came from (recommendation or not) may differ.
@@ -276,6 +281,7 @@ export class AndroidPlaybackEngine {
       options?.continueWithSr !== undefined ? Boolean(options.continueWithSr) : isMixContext(this.contextId);
     const order = this.shuffle && !options?.keepOrder ? shuffledOrder(tracks.length, start) : identityOrder(tracks.length);
     const index = this.shuffle && !options?.keepOrder ? 0 : start;
+    this.adoptSession(options?.transfer, tracks[start]?.id);
     this.replacedRows = this.rows;
     this.rows = order.map((sourceIndex) => ({
       item: tracks[sourceIndex] as BaseItem,
@@ -429,6 +435,30 @@ export class AndroidPlaybackEngine {
   async pause() {
     if (!this.playing) return;
     await this.command('pause', '');
+  }
+
+  /** What a device taking over this queue needs besides the track ids. */
+  handoffState() {
+    const id = this.rows[this.index]?.item.id;
+    return {
+      contextId: this.contextId,
+      continueWithSr: this.continueWithSr,
+      started: Boolean(id) && (this.adoptedStartId === id || (this.visit.started && this.visit.itemId === id)),
+    };
+  }
+
+  /** Another device plays: the media notification would show this one, so it is withdrawn. */
+  setCasting(casting: boolean) {
+    if (casting === this.casting) return;
+    this.casting = casting;
+    void this.command('casting', casting ? '1' : '0').catch(() => undefined);
+  }
+
+  onCastKey(listener: (key: CastKey) => void): () => void {
+    this.castKeyListener = listener;
+    return () => {
+      if (this.castKeyListener === listener) this.castKeyListener = null;
+    };
   }
 
   /** Hand playback to another device: pause here without SR events. The queue stays. */
@@ -662,7 +692,12 @@ export class AndroidPlaybackEngine {
   private onNative(json: string) {
     let event: NativeEvent | null = null;
     try {
-      event = parseNativeEvent(JSON.parse(json) as unknown);
+      const raw = JSON.parse(json) as { reason?: unknown; key?: unknown };
+      if (raw?.reason === 'castKey') {
+        if (raw.key === 'toggle' || raw.key === 'next' || raw.key === 'previous') this.castKeyListener?.(raw.key);
+        return;
+      }
+      event = parseNativeEvent(raw as unknown);
     } catch {
       return;
     }
@@ -670,6 +705,14 @@ export class AndroidPlaybackEngine {
     const reduced = reduceNativeEvent(this.visit, event);
     this.visit = reduced.state;
     let effects = reduced.effects;
+    if (this.adoptedStartId) {
+      // The sender already reported the start of the transferred track.
+      const start = effects.find((effect) => effect.type === 'start');
+      if (start?.type === 'start') {
+        if (start.trackId === this.adoptedStartId) effects = effects.filter((effect) => effect !== start);
+        this.adoptedStartId = null;
+      }
+    }
     if (this.castQuiet) {
       effects = [];
       if (!event.playing) {
@@ -959,6 +1002,14 @@ export class AndroidPlaybackEngine {
     if (effect.type === 'start' || effect.type === 'replay') {
       if (item) useRecents.getState().touch(item);
     }
+  }
+
+  /** A transferred queue continues the sender's SR session; anything else uses this device's. */
+  private adoptSession(transfer: PlayItemsOptions['transfer'], nextId?: string) {
+    const current = this.rows[this.index]?.item.id;
+    const leavingId = this.visit.started && !this.visit.released && current !== nextId ? current : null;
+    adoptSrSession(transfer?.srSessionId ?? null, leavingId);
+    this.adoptedStartId = transfer?.startedItemId ?? null;
   }
 
   private markPreparing(item: BaseItem, contextId?: string) {

@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import type { BaseItem } from '@/api/types';
 import { CoverArt } from '@/components/CoverArt';
 import { IconBtn } from '@/components/web/ui';
+import { useCastMirror } from '@/hooks/use-cast-mirror';
 import { artistLine, formatTicks } from '@/lib/format';
 import { DRAG_ITEM_TYPE, domItemProps, registeredItem } from '@/lib/web-items';
 import { usePlayer } from '@/store/player';
@@ -19,9 +20,14 @@ export const QUEUE_ROW_HEIGHT = 56;
 export function QueueList() {
   const c = useColors();
   const queue = usePlayer((s) => s.queue);
-  const index = usePlayer((s) => s.index);
-  const current = usePlayer((s) => s.current);
-  const playing = usePlayer((s) => s.playing);
+  const localIndex = usePlayer((s) => s.index);
+  const localCurrent = usePlayer((s) => s.current);
+  const localPlaying = usePlayer((s) => s.playing);
+  const cast = useCastMirror();
+  // While casting the list follows the other device; the queue there can't be edited from here.
+  const index = cast && cast.index >= 0 ? cast.index : localIndex;
+  const current = cast ? (cast.item ?? localCurrent) : localCurrent;
+  const playing = cast ? cast.playing : localPlaying;
   const skipTo = usePlayer((s) => s.skipTo);
   const togglePlay = usePlayer((s) => s.togglePlay);
   const removeAt = usePlayer((s) => s.removeAt);
@@ -80,6 +86,7 @@ export function QueueList() {
       {upcoming.length ? (
         <div style={section}>
           <span>Next up · {upcoming.length}</span>
+          {cast ? null : (
           <button
             type="button"
             className="jf-link jf-focus"
@@ -88,6 +95,7 @@ export function QueueList() {
             style={{ color: c.textSub, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>
             Clear queue
           </button>
+          )}
         </div>
       ) : current ? (
         <div style={{ color: c.textMuted, fontSize: 13, padding: '12px 8px' }}>Nothing up next. Add songs from any list.</div>
@@ -96,8 +104,7 @@ export function QueueList() {
       {upcoming.map(({ item, i }, n) => (
         <div
           key={`${item.id}-${i}`}
-          draggable
-          onDragStart={(e) => {
+          draggable={!cast}          onDragStart={(e) => {
             e.dataTransfer.setData(DRAG_ROW, String(i));
             e.dataTransfer.effectAllowed = 'move';
             setDragFrom(i);
@@ -127,9 +134,9 @@ export function QueueList() {
           <Row
             item={item}
             onClick={() => void skipTo(i)}
-            onUp={n > 0 ? () => move(i, i - 1) : undefined}
-            onDown={i < last ? () => move(i, i + 1) : undefined}
-            onRemove={() => removeAt(i)}
+            onUp={!cast && n > 0 ? () => move(i, i - 1) : undefined}
+            onDown={!cast && i < last ? () => move(i, i + 1) : undefined}
+            onRemove={cast ? undefined : () => removeAt(i)}
           />
         </div>
       ))}
@@ -155,7 +162,8 @@ function Row({
   onRemove?: () => void;
 }) {
   const c = useColors();
-  const upcoming = Boolean(onRemove);
+  const upcoming = !active;
+  const editable = Boolean(onRemove);
   return (
     <div
       {...domItemProps(item)}
@@ -180,9 +188,11 @@ function Row({
       }}>
       <div style={{ width: 16, flexShrink: 0, display: 'flex', justifyContent: 'center', opacity: upcoming ? undefined : 1 }}>
         {upcoming ? (
-          <span className="jf-row-actions" style={{ display: 'flex', cursor: 'grab' }} title="Drag to reorder">
-            <Ionicons name="reorder-two" size={16} color={c.textMuted} />
-          </span>
+          editable ? (
+            <span className="jf-row-actions" style={{ display: 'flex', cursor: 'grab' }} title="Drag to reorder">
+              <Ionicons name="reorder-two" size={16} color={c.textMuted} />
+            </span>
+          ) : null
         ) : (
           <Ionicons name={playing ? 'volume-high' : 'play'} size={14} color={c.accent} />
         )}
@@ -202,7 +212,7 @@ function Row({
         {formatTicks(item.runTimeTicks)}
       </span>
       <div style={{ display: 'flex', width: 96, justifyContent: 'flex-end', flexShrink: 0 }}>
-        {upcoming ? (
+        {editable ? (
           <span className="jf-row-actions" style={{ display: 'flex' }}>
             <IconBtn name="chevron-up" label="Move up" size={16} box={28} disabled={!onUp} onClick={() => onUp?.()} />
             <IconBtn name="chevron-down" label="Move down" size={16} box={28} disabled={!onDown} onClick={() => onDown?.()} />

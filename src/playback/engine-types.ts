@@ -18,7 +18,12 @@ export type PlayItemsOptions = {
   repeat?: RepeatModeUi;
   /** When the queue runs out, try SR next-track (radio / recommended). */
   continueWithSr?: boolean;
+  /** This queue was transferred from another device: the listen continues. */
+  transfer?: { srSessionId?: string; startedItemId?: string };
 };
+
+/** A media button pressed on this device while it controls another one. */
+export type CastKey = 'toggle' | 'next' | 'previous';
 
 export type PlaybackSnapshot = {
   queue: BaseItem[];

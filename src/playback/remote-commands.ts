@@ -1,4 +1,6 @@
-/** Pure helpers for the Jellyfin remote-control socket. No runtime imports. */
+/** Pure helpers for the Jellyfin remote-control socket. Only pure imports. */
+
+import { HANDOFF_ARGUMENT, parseHandoff, type Handoff } from '@/playback/transfer';
 
 export type RemoteCommand =
   | { kind: 'play'; itemIds: string[]; startIndex: number; startPositionTicks: number; mode: 'now' | 'next' | 'last' }
@@ -11,9 +13,18 @@ export type RemoteCommand =
   | { kind: 'seek'; positionTicks: number }
   | { kind: 'volume'; volume: number }
   | { kind: 'mute'; muted: boolean | null }
+  | { kind: 'handoff'; handoff: Handoff }
   | { kind: 'keepAliveRequest'; seconds: number };
 
-export const SUPPORTED_COMMANDS = ['SetVolume', 'VolumeUp', 'VolumeDown', 'Mute', 'Unmute', 'ToggleMute'];
+export const SUPPORTED_COMMANDS = [
+  'SetVolume',
+  'VolumeUp',
+  'VolumeDown',
+  'Mute',
+  'Unmute',
+  'ToggleMute',
+  'SendString',
+];
 
 export function capabilitiesQuery(): Record<string, string> {
   return {
@@ -90,6 +101,10 @@ export function parseRemoteMessage(raw: unknown): RemoteCommand | null {
   if (type === 'GeneralCommand') {
     const name = String(pick(data, 'Name') ?? '');
     const args = (pick(data, 'Arguments') as Record<string, unknown> | undefined) ?? {};
+    if (name === 'SendString') {
+      const handoff = parseHandoff(args[HANDOFF_ARGUMENT]);
+      return handoff ? { kind: 'handoff', handoff } : null;
+    }
     if (name === 'SetVolume') {
       const v = num(pick(args, 'Volume'));
       return { kind: 'volume', volume: Math.min(1, Math.max(0, v / 100)) };

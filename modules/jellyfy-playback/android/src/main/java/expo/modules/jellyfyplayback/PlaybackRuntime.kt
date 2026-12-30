@@ -74,6 +74,7 @@ internal object PlaybackRuntime {
   private var applying = false
   private var restoringTransitions = 0
   private var lastRemoteSkip = 0L
+  private var castHidden = false
   /** True while a transient network failure is being retried. Listener events stay quiet so the UI does not pause. */
   private var recovering = false
   private var networkRetries = 0
@@ -128,7 +129,7 @@ internal object PlaybackRuntime {
 
   fun bindService(service: PlaybackService) {
     host = service
-    mediaSession?.let { session -> service.adopt(session) }
+    if (!castHidden) mediaSession?.let { session -> service.adopt(session) }
   }
 
   fun unbindService(service: PlaybackService) {
@@ -188,6 +189,7 @@ internal object PlaybackRuntime {
       entry.visits = 1
       reporter.arm(entry, itemIds(), repeatName(repeat), shuffleEnabled, wall)
       if (play) {
+        showHost()
         startHost()
         reporter.onClock(wallMs(), paused = false)
       }
@@ -287,6 +289,7 @@ internal object PlaybackRuntime {
       player.prepare()
     }
     player.play()
+    showHost()
     startHost()
     reporter.onClock(wallMs(), paused = false)
     syncTicker()
@@ -672,7 +675,36 @@ internal object PlaybackRuntime {
     val now = SystemClock.elapsedRealtime()
     if (now - lastRemoteSkip < SKIP_GAP_MS) return
     lastRemoteSkip = now
-    if (next) skipNext() else skipPrevious()
+    if (castHidden) emitCastKey(if (next) "next" else "previous")
+    else if (next) skipNext() else skipPrevious()
+  }
+
+  /**
+   * While another device plays for us, this player only holds the queue: hide its notification
+   * and hand any media key that still reaches the session to JS, which controls the target.
+   */
+  fun setCasting(casting: Boolean) {
+    if (!casting) {
+      // The notification returns when playback starts here again.
+      castHidden = false
+      return
+    }
+    castHidden = true
+    mediaSession?.let { session -> host?.drop(session) }
+  }
+
+  private fun showHost() {
+    castHidden = false
+    host?.let { service -> mediaSession?.let { session -> service.adopt(session) } }
+  }
+
+  private fun emitCastKey(key: String) {
+    emitter?.invoke(JSONObject().put("reason", "castKey").put("key", key).toString())
+  }
+
+  private fun castKey(): Boolean {
+    if (castHidden) emitCastKey("toggle")
+    return castHidden
   }
 
   private fun ensure(context: Context) {
@@ -681,6 +713,7 @@ internal object PlaybackRuntime {
     // looper, and later main-thread commands then fail. Create it on main only.
     if (Looper.myLooper() != Looper.getMainLooper()) return
     if (exo == null || mediaSession == null) createPlayer(app ?: return)
+    if (castHidden) return
     host?.let { service -> mediaSession?.let { session -> service.adopt(session) } }
   }
 
@@ -1176,6 +1209,18 @@ internal object PlaybackRuntime {
   }
 
   private class TransportPlayer(player: Player) : ForwardingPlayer(player) {
+    override fun play() {
+      if (!PlaybackRuntime.castKey()) super.play()
+    }
+
+    override fun pause() {
+      if (!PlaybackRuntime.castKey()) super.pause()
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+      if (!PlaybackRuntime.castKey()) super.setPlayWhenReady(playWhenReady)
+    }
+
     override fun seekToNext() = PlaybackRuntime.remoteSkip(true)
     override fun seekToNextMediaItem() = PlaybackRuntime.remoteSkip(true)
     override fun seekToPrevious() = PlaybackRuntime.remoteSkip(false)

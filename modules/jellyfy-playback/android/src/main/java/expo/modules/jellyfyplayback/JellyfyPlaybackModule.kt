@@ -87,6 +87,7 @@ class JellyfyPlaybackModule : Module() {
       "volume" -> PlaybackRuntime.setVolume(payload)
       "eq" -> PlaybackRuntime.setEq(payload)
       "reload" -> PlaybackRuntime.reloadCurrent(payload)
+      "casting" -> PlaybackRuntime.setCasting(payload == "1")
       else -> throw IllegalArgumentException("Unknown playback command")
     }
   }

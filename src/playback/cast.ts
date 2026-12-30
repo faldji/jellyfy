@@ -50,6 +50,7 @@ export function initCastController(): () => void {
   };
 
   const unsubCast = useCast.subscribe((state, prev) => {
+    playback.setCasting(Boolean(state.target));
     if (state.target && !prev.target) {
       misses = 0;
       stopTimer();
@@ -66,10 +67,18 @@ export function initCastController(): () => void {
     if (session) void createApi(session).sendPlaystateCommand(target.id, 'Stop').catch(() => undefined);
   });
 
+  playback.setCasting(Boolean(useCast.getState().target));
+  const unsubKeys = playback.onCastKey((key) => {
+    if (key === 'next') void castControl.next();
+    else if (key === 'previous') void castControl.previous();
+    else void castControl.togglePlay();
+  });
+
   return () => {
     stopTimer();
     unsubCast();
     unsubPlayback();
+    unsubKeys();
   };
 }
 
@@ -121,5 +130,5 @@ export async function returnToThisDevice(): Promise<void> {
     // Fall through to ending the cast.
   }
   useCast.getState().end();
-  if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true, target.queue);
+  if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true, target.queue, target.handoff);
 }

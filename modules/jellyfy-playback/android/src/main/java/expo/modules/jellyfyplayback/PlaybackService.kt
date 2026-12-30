@@ -20,6 +20,7 @@ import androidx.media3.session.MediaSessionService
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
   private var adopted = false
+  private var dropped = false
   private var stopping = false
 
   override fun onCreate() {
@@ -77,8 +78,31 @@ class PlaybackService : MediaSessionService() {
 
   fun adopt(session: MediaSession) {
     if (adopted) return
+    if (dropped) {
+      dropped = false
+      try {
+        ensureForeground()
+      } catch (error: Exception) {
+        Log.w("JellyfyPlayback", "Foreground playback was not restored: ${error.javaClass.simpleName}")
+      }
+    }
     addSession(session)
     adopted = true
+  }
+
+  /** Takes the media notification down without releasing the player. */
+  fun drop(session: MediaSession) {
+    if (adopted) removeSession(session)
+    adopted = false
+    dropped = true
+    if (Build.VERSION.SDK_INT >= 24) {
+      stopForeground(STOP_FOREGROUND_REMOVE)
+    } else {
+      @Suppress("DEPRECATION")
+      stopForeground(true)
+    }
+    getSystemService(NotificationManager::class.java).cancel(1001)
+    stopSelf()
   }
 
   fun requestStop() {
