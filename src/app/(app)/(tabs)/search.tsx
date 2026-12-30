@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { musicScope, useInfiniteItems, useItems, useLatest, useMusicParent, useRadioMix, useSearchAll } from '@/api/hooks';
 import { splitSearchHits } from '@/lib/derive-media';
+import { mergeSongHits } from '@/lib/merge-song-hits';
 import { rankPopularTracks } from '@/lib/popular-tracks';
 import type { BaseItem, BaseItemKind } from '@/api/types';
 import { ActionSheet } from '@/components/ActionSheet';
@@ -157,11 +158,10 @@ export default function SearchScreen() {
     const rows = paged.data?.pages.flatMap((page) => page.items ?? []) ?? [];
     if (filter !== 'Audio') return rows;
     // Songs tab keeps SR-ranked hits first so the SR tag and display reports stay accurate.
-    // Name-only paging misses artist/album matches, so fall back to the mixed hits.
-    const ranked = rows.length ? split.songs.filter((song) => song.srRef) : [...split.songs, ...(artistSongs.data?.items ?? [])];
-    if (!ranked.length) return rows;
-    const ids = new Set(ranked.map((song) => song.id));
-    return [...ranked.filter((song, i) => ranked.findIndex((s) => s.id === song.id) === i), ...rows.filter((row) => !ids.has(row.id))];
+    // Name-only paging misses artist/album matches (and may return just a few title hits),
+    // so the artist's songs are always merged in after the SR-ranked hits.
+    const hits = rows.length ? split.songs.filter((song) => song.srRef) : split.songs;
+    return mergeSongHits(hits, artistSongs.data?.items ?? [], rows);
   }, [artistSongs.data?.items, filter, paged.data, split.songs]);
 
   const mix = useRadioMix(strongArtist ? featured?.id : undefined);
