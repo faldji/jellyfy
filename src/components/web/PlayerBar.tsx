@@ -93,14 +93,6 @@ export function PlayerBar() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: 0 }}>
-        <IconBtn
-          name="mic-outline"
-          label="Lyrics"
-          onClick={() => {
-            shell().setNowPlayingPanel('lyrics');
-            shell().setNowPlayingOpen(true);
-          }}
-        />
         <IconBtn name="list" label="Queue (Q)" active={queueOpen} onClick={toggleQueue} />
         <VolumeControl />
         <IconBtn name="expand-outline" label="Full screen player (F)" onClick={() => shell().setNowPlayingOpen(true)} />

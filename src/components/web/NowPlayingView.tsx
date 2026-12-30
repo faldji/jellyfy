@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { useFavoriteMutation, useLyrics } from '@/api/hooks';
@@ -33,6 +33,7 @@ function Body() {
   const session = useAuth((s) => s.session);
   const current = usePlayer((s) => s.current)!;
   const error = usePlayer((s) => s.error);
+  const playing = usePlayer((s) => s.playing);
   const panel = useWebShell((s) => s.nowPlayingPanel);
   const setPanel = useWebShell((s) => s.setNowPlayingPanel);
   const setOpen = useWebShell((s) => s.setNowPlayingOpen);
@@ -49,31 +50,42 @@ function Body() {
 
   return (
     <div
-      className="jf-text"
+      className="jf-text jf-np"
       role="dialog"
       aria-label="Now playing"
-      style={{ position: 'fixed', inset: 0, zIndex: 950, background: c.bgDeep, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: c.text }}>
-      <style>{`.jf-np-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:24px;flex:1;min-height:0;padding:0 32px 32px;box-sizing:border-box}
-@media (max-width:1000px){.jf-np-body{grid-template-columns:minmax(0,1fr)}.jf-np-panel{display:none}}`}</style>
-      <div style={{ position: 'absolute', inset: 0, background: tint, opacity: 0.35 }} />
-      {backdrop ? (
-        <div style={{ position: 'absolute', inset: -60, backgroundImage: `url(${backdrop})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(70px) saturate(1.3)', opacity: 0.55 }} />
-      ) : null}
-      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(${c.bgDeep}99, ${c.bgDeep}ee)` }} />
+      style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 2000, background: c.bgDeep, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: c.text }}>
+      <style>{`.jf-np-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:24px;flex:1;min-height:0;padding:0 32px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box}
+.jf-np-left{overflow-y:auto;overflow-x:hidden}
+@media (max-width:1000px){.jf-np-body{grid-template-columns:minmax(0,1fr)}.jf-np-panel{display:none}}
+@keyframes jf-np-fade{from{opacity:0}to{opacity:1}}
+@keyframes jf-np-drift-a{0%{transform:translate3d(-6%,-4%,0) scale(1.25)}50%{transform:translate3d(6%,5%,0) scale(1.45)}100%{transform:translate3d(-6%,-4%,0) scale(1.25)}}
+@keyframes jf-np-drift-b{0%{transform:translate3d(8%,6%,0) scale(1.5) rotate(0deg)}50%{transform:translate3d(-7%,-5%,0) scale(1.3) rotate(8deg)}100%{transform:translate3d(8%,6%,0) scale(1.5) rotate(0deg)}}
+@keyframes jf-np-art-in{from{opacity:0;transform:translate3d(0,14px,0) scale(.92)}to{opacity:1;transform:none}}
+.jf-np-blob{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(60px) saturate(1.4);will-change:transform,opacity;animation:jf-np-fade .9s ease both}
+.jf-np-blob.a{animation:jf-np-fade .9s ease both,jf-np-drift-a 38s ease-in-out infinite}
+.jf-np-blob.b{animation:jf-np-fade .9s ease both,jf-np-drift-b 52s ease-in-out infinite}
+.jf-np-art{animation:jf-np-art-in .5s cubic-bezier(.2,.8,.2,1) both}
+.jf-np-art-inner{transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s ease;will-change:transform}
+.jf-np-art-inner.playing{transform:scale(1);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.jf-np-art-inner.paused{transform:scale(.93);box-shadow:0 12px 30px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){.jf-np-blob,.jf-np-blob.a,.jf-np-blob.b,.jf-np-art{animation:none}.jf-np-art-inner{transition:none}}`}</style>
+      <Backdrop url={backdrop} tint={tint} base={c.bgDeep} />
 
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 64, padding: '0 20px', flexShrink: 0 }}>
-        <IconBtn name="chevron-down" label="Close (Esc)" size={26} box={40} onClick={() => setOpen(false)} />
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, padding: 'calc(env(safe-area-inset-top) + 12px) 20px 12px', flexShrink: 0, boxSizing: 'border-box' }}>
+        <IconBtn name="chevron-down" label="Close (Esc)" size={24} box={40} onClick={() => setOpen(false)} iconColor="#fff" style={{ background: 'rgba(0,0,0,0.55)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.25)' }} />
         <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: c.textSub }}>Now playing</span>
         <div style={{ display: 'flex', gap: 4 }}>
           <IconBtn name="list" label="Up next" active={panel === 'queue'} box={40} onClick={() => setPanel('queue')} />
-          <IconBtn name="mic-outline" label="Lyrics" active={panel === 'lyrics'} box={40} onClick={() => setPanel('lyrics')} />
+          <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={panel === 'lyrics'} box={40} onClick={() => setPanel('lyrics')} />
         </div>
       </div>
 
       <div className="jf-np-body" style={{ position: 'relative' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22, minWidth: 0, minHeight: 0 }}>
-          <div style={{ boxShadow: '0 24px 70px rgba(0,0,0,0.55)', borderRadius: 12, lineHeight: 0 }}>
-            <CoverArt item={current} size={art} rounded="album" style={{ borderRadius: 12 }} />
+        <div className="jf-np-left jf-scroll" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 22, minWidth: 0, minHeight: 0 }}>
+          <div key={current.id} className="jf-np-art" style={{ lineHeight: 0, flexShrink: 0 }}>
+            <div className={`jf-np-art-inner ${playing ? 'playing' : 'paused'}`} style={{ borderRadius: 12 }}>
+              <CoverArt item={current} size={art} rounded="album" style={{ borderRadius: 12 }} />
+            </div>
           </div>
           <div style={{ width: Math.max(art, 420), maxWidth: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -142,6 +154,32 @@ function Body() {
         </div>
       </div>
     </div>
+  );
+}
+
+function Backdrop({ url, tint, base }: { url: string | null; tint: string; base: string }) {
+  const [layers, setLayers] = useState<{ url: string | null; key: number }[]>([{ url, key: 0 }]);
+  useEffect(() => {
+    setLayers((prev) => (prev[prev.length - 1].url === url ? prev : [...prev.slice(-1), { url, key: prev[prev.length - 1].key + 1 }]));
+  }, [url]);
+  useEffect(() => {
+    if (layers.length < 2) return undefined;
+    const t = setTimeout(() => setLayers((p) => p.slice(-1)), 1000);
+    return () => clearTimeout(t);
+  }, [layers]);
+  return (
+    <>
+      <div style={{ position: 'absolute', inset: 0, background: tint, opacity: 0.3 }} />
+      {layers.map((l) =>
+        l.url ? (
+          <div key={l.key} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+            <div className="jf-np-blob a" style={{ backgroundImage: `url(${l.url})`, opacity: 0.5 }} />
+            <div className="jf-np-blob b" style={{ backgroundImage: `url(${l.url})`, opacity: 0.3, mixBlendMode: 'screen' }} />
+          </div>
+        ) : null,
+      )}
+      <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(${base}88, ${base}ee)`, pointerEvents: 'none' }} />
+    </>
   );
 }
 

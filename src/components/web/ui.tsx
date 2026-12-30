@@ -36,6 +36,7 @@ type BtnProps = {
   disabled?: boolean;
   size?: number;
   box?: number;
+  iconColor?: string;
   filled?: boolean;
   style?: CSSProperties;
   className?: string;
@@ -43,7 +44,7 @@ type BtnProps = {
 };
 
 /** Round icon button with a native tooltip and a visible keyboard focus ring. */
-export function IconBtn({ name, label, onClick, active, disabled, size = 20, box = 36, filled, style, className, badge }: BtnProps) {
+export function IconBtn({ name, label, onClick, active, disabled, size = 20, box = 36, filled, style, className, badge, iconColor }: BtnProps) {
   const c = useColors();
   return (
     <button
@@ -64,7 +65,7 @@ export function IconBtn({ name, label, onClick, active, disabled, size = 20, box
         ...(filled ? { background: c.text } : null),
         ...style,
       }}>
-      <Ionicons name={name} size={size} color={filled ? c.bg : active ? c.accent : c.textSub} />
+      <Ionicons name={name} size={size} color={iconColor ?? (filled ? c.bg : active ? c.accent : c.textSub)} />
       {badge ? (
         <span style={{ position: 'absolute', top: 3, right: 3, fontSize: 9, fontWeight: 800, color: c.accent }}>{badge}</span>
       ) : null}
