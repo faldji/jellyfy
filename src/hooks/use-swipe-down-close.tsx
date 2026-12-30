@@ -1,6 +1,6 @@
 import { useFocusEffect, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -204,7 +204,7 @@ export function SheetSurface({
   return (
     <Animated.View style={[sheetChrome, { backgroundColor: 'transparent' }, style]}>
       <GlassSurface intensity={22} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash, opacity: 0.7 }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash, opacity: Platform.OS === 'android' ? 1 : 0.7 }]} />
       {children}
     </Animated.View>
   );

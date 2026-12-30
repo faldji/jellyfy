@@ -60,7 +60,7 @@ export function GlassSurface({ style, children, intensity }: Props) {
       tint={tint}
       blurTarget={Platform.OS === 'android' ? (target ?? undefined) : undefined}
       blurMethod="none">
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.glass }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'android' ? c.glassTint : c.glass }]} />
       {children}
     </BlurView>
   );
