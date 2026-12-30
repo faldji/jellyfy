@@ -59,9 +59,13 @@ export function initCastController(): () => void {
     } else if (!state.target) stopTimer();
   });
 
+  // Only a start counts: ticks still saying "playing" arrive after casting begins, before the pause lands.
+  let wasPlaying = playback.snapshot().playing;
   const unsubPlayback = playback.subscribe((snap) => {
+    const started = snap.playing && !wasPlaying;
+    wasPlaying = snap.playing;
     const target = useCast.getState().target;
-    if (!target || !snap.playing) return;
+    if (!target || !started) return;
     useCast.getState().end();
     const session = getSession();
     if (session) void createApi(session).sendPlaystateCommand(target.id, 'Stop').catch(() => undefined);
