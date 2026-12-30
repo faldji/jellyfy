@@ -257,6 +257,7 @@ export class PlaybackEngine {
   private persistThrottle = createPersistThrottle(() => void this.persist(), 600);
   private restorePosition = 0;
   private advancing = false;
+  private releasedForCast = false;
   private endedHandled = false;
   private ignoreEndUntil = 0;
   private lastPos = 0;
@@ -851,6 +852,12 @@ export class PlaybackEngine {
       return;
     }
     if (!this.player) return;
+    if (this.releasedForCast && !this.wantPlaying) {
+      // Its Jellyfin play session is closed, so open a new one at the same place.
+      this.wantPlaying = true;
+      await this.loadCurrent(true, this.displayPosition());
+      return;
+    }
     if (this.wantPlaying) {
       this.wantPlaying = false;
       silenceHtmlAudio(htmlMedia(this.player));
@@ -865,6 +872,8 @@ export class PlaybackEngine {
     }
 
     this.wantPlaying = true;
+    // A first play of a loaded track is a start, not a resume.
+    const started = this.srStartFor === this.currentItem()?.id;
     this.emit();
     await this.applyPendingSeek();
     if (!this.player.isLoaded && this.currentItem()) {
@@ -877,7 +886,7 @@ export class PlaybackEngine {
       : this.lastStatus;
     this.emit();
     await this.report('progress', false);
-    this.emitSrTransport('RESUME');
+    if (started) this.emitSrTransport('RESUME');
   }
 
   async pause() {
@@ -905,8 +914,12 @@ export class PlaybackEngine {
   releaseForCast() {
     if (!this.currentItem()) return;
     this.consumedLeave = this.leaveTicket;
+    // The element keeps its offset stream, so the offset must survive the stop.
+    const startOffset = this.startOffset;
     this.quietStop();
+    this.startOffset = startOffset;
     this.releaseSession();
+    this.releasedForCast = true;
     this.emit();
   }
 
@@ -1641,6 +1654,7 @@ export class PlaybackEngine {
     if (gen !== this.loadGen) return;
     if (this.playSessionId) this.releaseSession();
     this.playSessionId = createPlaySessionId();
+    this.releasedForCast = false;
     this.reportedStartFor = null;
     this.srStartFor = null;
     this.emitSrOnStart = true;
