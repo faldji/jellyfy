@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 
 import { createApi } from '@/api/jellyfin';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
+import { DESKTOP_MIN_WIDTH } from '@/hooks/use-desktop-web';
 import { playback } from '@/playback/engine';
 import { adoptRemoteIfIdle } from '@/playback/handoff';
 import { initCastController } from '@/playback/cast';
@@ -13,6 +15,7 @@ import { useDownloads } from '@/store/downloads';
 import { useLibrary } from '@/store/library';
 import { useRecents } from '@/store/recents';
 import { useSettings } from '@/store/settings';
+import { useWebShell } from '@/store/web-shell';
 
 export function PlaybackHost() {
   const session = useAuth((s) => s.session);
@@ -27,21 +30,28 @@ export function PlaybackHost() {
   }, []);
 
   useEffect(() => {
+    // On the web desktop shell its own slider owns volume, not the saved mobile level.
+    const outputVolume = () => {
+      if (Platform.OS !== 'web' || window.innerWidth < DESKTOP_MIN_WIDTH) return useSettings.getState().volume;
+      const shell = useWebShell.getState();
+      return shell.muted ? 0 : shell.volume;
+    };
     const push = () => {
       const tone = useSettings.getState();
-      playback.setVolume(tone.volume);
+      playback.setVolume(outputVolume());
       playback.setEq({ enabled: tone.eqEnabled, bands: tone.eqBands });
     };
     push();
     const unsub = useSettings.subscribe((state, prev) => {
       if (state.volume === prev.volume && state.eqEnabled === prev.eqEnabled && state.eqBands === prev.eqBands) return;
-      playback.setVolume(state.volume);
-      playback.setEq({ enabled: state.eqEnabled, bands: state.eqBands });
+      push();
     });
     const unsubHydrate = useSettings.persist.onFinishHydration(push);
+    const unsubShell = useWebShell.persist.onFinishHydration(push);
     return () => {
       unsub();
       unsubHydrate();
+      unsubShell();
     };
   }, []);
 
