@@ -38,6 +38,7 @@ import { radii, spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { resolveDeviceName } from '@/lib/device';
 import { artistLine, primaryArtistName } from '@/lib/format';
+import { isTransportBusy } from '@/lib/transport-busy';
 import { colorFromId } from '@/lib/hash-color';
 import { closeOverlay } from '@/lib/navigation';
 import { neighborIndex } from '@/lib/queue';
@@ -484,7 +485,7 @@ export default function PlayerScreen() {
             ]}
             accessibilityRole="button"
             accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}>
-            {preparing || (buffering && !playing) ? (
+            {isTransportBusy({ preparing, buffering, playing }) ? (
               <ActivityIndicator color={c.bg} />
             ) : (
               <Ionicons

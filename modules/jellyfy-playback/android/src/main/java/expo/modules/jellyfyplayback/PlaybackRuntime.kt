@@ -915,7 +915,7 @@ internal object PlaybackRuntime {
       .put("bufferedPositionMs", if (player == null) 0 else (currentEntry()?.startOffsetMs ?: 0) + player.bufferedPosition.coerceAtLeast(0))
       .put("bufferedStartMs", currentEntry()?.startOffsetMs ?: 0)
       .put("playing", playing)
-      .put("buffering", player?.isLoading == true || player?.playbackState == Player.STATE_BUFFERING)
+      .put("buffering", player?.playbackState == Player.STATE_BUFFERING)
       .put("shuffle", shuffleEnabled)
       .put("repeat", repeatName(player?.repeatMode ?: Player.REPEAT_MODE_OFF))
       .put("speed", player?.playbackParameters?.speed?.toDouble() ?: 1.0)

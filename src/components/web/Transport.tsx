@@ -5,6 +5,7 @@ import { ActivityIndicator } from 'react-native';
 import { IconBtn } from '@/components/web/ui';
 import { WebSlider } from '@/components/web/WebSlider';
 import { formatDuration } from '@/lib/format';
+import { isTransportBusy } from '@/lib/transport-busy';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -51,7 +52,7 @@ export function Transport({ large }: { large?: boolean }) {
   const previous = usePlayer((s) => s.previous);
   const toggleShuffle = usePlayer((s) => s.toggleShuffle);
   const cycleRepeat = usePlayer((s) => s.cycleRepeat);
-  const busy = preparing || (buffering && !playing);
+  const busy = isTransportBusy({ preparing, buffering, playing });
   const side = large ? 44 : 36;
   const skip = large ? 28 : 22;
   const play = large ? 64 : 40;
