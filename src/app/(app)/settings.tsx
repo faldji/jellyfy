@@ -54,8 +54,9 @@ export default function SettingsScreen() {
   const bottomPad = useNowPlayingPadding();
 
   return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
     <ScrollView
-      style={{ flex: 1, backgroundColor: c.bg }}
+      style={{ flex: 1 }}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}>
       <View style={styles.nav}>
         <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
@@ -268,6 +269,11 @@ export default function SettingsScreen() {
         <Text style={[styles.rowTitle, { color: c.danger }]}>Log out</Text>
       </Pressable>
     </ScrollView>
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }}
+    />
+    </View>
   );
 }
 
