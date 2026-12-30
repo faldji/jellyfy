@@ -27,6 +27,7 @@ import { findArtistByName } from '@/api/library';
 import type { BaseItem, SessionInfo } from '@/api/types';
 import { useFavoriteMutation } from '@/api/hooks';
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
+import { CastVolume } from '@/components/CastVolume';
 import { CoverArt } from '@/components/CoverArt';
 import { IconButton } from '@/components/IconButton';
 import { PlaybackToneControls } from '@/components/PlaybackTone';
@@ -35,6 +36,7 @@ import { SeekBar } from '@/components/SeekBar';
 import { SpectrumBars } from '@/components/SpectrumBars';
 import { useTrackActions } from '@/components/useTrackActions';
 import { radii, spacing } from '@/constants/theme';
+import { useCastMirror } from '@/hooks/use-cast-mirror';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { resolveDeviceName } from '@/lib/device';
 import { artistLine, primaryArtistName } from '@/lib/format';
@@ -45,7 +47,7 @@ import { neighborIndex } from '@/lib/queue';
 import { sessionDeviceLabel } from '@/playback/device-target';
 import { getSession } from '@/store/auth';
 import { useCast } from '@/store/cast';
-import { returnToThisDevice } from '@/playback/cast';
+import { castControl, returnToThisDevice } from '@/playback/cast';
 import { usePlayer } from '@/store/player';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
@@ -137,26 +139,27 @@ export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const c = useColors();
-  const current = usePlayer((s) => s.current);
+  const cast = useCastMirror();
+  const localCurrent = usePlayer((s) => s.current);
   const queue = usePlayer((s) => s.queue);
-  const index = usePlayer((s) => s.index);
+  const localIndex = usePlayer((s) => s.index);
   const contextId = usePlayer((s) => s.contextId);
-  const playing = usePlayer((s) => s.playing);
+  const localPlaying = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
-  const preparing = usePlayer((s) => s.preparing);
-  const extending = usePlayer((s) => s.extending);
-  const position = usePlayer((s) => s.position);
-  const duration = usePlayer((s) => s.duration);
-  const buffered = usePlayer((s) => s.buffered);
+  const localPreparing = usePlayer((s) => s.preparing);
+  const localExtending = usePlayer((s) => s.extending);
+  const localPosition = usePlayer((s) => s.position);
+  const localDuration = usePlayer((s) => s.duration);
+  const localBuffered = usePlayer((s) => s.buffered);
   const bufferedStart = usePlayer((s) => s.bufferedStart);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
   const playbackSpeed = usePlayer((s) => s.playbackSpeed);
   const cyclePlaybackSpeed = usePlayer((s) => s.cyclePlaybackSpeed);
-  const error = usePlayer((s) => s.error);
-  const togglePlay = usePlayer((s) => s.togglePlay);
-  const previous = usePlayer((s) => s.previous);
-  const seek = usePlayer((s) => s.seek);
+  const localError = usePlayer((s) => s.error);
+  const localToggle = usePlayer((s) => s.togglePlay);
+  const localPrevious = usePlayer((s) => s.previous);
+  const localSeek = usePlayer((s) => s.seek);
   const skipTo = usePlayer((s) => s.skipTo);
   const next = usePlayer((s) => s.next);
   const continueWithSr = usePlayer((s) => s.continueWithSr);
@@ -172,10 +175,27 @@ export default function PlayerScreen() {
   const [deviceTargets, setDeviceTargets] = useState<SessionInfo[] | null>(null);
   const sendingDevice = useRef(false);
 
+  // While another device plays, this screen shows that device and sends it the commands.
+  const current = cast ? cast.item : localCurrent;
+  const index = cast ? cast.index : localIndex;
+  const playing = cast ? cast.playing : localPlaying;
+  const preparing = cast ? cast.pending : localPreparing;
+  const extending = cast ? false : localExtending;
+  const error = cast ? null : localError;
+  const position = cast ? cast.position : localPosition;
+  const duration = cast ? cast.duration : localDuration;
+  const buffered = cast ? 0 : localBuffered;
+  const locked = Boolean(cast && (cast.pending || cast.idle));
+  const togglePlay = cast ? castControl.togglePlay : localToggle;
+  const previous = cast ? castControl.previous : localPrevious;
+  const seek = cast ? castControl.seek : localSeek;
+
   const wrap = repeat === 'all';
-  const prevIndex = current ? neighborIndex(index, queue.length, -1, wrap) : null;
-  const nextIndex = current ? neighborIndex(index, queue.length, 1, wrap) : null;
-  const canNext = repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
+  const prevIndex = current && index >= 0 ? neighborIndex(index, queue.length, -1, wrap) : null;
+  const nextIndex = current && index >= 0 ? neighborIndex(index, queue.length, 1, wrap) : null;
+  // The other device owns its queue, so previous and next are always offered there.
+  const canPrev = cast ? !locked : prevIndex != null;
+  const canNext = cast ? !locked : repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
   const liked = Boolean(current?.userData?.isFavorite);
   const artistId = current?.artistItems?.[0]?.id ?? current?.albumArtists?.[0]?.id;
   const artistName = current ? primaryArtistName(current) : '';
@@ -255,9 +275,9 @@ export default function PlayerScreen() {
   const canNextSv = useSharedValue(0);
 
   useEffect(() => {
-    canPrevSv.value = prevIndex != null ? 1 : 0;
+    canPrevSv.value = canPrev ? 1 : 0;
     canNextSv.value = canNext ? 1 : 0;
-  }, [canNext, canNextSv, canPrevSv, prevIndex]);
+  }, [canNext, canNextSv, canPrev, canPrevSv]);
 
   useEffect(() => {
     dragX.value = 0;
@@ -277,12 +297,21 @@ export default function PlayerScreen() {
     interceptBack: true,
   });
   const goPrevTrack = () => {
+    if (cast) {
+      bumpSkip();
+      void castControl.previous();
+      return;
+    }
     if (prevIndex == null) return;
     bumpSkip();
     void skipTo(prevIndex);
   };
   const goNextTrack = () => {
     bumpSkip();
+    if (cast) {
+      void castControl.next();
+      return;
+    }
     // Repeat one replays the current item. A lock-screen next still skips.
     if (repeat === 'one') {
       void next();
@@ -384,7 +413,7 @@ export default function PlayerScreen() {
               <Text style={[styles.kicker, { color: c.textMuted }]}>{source?.kicker}</Text>
               <Text style={[styles.now, { color: c.text }]} numberOfLines={1}>
                 {source?.label}
-                {queue.length > 1 ? ` · ${index + 1} of ${queue.length}` : ''}
+                {queue.length > 1 && index >= 0 ? ` · ${index + 1} of ${queue.length}` : ''}
               </Text>
             </Pressable>
             <IconButton
@@ -409,8 +438,8 @@ export default function PlayerScreen() {
               accessibilityRole="adjustable"
               accessibilityLabel="Album art. Swipe for previous or next track"
               accessibilityActions={[
-                ...(prevIndex != null ? [{ name: 'decrement' as const, label: 'Previous track' }] : []),
-                ...(nextIndex != null ? [{ name: 'increment' as const, label: 'Next track' }] : []),
+                ...(canPrev ? [{ name: 'decrement' as const, label: 'Previous track' }] : []),
+                ...(canNext ? [{ name: 'increment' as const, label: 'Next track' }] : []),
               ]}
               onAccessibilityAction={(event) => {
                 if (event.nativeEvent.actionName === 'decrement') goPrevTrack();
@@ -466,7 +495,14 @@ export default function PlayerScreen() {
           onSeek={(s) => void seek(s)}
         />
         {error ? <Text style={[styles.status, { color: c.danger }]}>{error}</Text> : null}
-        {preparing && !error ? <Text style={[styles.status, { color: c.textSub }]}>Loading…</Text> : null}
+        {preparing && !error ? (
+          <Text style={[styles.status, { color: c.textSub }]}>
+            {cast ? `Connecting to ${cast.target.label}…` : 'Loading…'}
+          </Text>
+        ) : null}
+        {cast?.idle ? (
+          <Text style={[styles.status, { color: c.textSub }]}>Nothing playing on {cast.target.label}</Text>
+        ) : null}
       </View>
 
       <View style={styles.controls}>
@@ -474,6 +510,7 @@ export default function PlayerScreen() {
           <IconButton
             name="shuffle"
             color={shuffle ? c.accent : c.textSub}
+            disabled={Boolean(cast)}
             accessibilityLabel={shuffle ? 'Shuffle on' : 'Shuffle off'}
             onPress={() => void toggleShuffle()}
           />
@@ -482,6 +519,8 @@ export default function PlayerScreen() {
           <IconButton
             name="play-skip-back"
             size={34}
+            disabled={locked}
+            color={locked ? c.textMuted : c.text}
             accessibilityLabel="Previous"
             onPress={() => void previous()}
           />
@@ -489,10 +528,11 @@ export default function PlayerScreen() {
         <View style={styles.slot}>
           <Pressable
             onPress={() => void togglePlay()}
+            disabled={locked}
             style={({ pressed }) => [
               styles.bigPlay,
               styles.playLift,
-              { backgroundColor: c.text, transform: [{ scale: pressed ? 0.96 : 1 }] },
+              { backgroundColor: c.text, opacity: cast?.idle ? 0.6 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
             ]}
             accessibilityRole="button"
             accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}>
@@ -532,9 +572,10 @@ export default function PlayerScreen() {
         <View style={styles.tools}>
           <Pressable
             onPress={() => cyclePlaybackSpeed()}
+            disabled={Boolean(cast)}
             accessibilityRole="button"
             accessibilityLabel={`Playback speed ${playbackSpeed}×`}
-            style={styles.speed}>
+            style={[styles.speed, cast ? styles.unavailable : null]}>
             <Text style={[styles.speedText, { color: playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
           </Pressable>
           <View>
@@ -542,6 +583,7 @@ export default function PlayerScreen() {
               name="repeat"
               size={22}
               color={repeat === 'off' ? c.textSub : c.accent}
+              disabled={Boolean(cast)}
               accessibilityLabel={repeatLabel}
               onPress={cycleRepeat}
             />
@@ -565,11 +607,11 @@ export default function PlayerScreen() {
           ) : null}
         </View>
         <View style={styles.toneGap} />
-        <PlaybackToneControls />
+        {cast ? <CastVolume volume={cast.volume} muted={cast.muted} /> : <PlaybackToneControls />}
       </View>
 
       <Pressable
-        onPress={() => router.push('/settings')}
+        onPress={() => (castTarget && remoteControlEnabled ? setDevicesOpen(true) : router.push('/settings'))}
         style={[styles.deviceChip, { backgroundColor: c.elevate }]}
         accessibilityRole="button"
         accessibilityLabel={castTarget ? outputLabel : `Playing on ${device}`}>
@@ -582,7 +624,11 @@ export default function PlayerScreen() {
         </Text>
       </Pressable>
 
-      <LyricsCard open={lyricsOpen} onClose={() => setLyricsOpen(false)} />
+      <LyricsCard
+        open={lyricsOpen}
+        onClose={() => setLyricsOpen(false)}
+        remote={cast ? { item: current, position } : undefined}
+      />
 
       <ActionSheet
         visible={actions.visible}
@@ -731,6 +777,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   deviceName: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  unavailable: { opacity: 0.35 },
   deviceSub: { fontSize: 12, fontWeight: '600' },
   speed: { minWidth: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
   speedText: { fontSize: 13, fontWeight: '800' },

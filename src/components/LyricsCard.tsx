@@ -4,7 +4,7 @@ import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-ha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLyrics } from '@/api/hooks';
-import type { LyricDto } from '@/api/types';
+import type { BaseItem, LyricDto } from '@/api/types';
 import { IconButton } from '@/components/IconButton';
 import { spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
@@ -45,11 +45,15 @@ export function linesFromDto(data?: LyricDto | null): { text: string; at: number
 type Props = {
   open: boolean;
   onClose: () => void;
+  /** The track and position of another device, while this one controls it. */
+  remote?: { item: BaseItem | null; position: number };
 };
 
-export function LyricsCard({ open, onClose }: Props) {
-  const current = usePlayer((s) => s.current);
-  const position = usePlayer((s) => s.position);
+export function LyricsCard({ open, onClose, remote }: Props) {
+  const localCurrent = usePlayer((s) => s.current);
+  const localPosition = usePlayer((s) => s.position);
+  const current = remote ? remote.item : localCurrent;
+  const position = remote ? remote.position : localPosition;
   const lyrics = useLyrics(current?.id, Boolean(current && open));
   const insets = useSafeAreaInsets();
   const { gesture, style, backdropStyle, dismiss } = useSwipeDownClose(onClose, {

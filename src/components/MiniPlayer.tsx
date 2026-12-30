@@ -21,6 +21,7 @@ import { IconButton } from '@/components/IconButton';
 import { MarqueeText } from '@/components/MarqueeText';
 import { ProgressTrack } from '@/components/ProgressTrack';
 import { MINI_PLAYER_HEIGHT, radii, spacing, TAB_BAR_HEIGHT, WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { useCastMirror } from '@/hooks/use-cast-mirror';
 import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { useSmoothProgress } from '@/hooks/use-smooth-progress';
 import { hideAppChrome } from '@/lib/chrome';
@@ -28,7 +29,7 @@ import { hexAlpha } from '@/lib/color';
 import { artistLine } from '@/lib/format';
 import { isTransportBusy } from '@/lib/transport-busy';
 import { neighborIndex } from '@/lib/queue';
-import { useCast } from '@/store/cast';
+import { castControl } from '@/playback/cast';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -69,24 +70,37 @@ function bumpSkip() {
 export function MiniPlayer() {
   const router = useRouter();
   const c = useColors();
-  const current = usePlayer((s) => s.current);
+  const cast = useCastMirror();
+  const localCurrent = usePlayer((s) => s.current);
   const queue = usePlayer((s) => s.queue);
-  const index = usePlayer((s) => s.index);
+  const localIndex = usePlayer((s) => s.index);
   const repeat = usePlayer((s) => s.repeat);
-  const playing = usePlayer((s) => s.playing);
+  const localPlaying = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
-  const preparing = usePlayer((s) => s.preparing);
-  const extending = usePlayer((s) => s.extending);
-  const castTarget = useCast((s) => s.target);
-  const error = usePlayer((s) => s.error);
-  const position = usePlayer((s) => s.position);
-  const duration = usePlayer((s) => s.duration);
-  const buffered = usePlayer((s) => s.buffered);
+  const localPreparing = usePlayer((s) => s.preparing);
+  const localExtending = usePlayer((s) => s.extending);
+  const localError = usePlayer((s) => s.error);
+  const localPosition = usePlayer((s) => s.position);
+  const localDuration = usePlayer((s) => s.duration);
+  const localBuffered = usePlayer((s) => s.buffered);
   const bufferedStart = usePlayer((s) => s.bufferedStart);
-  const togglePlay = usePlayer((s) => s.togglePlay);
+  const localToggle = usePlayer((s) => s.togglePlay);
   const skipTo = usePlayer((s) => s.skipTo);
   const next = usePlayer((s) => s.next);
   const continueWithSr = usePlayer((s) => s.continueWithSr);
+
+  // While another device plays, this shows that device and sends it the commands.
+  const current = cast ? cast.item : localCurrent;
+  const index = cast ? cast.index : localIndex;
+  const playing = cast ? cast.playing : localPlaying;
+  const preparing = cast ? cast.pending : localPreparing;
+  const extending = cast ? false : localExtending;
+  const error = cast ? null : localError;
+  const position = cast ? cast.position : localPosition;
+  const duration = cast ? cast.duration : localDuration;
+  const buffered = cast ? 0 : localBuffered;
+  const togglePlay = cast ? () => void castControl.togglePlay() : localToggle;
+  const locked = Boolean(cast && (cast.pending || cast.idle));
   const favorite = useFavoriteMutation();
   const [likedOverride, setLikedOverride] = useState<{ id: string; value: boolean } | null>(null);
 
@@ -97,16 +111,18 @@ export function MiniPlayer() {
   const canNextSv = useSharedValue(0);
 
   const wrap = repeat === 'all';
-  const prevIndex = neighborIndex(index, queue.length, -1, wrap);
-  const nextIndex = neighborIndex(index, queue.length, 1, wrap);
+  const prevIndex = index >= 0 ? neighborIndex(index, queue.length, -1, wrap) : null;
+  const nextIndex = index >= 0 ? neighborIndex(index, queue.length, 1, wrap) : null;
   const prevItem = prevIndex != null ? queue[prevIndex] : null;
   const nextItem = nextIndex != null ? queue[nextIndex] : null;
-  const canNext = repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
+  // The other device owns its queue, so previous and next are always offered there.
+  const canPrev = cast ? !locked : prevIndex != null;
+  const canNext = cast ? !locked : repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
 
   useEffect(() => {
-    canPrevSv.value = prevIndex != null ? 1 : 0;
+    canPrevSv.value = canPrev ? 1 : 0;
     canNextSv.value = canNext ? 1 : 0;
-  }, [canNext, canNextSv, canPrevSv, prevIndex]);
+  }, [canNext, canNextSv, canPrev, canPrevSv]);
 
   useEffect(() => {
     dragX.value = 0;
@@ -115,12 +131,21 @@ export function MiniPlayer() {
   const openPlayer = () => router.push('/player');
   const openQueue = () => router.push('/queue');
   const goPrev = () => {
+    if (cast) {
+      bumpSkip();
+      void castControl.previous();
+      return;
+    }
     if (prevIndex == null) return;
     bumpSkip();
     void skipTo(prevIndex);
   };
   const goNext = () => {
     bumpSkip();
+    if (cast) {
+      void castControl.next();
+      return;
+    }
     // Repeat one replays the current item. A lock-screen next still skips.
     if (repeat === 'one') {
       void next();
@@ -190,9 +215,13 @@ export function MiniPlayer() {
   const subtitle = error
     ? error
     : preparing
-      ? 'Loading…'
-      : castTarget
-        ? `Playing on ${castTarget.label}`
+      ? cast
+        ? `Connecting to ${cast.target.label}…`
+        : 'Loading…'
+      : cast
+        ? cast.idle
+          ? `Nothing playing on ${cast.target.label}`
+          : `Playing on ${cast.target.label}`
         : artistLine(current) || track;
   const bufferColor = hexAlpha(c.accent, c.isDark ? 0.38 : 0.3);
   const trackColor = c.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.1)';
@@ -210,8 +239,8 @@ export function MiniPlayer() {
             accessibilityLabel={`${current.name}. ${subtitle}. ${track}. Tap for now playing, long press for queue`}
             accessibilityHint="Swipe to change tracks"
             accessibilityActions={[
-              ...(prevIndex != null ? [{ name: 'decrement' as const, label: 'Previous track' }] : []),
-              ...(nextIndex != null ? [{ name: 'increment' as const, label: 'Next track' }] : []),
+              ...(canPrev ? [{ name: 'decrement' as const, label: 'Previous track' }] : []),
+              ...(canNext ? [{ name: 'increment' as const, label: 'Next track' }] : []),
             ]}
             onAccessibilityAction={(event) => {
               if (event.nativeEvent.actionName === 'decrement') goPrev();
@@ -239,7 +268,8 @@ export function MiniPlayer() {
           accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}
           hitSlop={4}
           onPress={togglePlay}
-          style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed ? 0.82 : 1 }]}>
+          disabled={locked}
+          style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed || cast?.idle ? 0.6 : 1 }]}>
           {isTransportBusy({ preparing, buffering, playing, extending }) ? (
             <ActivityIndicator color={c.onAccent} size="small" />
           ) : (

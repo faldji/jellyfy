@@ -31,6 +31,64 @@ export function extrapolatePosition(mirror: CastMirror, fetchedAt: number, now: 
   return mirror.duration > 0 ? Math.min(value, mirror.duration) : value;
 }
 
+export type Hold = { value: number; at: number; itemId?: string | null };
+export const HOLD_MS = 6000;
+
+/** A just-sent seek or volume is shown until the remote reports it, or the hold expires. */
+export function holdActive(hold: Hold | null, actual: number | null, now: number, tolerance: number): hold is Hold {
+  if (!hold || now - hold.at >= HOLD_MS) return false;
+  return actual === null || Math.abs(actual - hold.value) > tolerance;
+}
+
+export type CastView = {
+  item: BaseItem | null;
+  /** Index of `item` in the queue this device sent, -1 when it is not in it. */
+  index: number;
+  playing: boolean;
+  /** No answer from the device yet. */
+  pending: boolean;
+  /** The device answered and is not playing anything. */
+  idle: boolean;
+  position: number;
+  duration: number;
+  volume: number | null;
+  muted: boolean;
+};
+
+/** What this device draws while another one plays. `local` is the released local player. */
+export function castView(input: {
+  mirror: CastMirror;
+  connected: boolean;
+  fetchedAt: number;
+  now: number;
+  seekHold: Hold | null;
+  local: { queue: BaseItem[]; current: BaseItem | null; position: number };
+}): CastView {
+  const { mirror, connected, fetchedAt, now, seekHold, local } = input;
+  const remoteId = mirror.item?.id;
+  // The queued copy carries the user data the session payload lacks.
+  const item = remoteId ? (local.queue.find((entry) => entry.id === remoteId) ?? mirror.item) : local.current;
+  const playing = Boolean(remoteId) && !mirror.paused;
+  const duration = mirror.duration || ticksToSeconds(item?.runTimeTicks);
+  let position = remoteId ? extrapolatePosition(mirror, fetchedAt, now) : local.position;
+  if (remoteId && seekHold?.itemId === remoteId) {
+    const elapsed = playing ? Math.max(0, now - seekHold.at) / 1000 : 0;
+    const expected = { ...seekHold, value: seekHold.value + elapsed };
+    if (holdActive(expected, position, now, 3)) position = expected.value;
+  }
+  return {
+    item,
+    index: item ? local.queue.findIndex((entry) => entry.id === item.id) : -1,
+    playing,
+    pending: !connected,
+    idle: connected && !remoteId,
+    position: duration > 0 ? Math.min(position, duration) : position,
+    duration,
+    volume: mirror.volume,
+    muted: mirror.muted,
+  };
+}
+
 /** Stop casting after the session has been missing this many polls in a row. */
 export const CAST_MISSED_POLLS = 3;
 

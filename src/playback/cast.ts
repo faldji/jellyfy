@@ -93,8 +93,10 @@ export const castControl = {
   },
   next: () => command((api, id) => api.sendPlaystateCommand(id, 'NextTrack')),
   previous: () => command((api, id) => api.sendPlaystateCommand(id, 'PreviousTrack')),
-  seek: (seconds: number) =>
-    command((api, id) => api.sendPlaystateCommand(id, 'Seek', { seekPositionTicks: secondsToTicks(seconds) })),
+  seek: (seconds: number) => {
+    useCast.getState().holdSeek(seconds);
+    return command((api, id) => api.sendPlaystateCommand(id, 'Seek', { seekPositionTicks: secondsToTicks(seconds) }));
+  },
   setVolume: (volume: number) =>
     command((api, id) =>
       api.sendGeneralCommand(id, 'SetVolume', { Volume: String(Math.round(Math.min(1, Math.max(0, volume)) * 100)) }),

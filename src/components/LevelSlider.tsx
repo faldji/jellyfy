@@ -28,24 +28,28 @@ export function LevelSlider({ value, onChange, onCommit, accessibilityLabel }: P
     if (commit) onCommitRef.current(next);
   }, []);
 
-  const gesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .minDistance(0)
-        .activeOffsetX([-3, 3])
-        .failOffsetY([-18, 18])
-        .hitSlop(10)
-        .onBegin((event) => {
-          runOnJS(emit)(event.x, false);
-        })
-        .onUpdate((event) => {
-          runOnJS(emit)(event.x, false);
-        })
-        .onEnd((event) => {
-          runOnJS(emit)(event.x, true);
-        }),
-    [emit]
-  );
+  // Nothing is applied on touch-down: a scroll that starts here must not leave a value behind.
+  const gesture = useMemo(() => {
+    const drag = Gesture.Pan()
+      .activeOffsetX([-3, 3])
+      .failOffsetY([-18, 18])
+      .hitSlop(10)
+      .onStart((event) => {
+        runOnJS(emit)(event.x, false);
+      })
+      .onUpdate((event) => {
+        runOnJS(emit)(event.x, false);
+      })
+      .onEnd((event) => {
+        runOnJS(emit)(event.x, true);
+      });
+    const tap = Gesture.Tap()
+      .hitSlop(10)
+      .onEnd((event, success) => {
+        if (success) runOnJS(emit)(event.x, true);
+      });
+    return Gesture.Race(drag, tap);
+  }, [emit]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const next = Math.max(1, event.nativeEvent.layout.width);
