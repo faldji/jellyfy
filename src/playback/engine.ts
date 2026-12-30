@@ -342,7 +342,10 @@ export class PlaybackEngine {
       index: this.index,
       current: this.preparing && this.pendingItem ? this.pendingItem : current,
       playing: this.wantPlaying,
-      buffering: this.preparing || (player?.isBuffering ?? status?.isBuffering ?? false),
+      buffering:
+        this.preparing ||
+        (player?.isBuffering ?? status?.isBuffering ?? false) ||
+        this.htmlStarved(),
       preparing: this.preparing,
       extending: this.extending,
       loaded: player?.isLoaded ?? status?.isLoaded ?? false,
@@ -1462,9 +1465,18 @@ export class PlaybackEngine {
     this.sampleUnsub = null;
   }
 
+  private lastStarved = false;
+
+  private htmlStarved(): boolean {
+    const media = htmlMedia(this.player);
+    return Boolean(media && this.wantPlaying && !media.ended && media.readyState < 3);
+  }
+
   private emitBufferOnly() {
+    const starved = this.htmlStarved();
     const end = this.displayBuffered();
-    if (Math.abs(end - this.lastEmittedBuffered) < 0.2) return;
+    if (starved === this.lastStarved && Math.abs(end - this.lastEmittedBuffered) < 0.2) return;
+    this.lastStarved = starved;
     this.lastEmittedBuffered = end;
     this.revision += 1;
     const snap = this.snapshot();
@@ -1486,8 +1498,12 @@ export class PlaybackEngine {
     media.addEventListener('loadeddata', handler);
     media.addEventListener('canplay', handler);
     media.addEventListener('canplaythrough', handler);
+    media.addEventListener('waiting', handler);
+    media.addEventListener('playing', handler);
     const timer = setInterval(handler, 350);
     this.htmlBufferUnsub = () => {
+      media.removeEventListener('waiting', handler);
+      media.removeEventListener('playing', handler);
       media.removeEventListener('progress', handler);
       media.removeEventListener('loadeddata', handler);
       media.removeEventListener('canplay', handler);

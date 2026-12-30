@@ -116,7 +116,11 @@ export function CreatePlaylistHost() {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'transparent' },
-  sheet: { paddingTop: 8, paddingHorizontal: spacing.xl },
+  sheet: {
+    paddingTop: 8,
+    paddingHorizontal: spacing.xl,
+    ...(Platform.OS === 'web' ? { width: '100%', maxWidth: 520, alignSelf: 'center' as const } : null),
+  },
   fill: { paddingBottom: 12 },
   heading: { fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 36 },
   input: {
@@ -125,6 +129,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     borderBottomWidth: 2,
     paddingVertical: 8,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 28 },
   cancel: {
