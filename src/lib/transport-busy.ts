@@ -12,8 +12,12 @@ export function isTransportBusy(state: {
   return state.preparing || Boolean(state.extending) || (state.buffering && state.playing);
 }
 
-/** How long the end-of-queue extend may stay in flight before it is abandoned. */
-export const EXTEND_TIMEOUT_MS = 12000;
+/**
+ * How long the end-of-queue extend may stay in flight before it is abandoned.
+ * Covers seed resolution, the SR radio request and track hydration; a cold server
+ * needs well over ten seconds, and giving up drops the batch.
+ */
+export const EXTEND_TIMEOUT_MS = 30000;
 
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
