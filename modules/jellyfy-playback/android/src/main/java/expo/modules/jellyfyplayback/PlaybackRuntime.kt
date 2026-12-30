@@ -72,6 +72,7 @@ internal object PlaybackRuntime {
   private var error: String? = null
   private var authExpired = false
   private var applying = false
+  private var restoringTransitions = 0
   private var lastRemoteSkip = 0L
   /** True while a transient network failure is being retried. Listener events stay quiet so the UI does not pause. */
   private var recovering = false
@@ -837,11 +838,13 @@ internal object PlaybackRuntime {
       allowSession(revisited.playSessionId)
       applying = true
       try {
-        player.replaceMediaItem(player.currentMediaItemIndex, mediaItem(revisited))
-        // Replacing the current item inside an automatic wrap (repeat one or all) can leave the
-        // masked state at ENDED. Restart the new item instead of letting the queue run out.
-        if (player.playbackState == Player.STATE_ENDED) {
-          player.seekTo(player.currentMediaItemIndex, 0L)
+        val index = player.currentMediaItemIndex
+        player.replaceMediaItem(index, mediaItem(revisited))
+        // Replacing the current item can leave the masked state at ENDED, or on another item:
+        // removing the last item makes Media3 fall back to the first one. Restart the new item.
+        if (player.playbackState == Player.STATE_ENDED || player.currentMediaItemIndex != index) {
+          if (player.currentMediaItemIndex != index) restoringTransitions += 1
+          player.seekTo(index, 0L)
         }
       } finally {
         applying = false
@@ -939,6 +942,11 @@ internal object PlaybackRuntime {
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
       if (applying || mediaItem == null) return
       if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
+      if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && restoringTransitions > 0) {
+        // The seek that put a revisited item back on its own index. Already armed by noteTransition.
+        restoringTransitions -= 1
+        return
+      }
       noteTransition(reason)
     }
 

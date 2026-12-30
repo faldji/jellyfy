@@ -123,6 +123,16 @@ describe('android playback plan', () => {
     expect(replay.effects.map((effect) => effect.type)).toEqual(['replay']);
   });
 
+  it('keeps repeat-one on the last queue item: replay then a re-minted session with no skip or second start', () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `q${i}`);
+    const last = { queueItemIds: ids, index: 9, repeat: 'one' as const, itemId: 'track-9' };
+    const playing = reduceNativeEvent(idleVisit(), event({ ...last, reason: 'track', revision: 1, playSessionId: 's1' })).state;
+    const replay = reduceNativeEvent(playing, event({ ...last, reason: 'replay', revision: 2, naturalEnd: true, positionMs: 16, playSessionId: 's1' }));
+    expect(replay.effects.map((effect) => effect.type)).toEqual(['replay']);
+    const reminted = reduceNativeEvent(replay.state, event({ ...last, reason: 'track', revision: 3, positionMs: 0, playSessionId: 's2' }));
+    expect(reminted.effects).toEqual([]);
+  });
+
   it('pauses and resumes without treating that as a new session', () => {
     const playing = reduceNativeEvent(idleVisit(), event({ reason: 'track', revision: 1 })).state;
     const paused = reduceNativeEvent(playing, event({ reason: 'state', revision: 2, playing: false }));

@@ -79,6 +79,8 @@ export type VisitState = {
   started: boolean;
   /** Logout already requested for this auth failure. */
   authNotified: boolean;
+  /** A REPLAY was just sent; the next session roll-over of the same item is not a new visit. */
+  replayed: boolean;
 };
 
 export function idleVisit(): VisitState {
@@ -95,6 +97,7 @@ export function idleVisit(): VisitState {
     extended: false,
     started: false,
     authNotified: false,
+    replayed: false,
   };
 }
 
@@ -172,7 +175,10 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
   const sessionChanged = event.playSessionId !== previousSession && event.playSessionId != null;
 
   const sessionCleared = previousSession != null && event.playSessionId == null;
-  if ((event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
+  // Repeat re-mints the play session of the same item. The REPLAY already reported that loop.
+  const replayRollover =
+    state.replayed && sessionChanged && event.reason === 'track' && event.itemId != null && event.itemId === previousId;
+  if (!replayRollover && (event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
     effects.push({
       type: 'leave',
       trackId: previousId,
@@ -213,7 +219,9 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
     }
   }
 
-  if ((event.reason === 'track' || event.reason === 'queue') && event.playing && event.itemId && sessionChanged) {
+  if (replayRollover) {
+    started = true;
+  } else if ((event.reason === 'track' || event.reason === 'queue') && event.playing && event.itemId && sessionChanged) {
     effects.push({
       type: 'start',
       trackId: event.itemId,
@@ -258,6 +266,7 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
       extended,
       started,
       authNotified,
+      replayed: event.reason === 'replay' || (event.reason !== 'track' && event.reason !== 'queue' && state.replayed),
     },
     effects,
   };
