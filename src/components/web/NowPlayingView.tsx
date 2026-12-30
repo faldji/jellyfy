@@ -11,6 +11,7 @@ import { QueueList } from '@/components/web/QueueList';
 import { SeekBar, Transport } from '@/components/web/Transport';
 import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
+import { WebMarquee } from '@/components/web/WebMarquee';
 import { colorFromId } from '@/lib/hash-color';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { SIDEBAR_RAIL, useWebShell } from '@/store/web-shell';
@@ -107,7 +108,7 @@ function Body() {
                   title={current.name ?? ''}
                   onClick={() => current.albumId && go({ pathname: '/album/[id]', params: { id: current.albumId } })}
                   style={{ fontSize: 26, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
-                  {current.name}
+                  <WebMarquee>{current.name}</WebMarquee>
                 </button>
                 <button
                   type="button"
@@ -115,7 +116,7 @@ function Body() {
                   title={error ?? artistLine(current)}
                   onClick={() => artistId && go({ pathname: '/artist/[id]', params: { id: artistId } })}
                   style={{ fontSize: 16, marginTop: 4, color: error ? c.danger : c.textSub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
-                  {error ?? artistLine(current)}
+                  <WebMarquee>{error ?? artistLine(current)}</WebMarquee>
                 </button>
               </div>
               <IconBtn

@@ -5,6 +5,7 @@ import { CoverArt } from '@/components/CoverArt';
 import { SeekBar, Transport } from '@/components/web/Transport';
 import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
+import { WebMarquee } from '@/components/web/WebMarquee';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { artistLine } from '@/lib/format';
 import { usePlayer } from '@/store/player';
@@ -61,7 +62,7 @@ export function PlayerBar() {
               title={current.name ?? ''}
               onClick={() => current.albumId && router.push({ pathname: '/album/[id]', params: { id: current.albumId } })}
               style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {current.name}
+              <WebMarquee>{current.name}</WebMarquee>
             </button>
           </div>
           <div style={{ fontSize: 12, marginTop: 2, color: error ? c.danger : c.textSub, display: 'flex' }}>
@@ -71,7 +72,7 @@ export function PlayerBar() {
               title={error ?? artistLine(current)}
               onClick={() => artistId && router.push({ pathname: '/artist/[id]', params: { id: artistId } })}
               style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {error ?? artistLine(current)}
+              <WebMarquee>{error ?? artistLine(current)}</WebMarquee>
             </button>
           </div>
         </div>

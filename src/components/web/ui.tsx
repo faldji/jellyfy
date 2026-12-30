@@ -24,6 +24,12 @@ export function WebStyles() {
 .jf-text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .jf-link{cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;max-width:100%}
 .jf-link:hover{text-decoration:underline}
+.jf-marq{display:block;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap}
+.jf-marq-in{display:inline-block;will-change:transform}
+.jf-marq-go .jf-marq-in{animation:jf-marq var(--jf-d) ease-in-out infinite}
+.jf-link:hover .jf-marq-in{text-decoration:underline}
+@keyframes jf-marq{0%,20%{transform:translateX(0)}50%,70%{transform:translateX(var(--jf-x))}100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.jf-marq{text-overflow:ellipsis}.jf-marq-in{display:inline}.jf-marq-go .jf-marq-in{animation:none}}
 `;
   return <style>{css}</style>;
 }

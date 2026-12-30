@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useEffect } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -14,9 +14,11 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BaseItem } from '@/api/types';
+import { useFavoriteMutation } from '@/api/hooks';
 import { CoverArt } from '@/components/CoverArt';
 import { GlassSurface } from '@/components/GlassSurface';
 import { IconButton } from '@/components/IconButton';
+import { MarqueeText } from '@/components/MarqueeText';
 import { ProgressTrack } from '@/components/ProgressTrack';
 import { MINI_PLAYER_HEIGHT, radii, spacing, TAB_BAR_HEIGHT, WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { useDesktopWeb } from '@/hooks/use-desktop-web';
@@ -24,6 +26,7 @@ import { useSmoothProgress } from '@/hooks/use-smooth-progress';
 import { hideAppChrome } from '@/lib/chrome';
 import { hexAlpha } from '@/lib/color';
 import { artistLine } from '@/lib/format';
+import { isTransportBusy } from '@/lib/transport-busy';
 import { neighborIndex } from '@/lib/queue';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
@@ -81,6 +84,8 @@ export function MiniPlayer() {
   const skipTo = usePlayer((s) => s.skipTo);
   const next = usePlayer((s) => s.next);
   const continueWithSr = usePlayer((s) => s.continueWithSr);
+  const favorite = useFavoriteMutation();
+  const [likedOverride, setLikedOverride] = useState<{ id: string; value: boolean } | null>(null);
 
   const progress = useSmoothProgress(position, duration, playing && !preparing);
   const pageW = useSharedValue(1);
@@ -176,6 +181,8 @@ export function MiniPlayer() {
 
   if (!current) return null;
 
+  const liked =
+    likedOverride && likedOverride.id === current.id ? likedOverride.value : Boolean(current.userData?.isFavorite);
   const track = queue.length > 1 && index >= 0 ? `${index + 1} of ${queue.length}` : 'Now playing';
   const subtitle = error ? error : preparing ? 'Loading…' : artistLine(current) || track;
   const bufferColor = hexAlpha(c.accent, c.isDark ? 0.38 : 0.3);
@@ -208,13 +215,22 @@ export function MiniPlayer() {
             </Animated.View>
           </View>
         </GestureDetector>
+        <IconButton
+          name={liked ? 'heart' : 'heart-outline'}
+          size={22}
+          color={liked ? c.accent : c.textSub}
+          accessibilityLabel={liked ? 'Unlike' : 'Like'}
+          onPress={() => {
+            setLikedOverride({ id: current.id, value: !liked });
+            favorite.mutate({ item: current, favorite: !liked });
+          }}
+        />
         <Pressable
-          onPress={() => void togglePlay()}
           accessibilityRole="button"
           accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}
           hitSlop={4}
           style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed ? 0.82 : 1 }]}>
-          {preparing || (buffering && !playing) ? (
+          {isTransportBusy({ preparing, buffering, playing }) ? (
             <ActivityIndicator color={c.onAccent} size="small" />
           ) : (
             <Ionicons
@@ -267,12 +283,8 @@ function MiniSlide({
         <>
           <CoverArt item={item} size={ART} rounded="album" />
           <View style={styles.meta}>
-            <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={[styles.sub, { color: danger ? c.danger : c.textSub }]} numberOfLines={1}>
-              {line}
-            </Text>
+            <MarqueeText text={item.name ?? ''} style={[styles.title, { color: c.text }]} active={!dimmed} />
+            <MarqueeText text={line} style={[styles.sub, { color: danger ? c.danger : c.textSub }]} active={!dimmed} />
           </View>
         </>
       ) : null}
