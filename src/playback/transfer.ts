@@ -64,6 +64,24 @@ export function handoffMatches(handoff: Handoff, startItemId: string | undefined
 }
 
 /**
+ * How a device takes over a Play while holding a track of its own. A paused track, or the
+ * very track being transferred in, is let go quietly: the listener skipped neither.
+ */
+export function takeoverPlan(input: {
+  handoff: Handoff | null;
+  localId: string | undefined;
+  localPlaying: boolean;
+  localStarted: boolean;
+}): { release: boolean; started: boolean } {
+  const { handoff, localId, localPlaying, localStarted } = input;
+  const sameTrack = Boolean(handoff && localId) && handoffMatches(handoff as Handoff, localId);
+  return {
+    release: !localPlaying || sameTrack,
+    started: Boolean(handoff?.started) || (sameTrack && localStarted),
+  };
+}
+
+/**
  * On take-back the other device's queue is still the one that was sent (it may have grown).
  * A different queue means something else was started there.
  */

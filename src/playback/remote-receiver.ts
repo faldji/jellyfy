@@ -4,7 +4,7 @@ import { createApi, type Session } from '@/api/jellyfin';
 import { ticksToSeconds } from '@/lib/format';
 import { loadTracks } from '@/playback/handoff';
 import { playback } from '@/playback/engine';
-import { handoffMatches, HANDOFF_TTL_MS, withRefs, type Handoff } from '@/playback/transfer';
+import { handoffMatches, HANDOFF_TTL_MS, takeoverPlan, withRefs, type Handoff } from '@/playback/transfer';
 import {
   capabilitiesQuery,
   parseRemoteMessage,
@@ -57,8 +57,15 @@ async function run(session: Session, cmd: RemoteCommand) {
       } else {
         const wanted = cmd.itemIds[cmd.startIndex]?.replace(/-/g, '').toLowerCase();
         const found = tracks.findIndex((t) => t.id.replace(/-/g, '').toLowerCase() === wanted);
-        // A paused track replaced from another device was not skipped by this listener.
-        if (!playback.snapshot().playing) playback.releaseForCast();
+        const local = playback.snapshot();
+        // Read before releasing, which forgets that this track was reported.
+        const takeover = takeoverPlan({
+          handoff: sent,
+          localId: local.current?.id,
+          localPlaying: local.playing,
+          localStarted: playback.handoffState().started,
+        });
+        if (takeover.release) playback.releaseForCast();
         await playback.playItems(sent ? withRefs(tracks, sent.refs) : tracks, found >= 0 ? found : 0, {
           keepOrder: true,
           shuffle: false,
@@ -66,7 +73,7 @@ async function run(session: Session, cmd: RemoteCommand) {
           contextId: sent?.contextId ?? undefined,
           continueWithSr: sent?.continueWithSr,
           transfer: sent?.srSessionId
-            ? { srSessionId: sent.srSessionId, startedItemId: sent.started ? tracks[Math.max(0, found)]?.id : undefined }
+            ? { srSessionId: sent.srSessionId, startedItemId: takeover.started ? tracks[Math.max(0, found)]?.id : undefined }
             : undefined,
         });
       }
