@@ -19,6 +19,18 @@ function releaseRecency(item: BaseItem): number {
   return 0;
 }
 
+/** Same song across an album and its reissue, which often differ only in typography. */
+export function songKey(item: BaseItem): string {
+  return (item.name ?? '')
+    .normalize('NFKC')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 /** Personal + library signal for an artist’s “Popular” five. */
 export function rankPopularTracks(items: BaseItem[], artistId: string, limit = 5): BaseItem[] {
   const scored = items.filter(isAudio).map((item) => {
@@ -41,7 +53,7 @@ export function rankPopularTracks(items: BaseItem[], artistId: string, limit = 5
   const seen = new Set<string>();
   const next: BaseItem[] = [];
   for (const row of scored) {
-    const key = (row.item.name ?? '').trim().toLowerCase();
+    const key = songKey(row.item);
     if (key && seen.has(key)) continue;
     if (key) seen.add(key);
     next.push(row.item);

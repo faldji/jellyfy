@@ -67,6 +67,18 @@ describe('loadContinuationTracks', () => {
     expect(sr.fetchSrNext).not.toHaveBeenCalled();
   });
 
+  it('queues a song once across an album and its reissue', async () => {
+    jf.item.mockResolvedValue({ type: 'MusicArtist' });
+    lib.fetchArtistTracks.mockResolvedValue([
+      { ...(song('a1') as object), name: 'T-Rain' },
+      { ...(song('a2') as object), name: 'T\u2010Rain' },
+      { ...(song('b1') as object), name: 'Jota' },
+      { ...(song('b2') as object), name: 'jota' },
+    ]);
+    const out = await loadContinuationTracks(session, 'cur', ['a1'], 20, 'mix:niska');
+    expect(out.map((i: { id: string }) => i.id)).toEqual(['b1']);
+  });
+
   it('moves on to the artist radio once the catalog is exhausted', async () => {
     jf.item.mockResolvedValue({ type: 'MusicArtist' });
     lib.fetchArtistTracks.mockResolvedValue([song('q1')]);

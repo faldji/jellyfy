@@ -6,9 +6,9 @@ import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
 import { fetchSrNext, fetchSrRadio, hydrateSrTracks, isSrEnabled } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
-import { normId } from '@/lib/ids';
+import { normId, sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
-import { rankPopularTracks } from '@/lib/popular-tracks';
+import { rankPopularTracks, songKey } from '@/lib/popular-tracks';
 
 type Paged = { pages?: { items?: BaseItem[] | null; totalRecordCount?: number }[] };
 
@@ -113,15 +113,21 @@ export async function loadContinuationTracks(
   contextId?: string | null,
 ): Promise<BaseItem[]> {
   const seen = new Set(queuedIds.map((id) => normId(id)).filter(Boolean));
-  const fresh = (items: BaseItem[]) =>
-    items.filter((item) => isAudio(item) && !seen.has(normId(item.id))).slice(0, limit);
   const seedId = mixSeedId(contextId);
   const kind = seedId ? await resolveSeedKind(session, seedId) : null;
+  // Another release of a song the artist mix already queued.
+  const queuedSongs = new Set<string>();
+  const repeated = (item: BaseItem) =>
+    queuedSongs.has(songKey(item)) && Boolean(item.albumArtists?.some((entry) => sameId(entry.id, seedId ?? '')));
+  const fresh = (items: BaseItem[]) =>
+    items.filter((item) => isAudio(item) && !seen.has(normId(item.id)) && !repeated(item)).slice(0, limit);
   if (seedId && kind === 'artist') {
     // An artist mix first plays the artist's remaining catalog, best-ranked first, before similar artists.
     try {
       const own = await fetchArtistTracks(createApi(session), seedId, 200);
-      const rest = rankPopularTracks(own.filter((item) => !seen.has(normId(item.id))), seedId, limit);
+      for (const item of own) if (seen.has(normId(item.id))) queuedSongs.add(songKey(item));
+      const left = own.filter((item) => !seen.has(normId(item.id)) && !queuedSongs.has(songKey(item)));
+      const rest = rankPopularTracks(left, seedId, limit);
       if (rest.length) return rest;
     } catch {
       // Fall through to the radio.
