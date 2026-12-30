@@ -230,7 +230,9 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
   let extended = sameEpisode ? state.extended : false;
   // Next on the last item pauses and emits "ended" without entering STATE_ENDED,
   // so event.ended stays false. The reason is the end-of-queue signal.
-  if (event.reason === 'ended' && !extended) {
+  // Repeat one and repeat all never run out of queue. An "ended" under them is a native hiccup,
+  // so it must not replace the queue with an SR page.
+  if (event.reason === 'ended' && !extended && event.repeat === 'off') {
     effects.push({ type: 'extend' });
     extended = true;
   }

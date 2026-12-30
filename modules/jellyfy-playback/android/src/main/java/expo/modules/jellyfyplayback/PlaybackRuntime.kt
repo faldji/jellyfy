@@ -838,6 +838,11 @@ internal object PlaybackRuntime {
       applying = true
       try {
         player.replaceMediaItem(player.currentMediaItemIndex, mediaItem(revisited))
+        // Replacing the current item inside an automatic wrap (repeat one or all) can leave the
+        // masked state at ENDED. Restart the new item instead of letting the queue run out.
+        if (player.playbackState == Player.STATE_ENDED) {
+          player.seekTo(player.currentMediaItemIndex, 0L)
+        }
       } finally {
         applying = false
       }
@@ -962,7 +967,7 @@ internal object PlaybackRuntime {
         syncTicker()
         return
       }
-      if (playbackState == Player.STATE_ENDED && !applying) {
+      if (playbackState == Player.STATE_ENDED && !applying && exo?.playbackState == Player.STATE_ENDED) {
         reporter.onClock(wallMs(), paused = true)
         emit("ended", naturalEnd = true)
       } else if (!applying) {

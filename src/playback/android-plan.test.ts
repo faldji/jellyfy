@@ -131,6 +131,17 @@ describe('android playback plan', () => {
     expect(resumed.effects.map((effect) => effect.type)).toEqual(['resume']);
   });
 
+  it('never extends the queue from an end while repeat is on', () => {
+    const state = reduceNativeEvent(idleVisit(), event({ reason: 'track', revision: 1 })).state;
+    for (const repeat of ['one', 'all'] as const) {
+      const ended = reduceNativeEvent(
+        state,
+        event({ reason: 'ended', revision: 2, ended: true, playing: false, naturalEnd: true, repeat }),
+      );
+      expect(ended.effects).toEqual([]);
+    }
+  });
+
   it('extends the queue once per end and notifies auth failure once per episode', () => {
     let state = reduceNativeEvent(idleVisit(), event({ reason: 'track', revision: 1 })).state;
     const firstEnd = reduceNativeEvent(state, event({ reason: 'ended', revision: 2, ended: true, playing: false, naturalEnd: true }));
