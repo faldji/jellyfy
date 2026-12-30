@@ -12,22 +12,35 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   toggle: vi.fn(),
   send: vi.fn(async (..._args: unknown[]) => undefined),
+  command: vi.fn(async (..._args: unknown[]) => undefined),
+  playOnSession: vi.fn(async (..._args: unknown[]) => undefined),
+  enqueue: vi.fn(),
+  move: vi.fn(),
 }));
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'id' }));
-vi.mock('@/api/jellyfin', () => ({ createApi: () => ({}) }));
+vi.mock('@/api/jellyfin', () => ({
+  createApi: () => ({ sendPlaystateCommand: mocks.command, playOnSession: mocks.playOnSession }),
+}));
 vi.mock('@/api/sr', () => ({ isSrEnabled: () => true, srClientSessionId: () => 'listen-1' }));
 vi.mock('@/constants/app', () => ({ APP_NAME: 'Jellyfy' }));
 vi.mock('@/lib/media', () => ({ isAudio: (item: BaseItem) => item.type === 'Audio' }));
 vi.mock('@/playback/catalog', () => ({ loadTracksForItem: vi.fn(), loadTracksForMix: vi.fn() }));
 vi.mock('@/playback/engine', () => ({
   playback: {
-    snapshot: () => ({ shuffle: false, queue: mocks.queue }),
+    snapshot: () => ({ shuffle: false, queue: mocks.queue, index: 0, current: null }),
     playItems: mocks.playItems,
     releaseForCast: mocks.release,
+    handoffState: () => ({ continueWithSr: false }),
+    enqueue: mocks.enqueue,
+    move: mocks.move,
   },
 }));
-vi.mock('@/playback/handoff', () => ({ playOnTarget: mocks.send }));
+vi.mock('@/playback/handoff', () => ({
+  playOnTarget: mocks.send,
+  loadTracks: vi.fn(async () => []),
+  queueIds: (remote: { nowPlayingQueue?: { id: string }[] }) => (remote.nowPlayingQueue ?? []).map((q) => q.id),
+}));
 vi.mock('@/playback/cast', () => ({
   castControl: { togglePlay: mocks.toggle },
   fetchTarget: async () => mocks.sessions.shift() ?? null,
@@ -68,6 +81,57 @@ describe('playing something while casting', () => {
     expect(mocks.playItems).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining("Can't reach Web"));
     expect(useCast.getState().target?.id).toBe('web');
+  });
+});
+
+describe('switching the cast to another device', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.queue = [track('a'), track('b'), track('c')];
+    useCast.getState().begin({
+      ...target,
+      queue: ['a', 'b', 'c'],
+      handoff: { srSessionId: 'listen-9', startItemId: 'a', started: false, contextId: 'radio:x', continueWithSr: true, refs: {} },
+    });
+  });
+
+  it("sends the old device's live track and position under the same listen, then stops it", async () => {
+    const queue = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const live = { id: 'web', nowPlayingItem: { id: 'b' }, nowPlayingQueue: queue, playState: { positionTicks: 420_000_000 } };
+    mocks.sessions = [live, { id: 'tv' }, { id: 'tv', nowPlayingItem: { id: 'b' } }];
+    await castPlay.switchDevice(useCast.getState().target!, { id: 'tv', label: 'TV', client: 'Jellyfy' });
+
+    const [, id, , query, handoff] = mocks.send.mock.calls[0] as unknown[];
+    expect(id).toBe('tv');
+    expect(query).toMatchObject({ itemIds: ['a', 'b', 'c'], startIndex: 1, startPositionTicks: 420_000_000 });
+    expect(handoff).toMatchObject({ srSessionId: 'listen-9', contextId: 'radio:x', started: true });
+    expect(mocks.command).toHaveBeenCalledWith('web', 'Stop');
+    expect(useCast.getState().target?.id).toBe('tv');
+  });
+
+  it('stays on the old device and leaves it playing when the new one never starts', async () => {
+    mocks.sessions = [{ id: 'web', nowPlayingItem: { id: 'b' } }];
+    await castPlay.switchDevice(useCast.getState().target!, { id: 'tv', label: 'TV' });
+
+    expect(mocks.command).not.toHaveBeenCalled();
+    expect(useCast.getState().target?.id).toBe('web');
+  });
+});
+
+describe('adding to the queue while casting', () => {
+  it('adds on the device and places it after what that device plays', async () => {
+    vi.clearAllMocks();
+    mocks.queue = [track('a'), track('b'), track('c')];
+    mocks.enqueue.mockImplementation((item: BaseItem) => mocks.queue.push(item));
+    useCast.getState().begin({ ...target, queue: ['a', 'b', 'c'] });
+    useCast.getState().update({ id: 'web', nowPlayingItem: { id: 'b' } as BaseItem });
+    mocks.sessions = [{ id: 'web' }];
+
+    await castPlay.add(useCast.getState().target!, track('n'), 'next');
+
+    expect(mocks.playOnSession).toHaveBeenCalledWith('web', expect.objectContaining({ playCommand: 'PlayNext', itemIds: ['n'] }));
+    expect(mocks.move).toHaveBeenCalledWith(3, 2);
+    expect(useCast.getState().target?.queue).toContain('n');
   });
 });
 

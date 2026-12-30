@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { BaseItem, SessionInfo } from '@/api/types';
 import { castControl } from '@/playback/cast';
 import { castPlay } from '@/playback/cast-play';
+import { sessionDeviceLabel } from '@/playback/device-target';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
 import type { PlaybackTone } from '@/playback/eq';
 import { loadTargetSessions, playQueueRowOnTarget, sendQueueToSession } from '@/playback/handoff';
@@ -60,8 +61,15 @@ export const usePlayer = create<PlayerState>(() => ({
       ? castPlay.playItemInContext(target, item, context, options)
       : playback.playItemInContext(item, context, options);
   },
-  playNext: (item) => playback.playNext(item),
-  enqueue: (item) => playback.enqueue(item),
+  playNext: (item) => {
+    const target = useCast.getState().target;
+    return target ? castPlay.add(target, item, 'next') : playback.playNext(item);
+  },
+  enqueue: (item) => {
+    const target = useCast.getState().target;
+    if (target) void castPlay.add(target, item, 'last');
+    else playback.enqueue(item);
+  },
   // While another device plays, transport from any surface controls it instead of starting audio here.
   togglePlay: () => (useCast.getState().target ? castControl.togglePlay() : playback.togglePlay()),
   next: () => (useCast.getState().target ? castControl.next() : playback.next()),
@@ -79,7 +87,13 @@ export const usePlayer = create<PlayerState>(() => ({
   move: (from, to) => playback.move(from, to),
   updateItem: (item) => playback.updateItem(item),
   targetSessions: () => loadTargetSessions(),
-  playOnDevice: (target) => sendQueueToSession(target),
+  playOnDevice: (target) => {
+    const current = useCast.getState().target;
+    // Already casting: what moves is what that device plays, not the queue held here.
+    return current && target.id && current.id !== target.id
+      ? castPlay.switchDevice(current, { id: target.id, label: sessionDeviceLabel(target), client: target.client })
+      : sendQueueToSession(target);
+  },
 }));
 
 // Subscribe for the process lifetime. Do not tear this down on layout remount

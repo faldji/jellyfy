@@ -6,6 +6,7 @@ import { secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit } from '@/lib/play-all';
+import { savedCast } from '@/playback/cast-resume';
 import {
   playRequestForQueue,
   SESSION_ACTIVE_SECONDS,
@@ -49,7 +50,7 @@ export function pickHandoffSession(
   return candidates[0] ?? null;
 }
 
-function queueIds(remote: SessionInfo): string[] {
+export function queueIds(remote: SessionInfo): string[] {
   const fromQueue = (remote.nowPlayingQueue ?? [])
     .map((entry) => entry.id)
     .filter((id): id is string => Boolean(id));
@@ -102,6 +103,8 @@ export async function loadTracks(session: Session, ids: string[]): Promise<BaseI
 export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
   const snap = playback.snapshot();
   if (snap.current || snap.queue.length || snap.preparing) return false;
+  // A reloaded page that was casting takes up the remote control instead.
+  if (savedCast(session)) return false;
 
   let remote: SessionInfo | null = null;
   try {

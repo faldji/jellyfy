@@ -7,7 +7,7 @@ import { IconBtn } from '@/components/web/ui';
 import { WebSlider } from '@/components/web/WebSlider';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { artistLine, formatDuration } from '@/lib/format';
-import { castControl } from '@/playback/cast';
+import { castControl, returnToThisDevice } from '@/playback/cast';
 import { extrapolatePosition, mirrorFromSession } from '@/playback/cast-state';
 import { useCast } from '@/store/cast';
 import { useWebShell } from '@/store/web-shell';
@@ -37,6 +37,15 @@ export function CastBar() {
   const level = vol ?? (mirror.muted ? 0 : (mirror.volume ?? volume));
   const silent = mirror.muted || level === 0;
   const time = { color: c.textMuted, fontSize: 11, width: 40, fontVariantNumeric: 'tabular-nums' as const };
+  const lostAction = {
+    color: c.text,
+    border: `1px solid ${c.hairline}`,
+    borderRadius: 999,
+    padding: '2px 10px',
+    fontSize: 11,
+    fontWeight: 600,
+    flexShrink: 0,
+  };
 
   return (
     <div
@@ -64,12 +73,26 @@ export function CastBar() {
           <div style={{ fontSize: 12, marginTop: 2, color: c.textSub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {item ? artistLine(item) : ''}
           </div>
-          <div style={{ fontSize: 11, marginTop: 2, color: unreachable ? c.danger : c.accent, fontWeight: 600 }}>
-            {unreachable
-              ? `Can't reach ${target?.label}`
-              : sending
-                ? `Sending to ${target?.label}…`
-                : `Playing on ${target?.label}`}
+          <div
+            role="status"
+            style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, marginTop: 2, color: unreachable ? c.danger : c.accent, fontWeight: 600 }}>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {unreachable
+                ? `Lost connection to ${target?.label}`
+                : sending
+                  ? `Sending to ${target?.label}…`
+                  : `Playing on ${target?.label}`}
+            </span>
+            {unreachable ? (
+              <>
+                <button type="button" className="jf-btn" style={lostAction} onClick={() => void castControl.retry()}>
+                  Retry
+                </button>
+                <button type="button" className="jf-btn" style={lostAction} onClick={() => void returnToThisDevice()}>
+                  This device
+                </button>
+              </>
+            ) : null}
           </div>
         </div>
       </div>

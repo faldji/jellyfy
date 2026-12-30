@@ -29,7 +29,7 @@ import { hexAlpha } from '@/lib/color';
 import { artistLine } from '@/lib/format';
 import { isTransportBusy } from '@/lib/transport-busy';
 import { neighborIndex } from '@/lib/queue';
-import { castControl } from '@/playback/cast';
+import { castControl, returnToThisDevice } from '@/playback/cast';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -220,7 +220,7 @@ export function MiniPlayer() {
         : 'Loading…'
       : cast
         ? cast.unreachable
-          ? `Can't reach ${cast.target.label}`
+          ? `Lost connection to ${cast.target.label}`
           : cast.idle
           ? `Nothing playing on ${cast.target.label}`
           : `Playing on ${cast.target.label}`
@@ -255,42 +255,63 @@ export function MiniPlayer() {
             </Animated.View>
           </View>
         </GestureDetector>
-        <IconButton
-          name={liked ? 'heart' : 'heart-outline'}
-          size={22}
-          color={liked ? c.accent : c.textSub}
-          accessibilityLabel={liked ? 'Unlike' : 'Like'}
-          onPress={() => {
-            setLikedOverride({ id: current.id, value: !liked });
-            favorite.mutate({ item: current, favorite: !liked });
-          }}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}
-          hitSlop={4}
-          onPress={togglePlay}
-          disabled={locked}
-          style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed || cast?.idle ? 0.6 : 1 }]}>
-          {isTransportBusy({ preparing, buffering, playing, extending }) ? (
-            <ActivityIndicator color={c.onAccent} size="small" />
-          ) : (
-            <Ionicons
-              name={playing ? 'pause' : 'play'}
-              size={22}
-              color={c.onAccent}
-              style={playing ? undefined : styles.playNudge}
+        {cast?.unreachable ? (
+          <>
+            <IconButton
+              name="refresh"
+              size={24}
+              color={c.text}
+              accessibilityLabel="Retry"
+              onPress={() => void castControl.retry()}
             />
-          )}
-        </Pressable>
-        <IconButton
-          name="play-skip-forward"
-          size={28}
-          color={canNext ? c.text : c.textMuted}
-          disabled={!canNext}
-          accessibilityLabel="Next"
-          onPress={goNext}
-        />
+            <IconButton
+              name={Platform.OS === 'web' ? 'laptop-outline' : 'phone-portrait-outline'}
+              size={24}
+              color={c.accent}
+              accessibilityLabel={Platform.OS === 'web' ? 'This device' : 'This phone'}
+              onPress={() => void returnToThisDevice()}
+            />
+          </>
+        ) : (
+          <>
+            <IconButton
+              name={liked ? 'heart' : 'heart-outline'}
+              size={22}
+              color={liked ? c.accent : c.textSub}
+              accessibilityLabel={liked ? 'Unlike' : 'Like'}
+              onPress={() => {
+                setLikedOverride({ id: current.id, value: !liked });
+                favorite.mutate({ item: current, favorite: !liked });
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}
+              hitSlop={4}
+              onPress={togglePlay}
+              disabled={locked}
+              style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed || cast?.idle ? 0.6 : 1 }]}>
+              {isTransportBusy({ preparing, buffering, playing, extending }) ? (
+                <ActivityIndicator color={c.onAccent} size="small" />
+              ) : (
+                <Ionicons
+                  name={playing ? 'pause' : 'play'}
+                  size={22}
+                  color={c.onAccent}
+                  style={playing ? undefined : styles.playNudge}
+                />
+              )}
+            </Pressable>
+            <IconButton
+              name="play-skip-forward"
+              size={28}
+              color={canNext ? c.text : c.textMuted}
+              disabled={!canNext}
+              accessibilityLabel="Next"
+              onPress={goNext}
+            />
+          </>
+        )}
       </View>
       <ProgressTrack
         progress={progress}

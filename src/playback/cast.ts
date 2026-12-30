@@ -1,11 +1,13 @@
 import { createApi } from '@/api/jellyfin';
 import { secondsToTicks } from '@/lib/format';
 import { CAST_MISSED_POLLS, nextMissCount } from '@/playback/cast-state';
+import { saveCast, savedCast } from '@/playback/cast-resume';
 import { SESSION_ACTIVE_SECONDS } from '@/playback/device-target';
 import { playback } from '@/playback/engine';
-import { adoptFromRemote } from '@/playback/handoff';
+import { adoptFromRemote, queueIds } from '@/playback/handoff';
+import { stillSameQueue } from '@/playback/transfer';
 import { getSession } from '@/store/auth';
-import { useCast } from '@/store/cast';
+import { useCast, type CastTarget } from '@/store/cast';
 import { useToast } from '@/store/toast';
 
 const POLL_MS = 2000;
@@ -33,7 +35,20 @@ export function initCastController(): () => void {
   const lost = (label: string) => {
     if (misses < CAST_MISSED_POLLS || useCast.getState().unreachable) return;
     useCast.getState().markUnreachable();
-    useToast.getState().show(`Can't reach ${label}. Choose This device to play here.`);
+    useToast.getState().show(`Lost connection to ${label}.`);
+  };
+
+  // Take up a cast that a page reload forgot, only if the device still plays what it was given.
+  // Nothing is sent to it.
+  const resume = async (saved: CastTarget) => {
+    const remote = await fetchTarget(saved.id).catch(() => undefined);
+    if (remote === undefined || useCast.getState().target) return;
+    const theirs =
+      remote?.nowPlayingItem && !playback.snapshot().playing && stillSameQueue(queueIds(remote), saved.queue);
+    if (!theirs) return saveCast(getSession(), null);
+    useCast.getState().begin(saved);
+    useCast.getState().update(remote);
+    playback.releaseForCast();
   };
 
   const tick = async () => {
@@ -57,7 +72,8 @@ export function initCastController(): () => void {
 
   const unsubCast = useCast.subscribe((state, prev) => {
     playback.setCasting(Boolean(state.target));
-    if (state.target && !prev.target) {
+    if (state.target !== prev.target) saveCast(getSession(), state.target);
+    if (state.target && state.target.id !== prev.target?.id) {
       misses = 0;
       stopTimer();
       void tick();
@@ -83,6 +99,9 @@ export function initCastController(): () => void {
     else if (key === 'previous') void castControl.previous();
     else void castControl.togglePlay();
   });
+
+  const saved = useCast.getState().target ? null : savedCast(getSession());
+  if (saved) void resume(saved);
 
   return () => {
     stopTimer();
@@ -121,6 +140,15 @@ export const castControl = {
       api.sendGeneralCommand(id, 'SetVolume', { Volume: String(Math.round(Math.min(1, Math.max(0, volume)) * 100)) }),
     ),
   setMuted: (muted: boolean) => command((api, id) => api.sendGeneralCommand(id, muted ? 'Mute' : 'Unmute')),
+  /** Ask a lost device again. */
+  retry: async () => {
+    const target = useCast.getState().target;
+    if (!target) return;
+    const remote = await fetchTarget(target.id).catch(() => null);
+    if (useCast.getState().target?.id !== target.id) return;
+    if (remote) useCast.getState().update(remote);
+    else useToast.getState().show(`Still can't reach ${target.label}.`);
+  },
   /** Stop the other device and go back to controlling this one. */
   stop: async () => {
     await command((api, id) => api.sendPlaystateCommand(id, 'Stop'));
@@ -139,7 +167,11 @@ export async function returnToThisDevice(): Promise<void> {
   } catch {
     // Use what was last heard from it.
   }
-  if (!remote && useCast.getState().unreachable) remote = useCast.getState().remote;
+  if (!remote && useCast.getState().unreachable) {
+    remote = useCast.getState().remote;
+    // It may only be cut off from us and still playing.
+    void createApi(session).sendPlaystateCommand(target.id, 'Stop').catch(() => undefined);
+  }
   useCast.getState().end();
   if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true, target.queue, target.handoff);
 }

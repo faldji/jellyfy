@@ -129,6 +129,8 @@ function playingFrom(
   return { kicker: 'Now playing', label: 'Queue' };
 }
 
+const HERE = Platform.OS === 'web' ? 'This device' : 'This phone';
+
 function bumpSkip() {
   if (Platform.OS === 'web') return;
   void Haptics.selectionAsync();
@@ -244,7 +246,7 @@ export default function PlayerScreen() {
     const rows: SheetAction[] = [
       {
         key: 'here',
-        label: castTarget ? 'This phone · take playback back' : 'This phone',
+        label: castTarget ? `${HERE} · take playback back` : HERE,
         onPress: () => {
           if (castTarget) void returnToThisDevice();
         },
@@ -507,8 +509,26 @@ export default function PlayerScreen() {
         ) : null}
         {cast?.idle || cast?.unreachable ? (
           <Text style={[styles.status, { color: cast.unreachable ? c.danger : c.textSub }]}>
-            {cast.unreachable ? `Can't reach ${cast.target.label}` : `Nothing playing on ${cast.target.label}`}
+            {cast.unreachable ? `Lost connection to ${cast.target.label}` : `Nothing playing on ${cast.target.label}`}
           </Text>
+        ) : null}
+        {cast?.unreachable ? (
+          <View style={styles.lostRow}>
+            {[
+              { label: 'Retry', onPress: () => void castControl.retry() },
+              { label: HERE, onPress: () => void returnToThisDevice() },
+            ].map((action) => (
+              <Pressable
+                key={action.label}
+                onPress={action.onPress}
+                hitSlop={6}
+                style={[styles.lostBtn, { borderColor: c.hairline }]}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}>
+                <Text style={[styles.lostBtnText, { color: c.text }]}>{action.label}</Text>
+              </Pressable>
+            ))}
+          </View>
         ) : null}
       </View>
 
@@ -731,6 +751,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   artist: { fontSize: 15, marginTop: 4 },
   status: { fontSize: 12, marginTop: 4 },
+  lostRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  lostBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: 6 },
+  lostBtnText: { fontSize: 13, fontWeight: '600' },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
