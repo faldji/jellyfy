@@ -124,10 +124,10 @@ export default function SearchScreen() {
       artistIds: featured?.id ? [featured.id] : undefined,
       includeItemTypes: ['Audio'],
       sortBy: ['PlayCount', 'SortName'],
-      limit: 8,
+      limit: filter === 'Audio' ? 40 : 8,
       ...scoped,
     },
-    enabled && filter === 'all' && strongArtist
+    enabled && (filter === 'all' || filter === 'Audio') && strongArtist
   );
   const artistAlbums = useItems(
     ['search-artist-albums', featured?.id],
@@ -157,11 +157,12 @@ export default function SearchScreen() {
     const rows = paged.data?.pages.flatMap((page) => page.items ?? []) ?? [];
     if (filter !== 'Audio') return rows;
     // Songs tab keeps SR-ranked hits first so the SR tag and display reports stay accurate.
-    const ranked = split.songs.filter((song) => song.srRef);
+    // Name-only paging misses artist/album matches, so fall back to the mixed hits.
+    const ranked = rows.length ? split.songs.filter((song) => song.srRef) : [...split.songs, ...(artistSongs.data?.items ?? [])];
     if (!ranked.length) return rows;
     const ids = new Set(ranked.map((song) => song.id));
-    return [...ranked, ...rows.filter((row) => !ids.has(row.id))];
-  }, [filter, paged.data, split.songs]);
+    return [...ranked.filter((song, i) => ranked.findIndex((s) => s.id === song.id) === i), ...rows.filter((row) => !ids.has(row.id))];
+  }, [artistSongs.data?.items, filter, paged.data, split.songs]);
 
   const mix = useRadioMix(strongArtist ? featured?.id : undefined);
   const mixTracks = mix.data?.items ?? [];
@@ -526,7 +527,7 @@ export default function SearchScreen() {
             />
           )}
           ListEmptyComponent={
-            paged.isLoading ? (
+            paged.isLoading || (filter === 'Audio' && mixed.isLoading) ? (
               <ActivityIndicator color={c.text} style={{ marginTop: 32 }} />
             ) : paged.isError ? (
               <EmptyState
