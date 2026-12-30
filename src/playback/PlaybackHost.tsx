@@ -5,6 +5,7 @@ import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
 import { playback } from '@/playback/engine';
 import { adoptRemoteIfIdle } from '@/playback/handoff';
+import { initCastController } from '@/playback/cast';
 import { startRemoteReceiver } from '@/playback/remote-receiver';
 import { bindPlayerStore } from '@/store/player';
 import { useAuth } from '@/store/auth';
@@ -48,6 +49,11 @@ export function PlaybackHost() {
   useEffect(() => {
     if (!session || !remoteEnabled) return;
     return startRemoteReceiver(session);
+  }, [session, remoteEnabled]);
+
+  useEffect(() => {
+    if (!session || !remoteEnabled) return;
+    return initCastController();
   }, [session, remoteEnabled]);
 
   useEffect(() => {

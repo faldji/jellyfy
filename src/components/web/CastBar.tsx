@@ -1,0 +1,122 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
+
+import { CoverArt } from '@/components/CoverArt';
+import { CastPicker } from '@/components/web/CastPicker';
+import { IconBtn } from '@/components/web/ui';
+import { WebSlider } from '@/components/web/WebSlider';
+import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { artistLine, formatDuration } from '@/lib/format';
+import { castControl } from '@/playback/cast';
+import { extrapolatePosition, mirrorFromSession } from '@/playback/cast-state';
+import { useCast } from '@/store/cast';
+import { useWebShell } from '@/store/web-shell';
+import { useColors } from '@/theme/useColors';
+
+/** Player bar while another device plays. Controls go to that device; nothing plays or reports here. */
+export function CastBar() {
+  const c = useColors();
+  const target = useCast((s) => s.target);
+  const remote = useCast((s) => s.remote);
+  const fetchedAt = useCast((s) => s.fetchedAt);
+  const volume = useWebShell((s) => s.volume);
+  const [now, setNow] = useState(Date.now());
+  const [scrub, setScrub] = useState<number | null>(null);
+  const [vol, setVol] = useState<number | null>(null);
+  const mirror = mirrorFromSession(remote);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+
+  const item = mirror.item;
+  const position = scrub ?? extrapolatePosition(mirror, fetchedAt, now);
+  const level = vol ?? mirror.volume ?? volume;
+  const time = { color: c.textMuted, fontSize: 11, width: 40, fontVariantNumeric: 'tabular-nums' as const };
+
+  return (
+    <div
+      className="jf-text"
+      style={{
+        height: WEB_PLAYER_BAR_HEIGHT,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0,1fr) minmax(320px,640px) minmax(0,1fr)',
+        alignItems: 'center',
+        gap: 16,
+        padding: '0 16px',
+        boxSizing: 'border-box',
+        flexShrink: 0,
+        background: c.bgDeep,
+        borderTop: `1px solid ${c.hairline}`,
+      }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+        {item ? <CoverArt item={item} size={56} rounded="album" /> : null}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {item?.name ?? 'Waiting for the device…'}
+          </div>
+          <div style={{ fontSize: 12, marginTop: 2, color: c.textSub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {item ? artistLine(item) : ''}
+          </div>
+          <div style={{ fontSize: 11, marginTop: 2, color: c.accent, fontWeight: 600 }}>Playing on {target?.label}</div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <IconBtn name="play-skip-back" label="Previous" box={36} size={22} onClick={() => void castControl.previous()} />
+          <button
+            type="button"
+            className="jf-btn"
+            title={mirror.paused ? 'Play' : 'Pause'}
+            aria-label={mirror.paused ? 'Play' : 'Pause'}
+            onClick={() => void castControl.togglePlay()}
+            style={{ width: 40, height: 40, background: c.text, margin: '0 4px' }}>
+            <Ionicons name={mirror.paused ? 'play' : 'pause'} size={20} color={c.bg} style={mirror.paused ? { marginLeft: 2 } : undefined} />
+          </button>
+          <IconBtn name="play-skip-forward" label="Next" box={36} size={22} onClick={() => void castControl.next()} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
+          <span style={{ ...time, textAlign: 'right' }}>{formatDuration(position)}</span>
+          <WebSlider
+            label="Seek"
+            value={position}
+            max={mirror.duration}
+            onChange={setScrub}
+            onCommit={(v) => {
+              setScrub(null);
+              void castControl.seek(v);
+            }}
+            color={c.accent}
+            idleColor={c.text}
+            trackColor={c.elevate}
+            height={4}
+          />
+          <span style={{ ...time, textAlign: 'left' }}>{formatDuration(mirror.duration)}</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 }}>
+        <CastPicker />
+        <Ionicons name={level === 0 ? 'volume-mute' : 'volume-high'} size={18} color={c.textSub} />
+        <div style={{ width: 104, display: 'flex' }}>
+          <WebSlider
+            label="Remote volume"
+            value={level}
+            max={1}
+            onChange={setVol}
+            onCommit={(v) => {
+              setVol(null);
+              void castControl.setVolume(v);
+            }}
+            color={c.accent}
+            idleColor={c.text}
+            trackColor={c.elevate}
+            height={5}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

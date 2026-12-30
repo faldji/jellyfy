@@ -899,6 +899,18 @@ export class PlaybackEngine {
     this.emit();
   }
 
+  /**
+   * Hand playback to another device: stop here without SR events (the other device reports
+   * the listen) and close the Jellyfin play session. The local queue is kept.
+   */
+  releaseForCast() {
+    if (!this.currentItem()) return;
+    this.consumedLeave = this.leaveTicket;
+    this.quietStop();
+    this.releaseSession();
+    this.emit();
+  }
+
   /** Play if paused. A second play command from the lock screen does not pause. */
   async resume() {
     if (this.preparing) return;

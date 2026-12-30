@@ -255,6 +255,10 @@ export function createApi(session: Session) {
       return send<void>(`/Sessions/${sessionId}/Playing`, 'POST', undefined, query);
     },
 
+    sendGeneralCommand(sessionId: string, name: string, args?: Record<string, string>) {
+      return send<void>(`/Sessions/${sessionId}/Command`, 'POST', { Name: name, Arguments: args ?? {} });
+    },
+
     postCapabilities(query: Record<string, string>) {
       return send<void>('/Sessions/Capabilities', 'POST', undefined, query);
     },

@@ -136,6 +136,8 @@ export class AndroidPlaybackEngine {
   private prefetchedFor: string | null = null;
   private extendFailedFor: string | null = null;
   private heldPause: Extract<SrEffect, { type: 'pause' }> | null = null;
+  /** Set while a cast hand-off pause is in flight, so it reaches SR as nothing. */
+  private castQuiet = false;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly port: NativePort) {}
@@ -429,6 +431,14 @@ export class AndroidPlaybackEngine {
     await this.command('pause', '');
   }
 
+  /** Hand playback to another device: pause here without SR events. The queue stays. */
+  releaseForCast() {
+    if (!this.playing) return;
+    this.castQuiet = true;
+    this.heldPause = null;
+    void this.command('pause', '');
+  }
+
   async resume() {
     if (this.preparing || this.playing) return;
     await this.command('play', '');
@@ -652,6 +662,15 @@ export class AndroidPlaybackEngine {
     if (!event || isStaleNativeEvent(this.visit, event)) return;
     const reduced = reduceNativeEvent(this.visit, event);
     this.visit = reduced.state;
+    let effects = reduced.effects;
+    if (this.castQuiet) {
+      effects = [];
+      if (!event.playing) {
+        this.castQuiet = false;
+        // Forget the released visit so replacing the queue later does not report a skip.
+        this.visit = { ...this.visit, itemId: null, playSessionId: null, started: false };
+      }
+    }
     if (!this.preparing) this.project(event);
     else if (event.error) this.error = event.error;
     if (event.reason === 'position') {
@@ -670,7 +689,7 @@ export class AndroidPlaybackEngine {
     if (event.reason !== 'position') {
       this.maybePrefetchSr();
     }
-    const taken = takeSrEffects(this.heldPause, reduced.effects);
+    const taken = takeSrEffects(this.heldPause, effects);
     this.heldPause = taken.held;
     if (this.heldPause) {
       this.pauseTimer = setTimeout(() => {

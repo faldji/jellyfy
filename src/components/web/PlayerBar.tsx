@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 
 import { useFavoriteMutation } from '@/api/hooks';
 import { CoverArt } from '@/components/CoverArt';
+import { CastBar } from '@/components/web/CastBar';
+import { CastPicker } from '@/components/web/CastPicker';
 import { SeekBar, Transport } from '@/components/web/Transport';
 import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
@@ -11,6 +13,7 @@ import { artistLine } from '@/lib/format';
 import { usePlayer } from '@/store/player';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
+import { useCast } from '@/store/cast';
 
 export function PlayerBar() {
   const c = useColors();
@@ -24,7 +27,9 @@ export function PlayerBar() {
   const fs = useWebShell((s) => s.nowPlayingOpen && s.nowPlayingFullscreen);
   const toggleLyrics = useWebShell((s) => s.toggleLyrics);
   const shell = useWebShell.getState;
+  const casting = useCast((s) => s.target !== null);
 
+  if (casting) return <CastBar />;
   if (!current) return null;
   const liked = Boolean(current.userData?.isFavorite);
   const artistId = current.artistItems?.[0]?.id ?? current.albumArtists?.[0]?.id;
@@ -99,6 +104,7 @@ export function PlayerBar() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: 0 }}>
         <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={lyricsOpen} onClick={toggleLyrics} />
         <IconBtn name="list" label="Queue (Q)" active={queueOpen} onClick={toggleQueue} />
+        <CastPicker />
         <VolumeControl />
         <IconBtn name="chevron-up" label="Now playing" onClick={() => shell().setNowPlayingOpen(true)} />
         <IconBtn

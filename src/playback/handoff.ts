@@ -13,6 +13,7 @@ import {
 } from '@/playback/device-target';
 import { playback, type RepeatModeUi } from '@/playback/engine';
 import { getSession } from '@/store/auth';
+import { useCast } from '@/store/cast';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 
@@ -106,7 +107,11 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
     return false;
   }
   if (!remote) return false;
+  return adoptFromRemote(session, remote, false);
+}
 
+/** Copy a remote session's queue and position here, then stop it. `force` skips the idle check. */
+export async function adoptFromRemote(session: Session, remote: SessionInfo, force: boolean): Promise<boolean> {
   const allIds = queueIds(remote);
   if (!allIds.length) return false;
   const current = startIndexOf(remote, allIds);
@@ -124,7 +129,7 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
     tracks = [playing, ...tracks];
   }
   if (!tracks.length) return false;
-  if (playback.snapshot().current || playback.snapshot().queue.length) return false;
+  if (!force && (playback.snapshot().current || playback.snapshot().queue.length)) return false;
 
   const currentId = remote.nowPlayingItem?.id ?? window.ids[window.index];
   const found = tracks.findIndex((item) => sameId(item.id, currentId));
@@ -189,12 +194,7 @@ export async function sendQueueToSession(target: SessionInfo): Promise<void> {
     useToast.getState().show(FAILED);
     return;
   }
-  if (snap.playing) {
-    try {
-      await playback.pause();
-    } catch {
-      // The other client already accepted the queue.
-    }
-  }
+  if (snap.playing) playback.releaseForCast();
+  useCast.getState().begin({ id: target.id, label });
   useToast.getState().show(`Playing on ${label}`);
 }

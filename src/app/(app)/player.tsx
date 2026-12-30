@@ -44,6 +44,8 @@ import { closeOverlay } from '@/lib/navigation';
 import { neighborIndex } from '@/lib/queue';
 import { sessionDeviceLabel } from '@/playback/device-target';
 import { getSession } from '@/store/auth';
+import { useCast } from '@/store/cast';
+import { returnToThisDevice } from '@/playback/cast';
 import { usePlayer } from '@/store/player';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
@@ -166,6 +168,7 @@ export default function PlayerScreen() {
   const actions = useTrackActions();
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [devicesOpen, setDevicesOpen] = useState(false);
+  const castTarget = useCast((s) => s.target);
   const [deviceTargets, setDeviceTargets] = useState<SessionInfo[] | null>(null);
   const sendingDevice = useRef(false);
 
@@ -212,7 +215,15 @@ export default function PlayerScreen() {
     if (deviceTargets == null) {
       return [{ key: 'loading', label: 'Looking for devices…', disabled: true, onPress: () => undefined }];
     }
-    const rows: SheetAction[] = [{ key: 'here', label: 'This phone', onPress: () => undefined }];
+    const rows: SheetAction[] = [
+      {
+        key: 'here',
+        label: castTarget ? 'This phone · take playback back' : 'This phone',
+        onPress: () => {
+          if (castTarget) void returnToThisDevice();
+        },
+      },
+    ];
     if (deviceTargets.length === 0) {
       rows.push({ key: 'empty', label: 'No other devices', disabled: true, onPress: () => undefined });
     }
@@ -221,21 +232,19 @@ export default function PlayerScreen() {
       const track = target.nowPlayingItem?.name;
       rows.push({
         key: target.id ?? name,
-        label: track ? `${name} · ${track}` : name,
+        label: (track ? `${name} · ${track}` : name) + (castTarget?.id === target.id ? ' · playing' : ''),
         onPress: () => {
           if (sendingDevice.current) return;
           sendingDevice.current = true;
-          void usePlayer
-            .getState()
-            .playOnDevice(target)
-            .finally(() => {
-              sendingDevice.current = false;
-            });
+          const done = () => {
+            sendingDevice.current = false;
+          };
+          usePlayer.getState().playOnDevice(target).then(done, done);
         },
       });
     }
     return rows;
-  }, [deviceTargets]);
+  }, [deviceTargets, castTarget]);
   const artSize = Math.round(Math.min(width - 64, Math.max(196, height * 0.34), 328));
   const wash = current ? colorFromId(current.id) : c.bg;
 

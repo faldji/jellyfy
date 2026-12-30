@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { createApi, type Session } from '@/api/jellyfin';
 import { ticksToSeconds } from '@/lib/format';
 import { loadTracks } from '@/playback/handoff';
@@ -10,6 +12,7 @@ import {
   type RemoteCommand,
 } from '@/playback/remote-commands';
 import { useSettings } from '@/store/settings';
+import { useWebShell } from '@/store/web-shell';
 
 async function run(session: Session, cmd: RemoteCommand) {
   switch (cmd.kind) {
@@ -46,7 +49,8 @@ async function run(session: Session, cmd: RemoteCommand) {
     case 'seek':
       return playback.seek(ticksToSeconds(cmd.positionTicks));
     case 'volume':
-      useSettings.getState().setVolume(cmd.volume);
+      if (Platform.OS === 'web') useWebShell.getState().setVolumeLevel(cmd.volume);
+      else useSettings.getState().setVolume(cmd.volume);
       return;
     default:
       return;
@@ -119,8 +123,11 @@ export function startRemoteReceiver(session: Session): () => void {
   };
 
   connect();
+  // Jellyfin only stamps activity on REST calls; without this an idle receiver drops out of device pickers.
+  const heartbeat = setInterval(() => void register(), 45_000);
   return () => {
     stopped = true;
+    clearInterval(heartbeat);
     if (retry) clearTimeout(retry);
     if (keepAlive) clearInterval(keepAlive);
     try {

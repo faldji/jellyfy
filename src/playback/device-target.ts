@@ -22,8 +22,8 @@ export function sessionDeviceLabel(entry: Pick<SessionInfo, 'deviceName' | 'clie
 }
 
 function checkedInAt(entry: SessionInfo): number {
-  const stamp = Date.parse(entry.lastPlaybackCheckIn || entry.lastActivityDate || '');
-  return Number.isFinite(stamp) ? stamp : 0;
+  const stamps = [entry.lastPlaybackCheckIn, entry.lastActivityDate].map((s) => Date.parse(s || '')).filter(Number.isFinite);
+  return stamps.length ? Math.max(...stamps) : 0;
 }
 
 /** Other clients that can take a remote Play command. Stricter than the idle handoff pull. */
