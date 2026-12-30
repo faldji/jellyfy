@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import type { BaseItem, SessionInfo } from '@/api/types';
 import { castControl } from '@/playback/cast';
+import { castPlay } from '@/playback/cast-play';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
 import type { PlaybackTone } from '@/playback/eq';
 import { loadTargetSessions, playQueueRowOnTarget, sendQueueToSession } from '@/playback/handoff';
@@ -36,11 +37,29 @@ type PlayerState = PlaybackSnapshot & {
 
 export const usePlayer = create<PlayerState>(() => ({
   ...playback.snapshot(),
-  playItems: (items, startIndex, options) => playback.playItems(items, startIndex, options),
-  playItem: (item, options) => playback.playItem(item, options),
-  playMix: (item, options) => playback.playMix(item, options),
-  playCollection: (items, options) => playback.playCollection(items, options),
-  playItemInContext: (item, context, options) => playback.playItemInContext(item, context, options),
+  // While casting, "play this" goes to the other device.
+  playItems: (items, startIndex, options) => {
+    const target = useCast.getState().target;
+    return target ? castPlay.playItems(target, items, startIndex, options) : playback.playItems(items, startIndex, options);
+  },
+  playItem: (item, options) => {
+    const target = useCast.getState().target;
+    return target ? castPlay.playItem(target, item, options) : playback.playItem(item, options);
+  },
+  playMix: (item, options) => {
+    const target = useCast.getState().target;
+    return target ? castPlay.playMix(target, item, options) : playback.playMix(item, options);
+  },
+  playCollection: (items, options) => {
+    const target = useCast.getState().target;
+    return target ? castPlay.playCollection(target, items, options) : playback.playCollection(items, options);
+  },
+  playItemInContext: (item, context, options) => {
+    const target = useCast.getState().target;
+    return target
+      ? castPlay.playItemInContext(target, item, context, options)
+      : playback.playItemInContext(item, context, options);
+  },
   playNext: (item) => playback.playNext(item),
   enqueue: (item) => playback.enqueue(item),
   // While another device plays, transport from any surface controls it instead of starting audio here.

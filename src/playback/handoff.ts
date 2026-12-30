@@ -196,6 +196,8 @@ export async function loadTargetSessions(): Promise<SessionInfo[]> {
 
 /** Ask another client to play the current window, then pause here. The local queue stays. */
 export async function sendQueueToSession(target: SessionInfo): Promise<void> {
+  // Picking the device we already cast to would replace its queue with our stale copy.
+  if (useCast.getState().target?.id === target.id) return;
   const session = getSession();
   const label = sessionDeviceLabel(target);
   const snap = playback.snapshot();
@@ -239,7 +241,7 @@ function outgoingHandoff(
   };
 }
 
-async function playOnTarget(
+export async function playOnTarget(
   session: Session,
   targetId: string,
   client: string | null | undefined,

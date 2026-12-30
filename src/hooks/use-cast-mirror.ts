@@ -5,11 +5,13 @@ import { useCast, type CastTarget } from '@/store/cast';
 import { usePlayer } from '@/store/player';
 
 /** The cast target's playback as this device should draw it, or null when audio plays here. */
-export function useCastMirror(): (CastView & { target: CastTarget }) | null {
+export function useCastMirror(): (CastView & { target: CastTarget; unreachable: boolean }) | null {
   const target = useCast((s) => s.target);
   const remote = useCast((s) => s.remote);
   const fetchedAt = useCast((s) => s.fetchedAt);
   const seekHold = useCast((s) => s.seekHold);
+  const sending = useCast((s) => s.sending);
+  const unreachable = useCast((s) => s.unreachable);
   const queue = usePlayer((s) => s.queue);
   const current = usePlayer((s) => s.current);
   const localPosition = usePlayer((s) => (target ? s.position : 0));
@@ -32,5 +34,13 @@ export function useCastMirror(): (CastView & { target: CastTarget }) | null {
     seekHold,
     local: { queue, current, position: localPosition },
   });
-  return { ...view, target };
+  return { ...view, pending: view.pending || sending, target, unreachable };
+}
+
+/** Whether music is playing on whichever device this one is showing. */
+export function useTransportPlaying(): boolean {
+  const casting = useCast((s) => s.target !== null);
+  const remotePlaying = useCast((s) => s.remote?.playState?.isPaused === false);
+  const playing = usePlayer((s) => s.playing);
+  return casting ? remotePlaying : playing;
 }

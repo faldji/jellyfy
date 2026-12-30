@@ -1,11 +1,12 @@
 import type { BaseItem } from '@/api/types';
+import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { isTransportBusy } from '@/lib/transport-busy';
 import { usePlayer } from '@/store/player';
 
 export function useCollectionPlayback(contextId?: string, items: BaseItem[] = [], seed?: BaseItem | null) {
   const playCollection = usePlayer((s) => s.playCollection);
   const togglePlay = usePlayer((s) => s.togglePlay);
-  const playing = usePlayer((s) => s.playing);
+  const playing = useTransportPlaying();
   const preparing = usePlayer((s) => s.preparing);
   const buffering = usePlayer((s) => s.buffering);
   const extending = usePlayer((s) => s.extending);

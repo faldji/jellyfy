@@ -219,7 +219,9 @@ export function MiniPlayer() {
         ? `Connecting to ${cast.target.label}…`
         : 'Loading…'
       : cast
-        ? cast.idle
+        ? cast.unreachable
+          ? `Can't reach ${cast.target.label}`
+          : cast.idle
           ? `Nothing playing on ${cast.target.label}`
           : `Playing on ${cast.target.label}`
         : artistLine(current) || track;

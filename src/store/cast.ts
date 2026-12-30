@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
 import type { SessionInfo } from '@/api/types';
-import type { Hold } from '@/playback/cast-state';
+import { secondsToTicks } from '@/lib/format';
+import { extrapolatePosition, mirrorFromSession, type Hold } from '@/playback/cast-state';
 import type { Handoff } from '@/playback/transfer';
 
 export type CastTarget = { id: string; label: string; client?: string | null; queue?: string[]; handoff?: Handoff };
@@ -11,6 +12,12 @@ type CastState = {
   remote: SessionInfo | null;
   fetchedAt: number;
   seekHold: Hold | null;
+  /** A chosen song or collection is on its way to the device. */
+  sending: boolean;
+  /** The device stopped answering. Casting stays on until "This device" is chosen. */
+  unreachable: boolean;
+  setSending: (sending: boolean) => void;
+  markUnreachable: () => void;
   begin: (target: CastTarget) => void;
   /** Same device, new queue: what it reports stays. */
   setTarget: (target: CastTarget) => void;
@@ -25,10 +32,32 @@ export const useCast = create<CastState>((set) => ({
   remote: null,
   fetchedAt: 0,
   seekHold: null,
-  begin: (target) => set({ target, remote: null, fetchedAt: 0, seekHold: null }),
+  sending: false,
+  unreachable: false,
+  setSending: (sending) => set({ sending }),
+  // Freeze what was last heard: paused, at the position it had reached.
+  markUnreachable: () =>
+    set((state) => {
+      const now = Date.now();
+      const mirror = mirrorFromSession(state.remote);
+      return {
+        unreachable: true,
+        sending: false,
+        fetchedAt: now,
+        remote: state.remote && {
+          ...state.remote,
+          playState: {
+            ...state.remote.playState,
+            isPaused: true,
+            positionTicks: secondsToTicks(extrapolatePosition(mirror, state.fetchedAt, now)),
+          },
+        },
+      };
+    }),
+  begin: (target) => set({ target, remote: null, fetchedAt: 0, seekHold: null, sending: false, unreachable: false }),
   setTarget: (target) => set({ target, seekHold: null }),
-  update: (remote) => set({ remote, fetchedAt: Date.now() }),
+  update: (remote) => set({ remote, fetchedAt: Date.now(), unreachable: false }),
   holdSeek: (seconds) =>
     set((state) => ({ seekHold: { value: seconds, at: Date.now(), itemId: state.remote?.nowPlayingItem?.id } })),
-  end: () => set({ target: null, remote: null, fetchedAt: 0, seekHold: null }),
+  end: () => set({ target: null, remote: null, fetchedAt: 0, seekHold: null, sending: false, unreachable: false }),
 }));

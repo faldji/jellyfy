@@ -14,6 +14,7 @@ import { useFavoriteMutation } from '@/api/hooks';
 import type { BaseItem } from '@/api/types';
 import { SpectrumBars } from '@/components/SpectrumBars';
 import { isCollectionItem, isItemActive } from '@/lib/media';
+import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -89,7 +90,7 @@ type Props = {
 export function CoverActions({ item, size, compact, onPlay }: Props) {
   const c = useColors();
   const current = usePlayer((s) => s.current);
-  const playing = usePlayer((s) => s.playing);
+  const playing = useTransportPlaying();
   const preparing = usePlayer((s) => s.preparing);
   const contextId = usePlayer((s) => s.contextId);
   const togglePlay = usePlayer((s) => s.togglePlay);

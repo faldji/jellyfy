@@ -14,6 +14,7 @@ import { artistLine, formatTicks } from '@/lib/format';
 import { webItemProps } from '@/lib/web-items';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
+import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -38,7 +39,7 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
     return true;
   });
   const currentId = usePlayer((s) => s.current?.id);
-  const playing = usePlayer((s) => s.playing);
+  const playing = useTransportPlaying();
   const favorite = useFavoriteMutation();
   const [hover, setHover] = useState(false);
   const web = Platform.OS === 'web';

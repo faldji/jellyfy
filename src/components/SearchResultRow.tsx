@@ -8,6 +8,7 @@ import { CoverActions, isItemActive } from '@/components/CoverActions';
 import { IconButton } from '@/components/IconButton';
 import { spacing } from '@/constants/theme';
 import { artistLine } from '@/lib/format';
+import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -31,7 +32,7 @@ type Props = {
 export function SearchResultRow({ item, onPress, onMore }: Props) {
   const c = useColors();
   const current = usePlayer((s) => s.current);
-  const playing = usePlayer((s) => s.playing);
+  const playing = useTransportPlaying();
   const contextId = usePlayer((s) => s.contextId);
   const favorite = useFavoriteMutation();
   const active = isItemActive(item, current, contextId);

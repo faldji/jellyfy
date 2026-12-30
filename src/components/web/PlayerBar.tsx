@@ -39,6 +39,9 @@ export function PlayerBar() {
       className="jf-text"
       style={{
         height: WEB_PLAYER_BAR_HEIGHT,
+        // Above the Now Playing view, so popovers opening upwards aren't covered.
+        position: 'relative',
+        zIndex: 860,
         display: 'grid',
         gridTemplateColumns: 'minmax(0,1fr) minmax(320px,640px) minmax(0,1fr)',
         alignItems: 'center',

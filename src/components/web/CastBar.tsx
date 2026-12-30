@@ -19,6 +19,8 @@ export function CastBar() {
   const target = useCast((s) => s.target);
   const remote = useCast((s) => s.remote);
   const fetchedAt = useCast((s) => s.fetchedAt);
+  const sending = useCast((s) => s.sending);
+  const unreachable = useCast((s) => s.unreachable);
   const volume = useWebShell((s) => s.volume);
   const [now, setNow] = useState(Date.now());
   const [scrub, setScrub] = useState<number | null>(null);
@@ -41,6 +43,8 @@ export function CastBar() {
       className="jf-text"
       style={{
         height: WEB_PLAYER_BAR_HEIGHT,
+        position: 'relative',
+        zIndex: 860,
         display: 'grid',
         gridTemplateColumns: 'minmax(0,1fr) minmax(320px,640px) minmax(0,1fr)',
         alignItems: 'center',
@@ -60,7 +64,13 @@ export function CastBar() {
           <div style={{ fontSize: 12, marginTop: 2, color: c.textSub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {item ? artistLine(item) : ''}
           </div>
-          <div style={{ fontSize: 11, marginTop: 2, color: c.accent, fontWeight: 600 }}>Playing on {target?.label}</div>
+          <div style={{ fontSize: 11, marginTop: 2, color: unreachable ? c.danger : c.accent, fontWeight: 600 }}>
+            {unreachable
+              ? `Can't reach ${target?.label}`
+              : sending
+                ? `Sending to ${target?.label}…`
+                : `Playing on ${target?.label}`}
+          </div>
         </div>
       </div>
 

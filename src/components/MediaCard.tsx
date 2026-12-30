@@ -8,6 +8,7 @@ import { CARD_SIZE, spacing } from '@/constants/theme';
 import { artistLine, yearOf } from '@/lib/format';
 import { isAudio } from '@/lib/media';
 import { webItemProps } from '@/lib/web-items';
+import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -25,7 +26,7 @@ type Props = {
 export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continueWithSr, contextId: playContextId }: Props) {
   const c = useColors();
   const current = usePlayer((s) => s.current);
-  const playing = usePlayer((s) => s.playing);
+  const playing = useTransportPlaying();
   const contextId = usePlayer((s) => s.contextId);
   const active = isItemActive(item, current, contextId);
   const circle = item.type === 'MusicArtist';

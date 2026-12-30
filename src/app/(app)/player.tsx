@@ -215,7 +215,12 @@ export default function PlayerScreen() {
   };
   const source = current ? playingFrom(contextId, current) : null;
   const device = resolveDeviceName();
-  const outputLabel = castTarget ? `Playing on ${castTarget.label}` : device;
+  const castUnreachable = useCast((s) => s.unreachable);
+  const outputLabel = castTarget
+    ? castUnreachable
+      ? `Can't reach ${castTarget.label}`
+      : `Playing on ${castTarget.label}`
+    : device;
 
   useEffect(() => {
     if (!devicesOpen || !remoteControlEnabled) return;
@@ -500,8 +505,10 @@ export default function PlayerScreen() {
             {cast ? `Connecting to ${cast.target.label}…` : 'Loading…'}
           </Text>
         ) : null}
-        {cast?.idle ? (
-          <Text style={[styles.status, { color: c.textSub }]}>Nothing playing on {cast.target.label}</Text>
+        {cast?.idle || cast?.unreachable ? (
+          <Text style={[styles.status, { color: cast.unreachable ? c.danger : c.textSub }]}>
+            {cast.unreachable ? `Can't reach ${cast.target.label}` : `Nothing playing on ${cast.target.label}`}
+          </Text>
         ) : null}
       </View>
 

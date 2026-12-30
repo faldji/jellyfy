@@ -10,11 +10,12 @@ import { useToast } from '@/store/toast';
 
 const POLL_MS = 2000;
 
-async function fetchRemote(id: string) {
+/** The target's session, or null when it is gone or no longer takes commands. */
+export async function fetchTarget(id: string) {
   const session = getSession();
   if (!session) return undefined;
   const list = await createApi(session).sessions({ activeWithinSeconds: SESSION_ACTIVE_SECONDS });
-  return list.find((entry) => entry.id === id) ?? null;
+  return list.find((entry) => entry.id === id && entry.supportsRemoteControl !== false) ?? null;
 }
 
 /** Poll the cast target while one is set. Local audio starting ends casting and stops the remote. */
@@ -28,22 +29,27 @@ export function initCastController(): () => void {
     timer = null;
   };
 
+  // Ending the cast here would make the next tap play on this device without being asked.
+  const lost = (label: string) => {
+    if (misses < CAST_MISSED_POLLS || useCast.getState().unreachable) return;
+    useCast.getState().markUnreachable();
+    useToast.getState().show(`Can't reach ${label}. Choose This device to play here.`);
+  };
+
   const tick = async () => {
     const target = useCast.getState().target;
     if (!target || busy) return;
     busy = true;
     try {
-      const remote = await fetchRemote(target.id);
+      const remote = await fetchTarget(target.id);
       if (useCast.getState().target?.id !== target.id) return;
       if (remote === undefined) return;
       misses = nextMissCount(remote !== null, misses);
       if (remote) useCast.getState().update(remote);
-      else if (misses >= CAST_MISSED_POLLS) {
-        useCast.getState().end();
-        useToast.getState().show(`${target.label} disconnected`);
-      }
+      else lost(target.label);
     } catch {
       misses = nextMissCount(false, misses);
+      if (useCast.getState().target?.id === target.id) lost(target.label);
     } finally {
       busy = false;
     }
@@ -91,7 +97,7 @@ function command(run: (api: ReturnType<typeof createApi>, id: string) => Promise
   const target = useCast.getState().target;
   if (!session || !target) return Promise.resolve();
   return run(createApi(session), target.id)
-    .then(() => fetchRemote(target.id))
+    .then(() => fetchTarget(target.id))
     .then((remote) => {
       if (remote && useCast.getState().target?.id === target.id) useCast.getState().update(remote);
     })
@@ -129,10 +135,11 @@ export async function returnToThisDevice(): Promise<void> {
   if (!session || !target) return;
   let remote = null;
   try {
-    remote = await fetchRemote(target.id);
+    remote = await fetchTarget(target.id);
   } catch {
-    // Fall through to ending the cast.
+    // Use what was last heard from it.
   }
+  if (!remote && useCast.getState().unreachable) remote = useCast.getState().remote;
   useCast.getState().end();
   if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true, target.queue, target.handoff);
 }
