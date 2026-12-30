@@ -109,7 +109,6 @@ export default function PlaylistScreen() {
         playing={collection.playing}
         busy={collection.busy}
         onPlay={() => {
-          if (collection.busy) return;
           if (collection.active || (!tracks.hasNextPage && items.length)) {
             collection.play();
             return;
@@ -117,7 +116,7 @@ export default function PlaylistScreen() {
           if (playlist.data) void playItem(playlist.data, { contextId: id });
         }}
         onShuffle={() => {
-          if (collection.busy) return;
+          if (collection.preparing) return;
           if (!tracks.hasNextPage && items.length) {
             collection.shuffle();
             return;

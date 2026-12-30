@@ -143,13 +143,12 @@ export default function ArtistScreen() {
           name="shuffle"
           label="Shuffle"
           onPress={() => {
-            if (collection.busy) return;
+            if (collection.preparing) return;
             if (artist.data) void playItem(artist.data, { shuffle: true, contextId: id });
           }}
         />
         <Pressable
           onPress={() => {
-            if (collection.busy) return;
             if (collection.active) {
               collection.play();
               return;

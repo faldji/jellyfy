@@ -38,7 +38,6 @@ export default function AlbumScreen() {
   const discs = useMemo(() => groupAlbumDiscs(items), [items]);
   const multiDisc = discs.length > 1;
   const collection = useCollectionPlayback(id, items, album.data);
-  const albumPlaying = collection.playing || collection.busy;
   const bottomPad = useNowPlayingPadding();
   const artistId = album.data?.albumArtists?.[0]?.id ?? album.data?.artistItems?.[0]?.id;
   const meta = [
@@ -105,7 +104,7 @@ export default function AlbumScreen() {
           name="shuffle"
           label="Shuffle album"
           onPress={() => {
-            if (collection.busy) return;
+            if (collection.preparing) return;
             if (!tracks.hasNextPage && items.length) {
               collection.shuffle();
               return;
@@ -115,7 +114,6 @@ export default function AlbumScreen() {
         />
         <Pressable
           onPress={() => {
-            if (collection.busy) return;
             if (collection.active || (!tracks.hasNextPage && items.length)) {
               collection.play();
               return;
@@ -123,11 +121,11 @@ export default function AlbumScreen() {
             if (album.data) void playItem(album.data, { contextId: id });
           }}
           style={[styles.play, { backgroundColor: c.accent }]}
-          accessibilityLabel={collection.busy ? 'Loading' : albumPlaying ? 'Pause' : 'Play'}>
+          accessibilityLabel={collection.busy ? 'Loading' : collection.playing ? 'Pause' : 'Play'}>
           {collection.busy ? (
             <ActivityIndicator color={c.onAccent} />
           ) : (
-            <Ionicons name={albumPlaying ? 'pause' : 'play'} size={28} color={c.onAccent} />
+            <Ionicons name={collection.playing ? 'pause' : 'play'} size={28} color={c.onAccent} />
           )}
         </Pressable>
       </View>
