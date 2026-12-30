@@ -68,6 +68,9 @@ function playingFrom(
   if (contextId === 'library') {
     return { kicker: 'Playing from', label: 'Your Library', href: '/(app)/(tabs)/library' };
   }
+  if (contextId === 'recommended') {
+    return { kicker: 'Playing from', label: 'Recommended for you', href: '/(app)/(tabs)' };
+  }
   if (contextId === 'search') {
     return { kicker: 'Playing from', label: 'Search', href: '/(app)/(tabs)/search' };
   }

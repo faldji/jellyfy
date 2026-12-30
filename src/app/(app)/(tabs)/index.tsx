@@ -289,11 +289,13 @@ export default function HomeScreen() {
                 size={size}
                 playQueue={items.some((row) => isAudio(row)) ? items : undefined}
                 continueWithSr={section.id === 'recommendedForYou'}
+                contextId={section.id === 'recommendedForYou' ? 'recommended' : undefined}
                 onPress={() => {
                   if (item.type === 'Audio') {
                     const fromSr = section.id === 'recommendedForYou';
                     void playItems(fromSr ? items : [item], fromSr ? items.findIndex((row) => row.id === item.id) : 0, {
                       continueWithSr: fromSr,
+                      contextId: fromSr ? 'recommended' : undefined,
                     });
                   }
                   else router.push(hrefForItem(item));

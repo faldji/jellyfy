@@ -18,9 +18,11 @@ type Props = {
   /** When set, the cover play disc uses this queue instead of starting a one-track session. */
   playQueue?: BaseItem[];
   continueWithSr?: boolean;
+  /** Names the shelf in "Playing from" for queues started from the cover disc. */
+  contextId?: string;
 };
 
-export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continueWithSr }: Props) {
+export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continueWithSr, contextId: playContextId }: Props) {
   const c = useColors();
   const current = usePlayer((s) => s.current);
   const playing = usePlayer((s) => s.playing);
@@ -57,7 +59,7 @@ export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continue
               playQueue?.length && isAudio(item)
                 ? () => {
                     const start = Math.max(0, playQueue.findIndex((row) => row.id === item.id));
-                    void usePlayer.getState().playItems(playQueue, start, { continueWithSr });
+                    void usePlayer.getState().playItems(playQueue, start, { continueWithSr, contextId: playContextId });
                   }
                 : undefined
             }
