@@ -1,4 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { authorizationHeader } from '@/api/client';
@@ -17,8 +19,13 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
+const styles = StyleSheet.create({
+  placeholder: { alignItems: 'center', justifyContent: 'center' },
+});
+
 export function CoverArt({ item, size, rounded = 'album', style }: Props) {
   const c = useColors();
+  const [failed, setFailed] = useState(false);
   const session = useAuth((s) => s.session);
   const record = useDownloads((s) => (item ? s.items[item.id] : undefined));
   const radius =
@@ -55,7 +62,18 @@ export function CoverArt({ item, size, rounded = 'album', style }: Props) {
           cachePolicy="memory-disk"
           transition={200}
           recyclingKey={item?.id}
+          onError={() => setFailed(true)}
+          onLoad={() => setFailed(false)}
         />
+      ) : null}
+      {failed ? (
+        <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
+          <Ionicons
+            name={item?.type === 'MusicArtist' ? 'person' : 'musical-notes'}
+            size={Math.max(14, size * 0.4)}
+            color="rgba(255,255,255,0.7)"
+          />
+        </View>
       ) : null}
       {!uri ? <View style={[StyleSheet.absoluteFill, { borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, borderRadius: radius }]} /> : null}
     </View>
