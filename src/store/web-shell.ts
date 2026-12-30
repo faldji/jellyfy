@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { enterBrowserFullscreen, exitBrowserFullscreen } from '@/lib/browser-fullscreen';
 import { usePlayer } from '@/store/player';
 
 export const SIDEBAR_MIN = 200;
@@ -19,6 +20,7 @@ type WebShellState = {
   queueOpen: boolean;
   lyricsOpen: boolean;
   nowPlayingOpen: boolean;
+  nowPlayingFullscreen: boolean;
   nowPlayingPanel: NowPlayingPanel;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
@@ -32,6 +34,8 @@ type WebShellState = {
   setLyricsOpen: (open: boolean) => void;
   toggleLyrics: () => void;
   setNowPlayingOpen: (open: boolean) => void;
+  setNowPlayingFullscreen: (on: boolean) => void;
+  toggleNowPlayingFullscreen: () => void;
   setNowPlayingPanel: (panel: NowPlayingPanel) => void;
   setPaletteOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
@@ -50,6 +54,7 @@ export const useWebShell = create<WebShellState>()(
       queueOpen: false,
       lyricsOpen: false,
       nowPlayingOpen: false,
+      nowPlayingFullscreen: false,
       nowPlayingPanel: 'queue',
       paletteOpen: false,
       shortcutsOpen: false,
@@ -76,8 +81,24 @@ export const useWebShell = create<WebShellState>()(
       setLyricsOpen: (lyricsOpen) =>
         set({ lyricsOpen, ...(lyricsOpen ? { nowPlayingOpen: false, queueOpen: false } : {}) }),
       toggleLyrics: () => get().setLyricsOpen(!get().lyricsOpen),
-      setNowPlayingOpen: (nowPlayingOpen) =>
-        set({ nowPlayingOpen, ...(nowPlayingOpen ? { queueOpen: false, lyricsOpen: false } : {}) }),
+      setNowPlayingOpen: (nowPlayingOpen) => {
+        if (nowPlayingOpen) set({ nowPlayingOpen, queueOpen: false, lyricsOpen: false });
+        else {
+          set({ nowPlayingOpen, nowPlayingFullscreen: false });
+          void exitBrowserFullscreen();
+        }
+      },
+      setNowPlayingFullscreen: (nowPlayingFullscreen) => set({ nowPlayingFullscreen }),
+      toggleNowPlayingFullscreen: () => {
+        if (get().nowPlayingOpen && get().nowPlayingFullscreen) {
+          set({ nowPlayingFullscreen: false });
+          void exitBrowserFullscreen();
+          return;
+        }
+        set({ nowPlayingOpen: true, nowPlayingFullscreen: true, queueOpen: false, lyricsOpen: false });
+        // Without the Fullscreen API the overlay still covers the whole viewport.
+        void enterBrowserFullscreen();
+      },
       setNowPlayingPanel: (nowPlayingPanel) => set({ nowPlayingPanel }),
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

@@ -12,6 +12,8 @@ import { SeekBar, Transport } from '@/components/web/Transport';
 import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
 import { colorFromId } from '@/lib/hash-color';
+import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { SIDEBAR_RAIL } from '@/store/web-shell';
 import { artistLine } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
@@ -37,6 +39,11 @@ function Body() {
   const panel = useWebShell((s) => s.nowPlayingPanel);
   const setPanel = useWebShell((s) => s.setNowPlayingPanel);
   const setOpen = useWebShell((s) => s.setNowPlayingOpen);
+  const fs = useWebShell((s) => s.nowPlayingFullscreen);
+  const toggleFs = useWebShell((s) => s.toggleNowPlayingFullscreen);
+  const sidebarWidth = useWebShell((s) => (s.sidebarCollapsed ? SIDEBAR_RAIL : s.sidebarWidth));
+  const { width } = useWindowDimensions();
+  const inApp = !fs && width >= 900;
   const favorite = useFavoriteMutation();
   const liked = Boolean(current.userData?.isFavorite);
   const artistId = current.artistItems?.[0]?.id ?? current.albumArtists?.[0]?.id;
@@ -53,7 +60,11 @@ function Body() {
       className="jf-text jf-np"
       role="dialog"
       aria-label="Now playing"
-      style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 2000, background: c.bgDeep, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: c.text }}>
+      style={
+        inApp
+          ? { position: 'fixed', top: 8, right: 8, bottom: WEB_PLAYER_BAR_HEIGHT + 8, left: sidebarWidth, borderRadius: 12, zIndex: 850, background: c.bgDeep, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: c.text }
+          : { position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 850, background: c.bgDeep, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: c.text }
+      }>
       <style>{`.jf-np-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:24px;flex:1;min-height:0;padding:0 32px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box}
 .jf-np-left{overflow-y:auto;overflow-x:hidden}
 @media (max-width:1000px){.jf-np-body{grid-template-columns:minmax(0,1fr)}.jf-np-panel{display:none}}
@@ -72,9 +83,10 @@ function Body() {
       <Backdrop url={backdrop} tint={tint} base={c.bgDeep} />
 
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, padding: 'calc(env(safe-area-inset-top) + 12px) 20px 12px', flexShrink: 0, boxSizing: 'border-box' }}>
-        <IconBtn name="chevron-down" label="Close (Esc)" size={24} box={40} onClick={() => setOpen(false)} iconColor="#fff" style={{ background: 'rgba(0,0,0,0.55)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.25)' }} />
+        <IconBtn name={fs ? 'close' : 'chevron-down'} label={fs ? 'Close (Esc)' : 'Close Now playing (Esc)'} size={24} box={40} onClick={() => setOpen(false)} iconColor="#fff" style={{ background: 'rgba(0,0,0,0.55)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.25)' }} />
         <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: c.textSub }}>Now playing</span>
         <div style={{ display: 'flex', gap: 4 }}>
+          <IconBtn name={fs ? 'contract-outline' : 'expand-outline'} label={fs ? 'Exit full screen (F)' : 'Full screen (F)'} active={fs} box={40} onClick={toggleFs} />
           <IconBtn name="list" label="Up next" active={panel === 'queue'} box={40} onClick={() => setPanel('queue')} />
           <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={panel === 'lyrics'} box={40} onClick={() => setPanel('lyrics')} />
         </div>

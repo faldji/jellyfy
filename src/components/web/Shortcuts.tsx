@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { useFavoriteMutation } from '@/api/hooks';
+import { isBrowserFullscreen } from '@/lib/browser-fullscreen';
 import { usePlayer } from '@/store/player';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
@@ -11,7 +12,7 @@ export const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'Shift + ← / →', label: 'Previous / next track' },
   { keys: '/  or  Ctrl K', label: 'Search' },
   { keys: 'Q', label: 'Toggle queue' },
-  { keys: 'F', label: 'Full screen player' },
+  { keys: 'F', label: 'Toggle browser full screen' },
   { keys: '↑ / ↓', label: 'Volume' },
   { keys: 'M', label: 'Mute' },
   { keys: 'S', label: 'Shuffle' },
@@ -86,7 +87,7 @@ export function useWebShortcuts() {
           shell.toggleMute();
           break;
         case 'f':
-          if (player.current) shell.setNowPlayingOpen(!shell.nowPlayingOpen);
+          if (player.current) shell.toggleNowPlayingFullscreen();
           break;
         case 'q':
           shell.toggleQueue();
@@ -103,7 +104,17 @@ export function useWebShortcuts() {
       }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const onFsChange = () => {
+      const shell = useWebShell.getState();
+      if (!isBrowserFullscreen() && shell.nowPlayingFullscreen) shell.setNowPlayingFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
   }, [mutate]);
 }
 

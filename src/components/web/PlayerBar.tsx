@@ -20,6 +20,7 @@ export function PlayerBar() {
   const queueOpen = useWebShell((s) => s.queueOpen);
   const toggleQueue = useWebShell((s) => s.toggleQueue);
   const lyricsOpen = useWebShell((s) => s.lyricsOpen);
+  const fs = useWebShell((s) => s.nowPlayingOpen && s.nowPlayingFullscreen);
   const toggleLyrics = useWebShell((s) => s.toggleLyrics);
   const shell = useWebShell.getState;
 
@@ -47,8 +48,8 @@ export function PlayerBar() {
           type="button"
           className="jf-link jf-focus"
           onClick={() => shell().setNowPlayingOpen(true)}
-          title="Open full screen player (F)"
-          aria-label="Open full screen player"
+          title="Now playing"
+          aria-label="Open Now playing"
           style={{ lineHeight: 0, borderRadius: 6, flexShrink: 0 }}>
           <CoverArt item={current} size={56} rounded="album" />
         </button>
@@ -98,7 +99,13 @@ export function PlayerBar() {
         <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={lyricsOpen} onClick={toggleLyrics} />
         <IconBtn name="list" label="Queue (Q)" active={queueOpen} onClick={toggleQueue} />
         <VolumeControl />
-        <IconBtn name="expand-outline" label="Full screen player (F)" onClick={() => shell().setNowPlayingOpen(true)} />
+        <IconBtn name="chevron-up" label="Now playing" onClick={() => shell().setNowPlayingOpen(true)} />
+        <IconBtn
+          name={fs ? 'contract-outline' : 'expand-outline'}
+          label={fs ? 'Exit full screen (F)' : 'Full screen (F)'}
+          active={fs}
+          onClick={() => shell().toggleNowPlayingFullscreen()}
+        />
       </div>
     </div>
   );
