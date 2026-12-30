@@ -9,6 +9,7 @@ import { artistLine, ticksToSeconds } from '@/lib/format';
 import { createPlaySessionId } from '@/lib/ids';
 import { logger } from '@/lib/logger';
 import { isAudio } from '@/lib/media';
+import { EXTEND_TIMEOUT_MS, withTimeout } from '@/lib/transport-busy';
 import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
 import {
   idleVisit,
@@ -154,6 +155,7 @@ export class AndroidPlaybackEngine {
       playing: this.playing,
       buffering: this.preparing || this.buffering,
       preparing: this.preparing,
+      extending: this.extending,
       loaded: this.rows.length > 0 && !this.preparing,
       position: this.positionSec,
       duration: this.durationSec,
@@ -410,7 +412,7 @@ export class AndroidPlaybackEngine {
       this.cancelPrepare();
       return;
     }
-    if (this.rows.length === 0) return;
+    if (this.rows.length === 0 || this.extending) return;
     this.playing = !this.playing;
     this.emit();
     await this.command(this.playing ? 'play' : 'pause', '');
@@ -800,12 +802,16 @@ export class AndroidPlaybackEngine {
       return;
     }
     this.extending = true;
+    this.emit();
     try {
-      const extra = await loadContinuationTracks(
-        this.session,
-        current.id,
-        this.rows.map((row) => row.item.id),
-        20,
+      const extra = await withTimeout(
+        loadContinuationTracks(
+          this.session,
+          current.id,
+          this.rows.map((row) => row.item.id),
+          20,
+        ),
+        EXTEND_TIMEOUT_MS,
       );
       if (!extra.length) {
         if (heldPause) this.postSr(heldPause);
@@ -826,6 +832,7 @@ export class AndroidPlaybackEngine {
       if (heldPause) this.postSr(heldPause);
     } finally {
       this.extending = false;
+      this.emit();
     }
   }
 

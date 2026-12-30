@@ -40,6 +40,8 @@ export type PlaybackSnapshot = {
   contextId: string | null;
   continueWithSr: boolean;
   preparing: boolean;
+  /** An SR "next" request is in flight to extend a finished queue. */
+  extending: boolean;
   error: string | null;
   revision: number;
 };
@@ -80,6 +82,7 @@ export const emptySnapshot: PlaybackSnapshot = {
   contextId: null,
   continueWithSr: false,
   preparing: false,
+  extending: false,
   error: null,
   revision: 0,
 };

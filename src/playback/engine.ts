@@ -21,6 +21,7 @@ import { artistLine, secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { createPlaySessionId, sameId } from '@/lib/ids';
 import { logger } from '@/lib/logger';
 import { isAudio } from '@/lib/media';
+import { EXTEND_TIMEOUT_MS, withTimeout } from '@/lib/transport-busy';
 import { rangeContaining } from '@/lib/media-buffer';
 import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
 import {
@@ -109,6 +110,8 @@ export type PlaybackSnapshot = {
   contextId: string | null;
   continueWithSr: boolean;
   preparing: boolean;
+  /** An SR "next" request is in flight to extend a finished queue. */
+  extending: boolean;
   error: string | null;
   revision: number;
 };
@@ -130,6 +133,7 @@ const emptySnapshot: PlaybackSnapshot = {
   contextId: null,
   continueWithSr: false,
   preparing: false,
+  extending: false,
   error: null,
   revision: 0,
 };
@@ -265,6 +269,7 @@ export class PlaybackEngine {
   private continueWithSr = false;
   private pendingItem: BaseItem | null = null;
   private preparing = false;
+  private extending = false;
   private prepareGen = 0;
   private htmlBufferUnsub: (() => void) | null = null;
   private sourceAbort: AbortController | null = null;
@@ -339,6 +344,7 @@ export class PlaybackEngine {
       playing: this.wantPlaying,
       buffering: this.preparing || (player?.isBuffering ?? status?.isBuffering ?? false),
       preparing: this.preparing,
+      extending: this.extending,
       loaded: player?.isLoaded ?? status?.isLoaded ?? false,
       position: this.displayPosition(),
       duration: this.displayDuration(),
@@ -1040,12 +1046,17 @@ export class PlaybackEngine {
     if (!this.continueWithSr || !this.session) return false;
     const current = this.currentItem();
     if (!current) return false;
+    this.extending = true;
+    this.emit();
     try {
-      const extra = await loadContinuationTracks(
-        this.session,
-        current.id,
-        this.source.map((item) => item.id),
-        20,
+      const extra = await withTimeout(
+        loadContinuationTracks(
+          this.session,
+          current.id,
+          this.source.map((item) => item.id),
+          20,
+        ),
+        EXTEND_TIMEOUT_MS,
       );
       if (!extra.length) return false;
       for (const item of extra) {
@@ -1055,6 +1066,9 @@ export class PlaybackEngine {
       return true;
     } catch {
       return false;
+    } finally {
+      this.extending = false;
+      this.emit();
     }
   }
 

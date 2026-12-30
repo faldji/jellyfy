@@ -45,6 +45,7 @@ export function Transport({ large }: { large?: boolean }) {
   const playing = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
   const preparing = usePlayer((s) => s.preparing);
+  const extending = usePlayer((s) => s.extending);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
   const togglePlay = usePlayer((s) => s.togglePlay);
@@ -52,7 +53,7 @@ export function Transport({ large }: { large?: boolean }) {
   const previous = usePlayer((s) => s.previous);
   const toggleShuffle = usePlayer((s) => s.toggleShuffle);
   const cycleRepeat = usePlayer((s) => s.cycleRepeat);
-  const busy = isTransportBusy({ preparing, buffering, playing });
+  const busy = isTransportBusy({ preparing, buffering, playing, extending });
   const side = large ? 44 : 36;
   const skip = large ? 28 : 22;
   const play = large ? 64 : 40;

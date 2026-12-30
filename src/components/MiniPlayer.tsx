@@ -75,6 +75,7 @@ export function MiniPlayer() {
   const playing = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
   const preparing = usePlayer((s) => s.preparing);
+  const extending = usePlayer((s) => s.extending);
   const error = usePlayer((s) => s.error);
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
@@ -231,7 +232,7 @@ export function MiniPlayer() {
           hitSlop={4}
           onPress={togglePlay}
           style={({ pressed }) => [styles.play, { backgroundColor: c.accent, opacity: pressed ? 0.82 : 1 }]}>
-          {isTransportBusy({ preparing, buffering, playing }) ? (
+          {isTransportBusy({ preparing, buffering, playing, extending }) ? (
             <ActivityIndicator color={c.onAccent} size="small" />
           ) : (
             <Ionicons

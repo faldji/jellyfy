@@ -142,6 +142,7 @@ export default function PlayerScreen() {
   const playing = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
   const preparing = usePlayer((s) => s.preparing);
+  const extending = usePlayer((s) => s.extending);
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
   const buffered = usePlayer((s) => s.buffered);
@@ -485,7 +486,7 @@ export default function PlayerScreen() {
             ]}
             accessibilityRole="button"
             accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}>
-            {isTransportBusy({ preparing, buffering, playing }) ? (
+            {isTransportBusy({ preparing, buffering, playing, extending }) ? (
               <ActivityIndicator color={c.bg} />
             ) : (
               <Ionicons
