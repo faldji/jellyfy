@@ -1006,6 +1006,12 @@ export class AndroidPlaybackEngine {
 
   /** A transferred queue continues the sender's SR session; anything else uses this device's. */
   private adoptSession(transfer: PlayItemsOptions['transfer'], nextId?: string) {
+    if (this.castQuiet) {
+      // The queue is replaced before the released one reported its pause. Without this the
+      // flag would never clear and every later SR event would be dropped.
+      this.castQuiet = false;
+      this.forgetVisit();
+    }
     const current = this.rows[this.index]?.item.id;
     const leavingId = this.visit.started && !this.visit.released && current !== nextId ? current : null;
     adoptSrSession(transfer?.srSessionId ?? null, leavingId);
