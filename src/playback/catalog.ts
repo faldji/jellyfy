@@ -74,17 +74,59 @@ export async function loadTracksForItem(session: Session, item: BaseItem, limit:
   return [];
 }
 
-/** Tracks to append when the queue is ending. SR next, then Instant Mix, skipping ids already queued. */
+/** The artist, album or track a radio or mix queue was started from. */
+export function mixSeedId(contextId?: string | null): string | null {
+  const match = /^(?:radio|mix):(.+)$/.exec(contextId ?? '');
+  return match?.[1] ?? null;
+}
+
+export function radioKindForType(type?: string | null): 'track' | 'artist' | 'album' | null {
+  if (type === 'MusicArtist') return 'artist';
+  if (type === 'MusicAlbum') return 'album';
+  if (type === 'Audio') return 'track';
+  return null;
+}
+
+const seedKinds = new Map<string, 'track' | 'artist' | 'album' | null>();
+
+async function resolveSeedKind(session: Session, id: string) {
+  if (seedKinds.has(id)) return seedKinds.get(id) ?? null;
+  try {
+    const kind = radioKindForType((await createApi(session).item(id)).type);
+    seedKinds.set(id, kind);
+    return kind;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tracks to append when the queue is ending. A radio or mix keeps asking its original seed's radio so
+ * later batches stay on topic; otherwise SR next, then Instant Mix. Ids already queued are skipped.
+ */
 export async function loadContinuationTracks(
   session: Session,
   currentId: string,
   queuedIds: string[],
   limit: number,
+  contextId?: string | null,
 ): Promise<BaseItem[]> {
   const seen = new Set(queuedIds.map((id) => normId(id)).filter(Boolean));
   const fresh = (items: BaseItem[]) =>
     items.filter((item) => isAudio(item) && !seen.has(normId(item.id))).slice(0, limit);
   if (isSrEnabled()) {
+    const seedId = mixSeedId(contextId);
+    const kind = seedId ? await resolveSeedKind(session, seedId) : null;
+    if (seedId && kind) {
+      try {
+        // Radios take no exclusions, so over-fetch and drop what is already queued.
+        const payload = await fetchSrRadio(kind, seedId, Math.min(100, limit + queuedIds.length), currentId);
+        const extra = fresh(await hydrateSrTracks(session, payload));
+        if (extra.length) return extra;
+      } catch {
+        // Fall back to NEXT below.
+      }
+    }
     try {
       const payload = await fetchSrNext(currentId, limit);
       const extra = fresh(await hydrateSrTracks(session, payload));

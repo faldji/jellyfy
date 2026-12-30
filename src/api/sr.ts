@@ -100,7 +100,12 @@ export async function fetchSrHome(limit: number): Promise<SrRecommendationRespon
   });
 }
 
-export async function fetchSrRadio(kind: 'track' | 'artist' | 'album', id: string, limit = 40): Promise<SrRecommendationResponse> {
+export async function fetchSrRadio(
+  kind: 'track' | 'artist' | 'album',
+  id: string,
+  limit = 40,
+  currentTrackId?: string,
+): Promise<SrRecommendationResponse> {
   const path =
     kind === 'artist'
       ? `/api/v1/radio/artists/${encodeURIComponent(id)}`
@@ -108,7 +113,7 @@ export async function fetchSrRadio(kind: 'track' | 'artist' | 'album', id: strin
         ? `/api/v1/radio/albums/${encodeURIComponent(id)}`
         : `/api/v1/radio/tracks/${encodeURIComponent(id)}`;
   return srFetch<SrRecommendationResponse>(path, {
-    query: { limit, sessionId: srClientSessionId() },
+    query: { limit, sessionId: srClientSessionId(), currentTrackId },
   });
 }
 
