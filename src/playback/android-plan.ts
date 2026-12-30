@@ -161,11 +161,6 @@ export function shouldPrefetchSr(index: number, length: number, repeat: RepeatMo
   return repeat === 'off' && length > 0 && index >= 0 && index >= length - 2;
 }
 
-/** Native keeps playing on Next at the last item only when an SR extension can follow. */
-export function shouldHoldAtEnd(continueWithSr: boolean, hasSession: boolean): boolean {
-  return continueWithSr && hasSession;
-}
-
 /** A living native playlist wins over a cold JavaScript restore. */
 export function shouldAdoptNativeQueue(nativeItemCount: number): boolean {
   return nativeItemCount > 0;

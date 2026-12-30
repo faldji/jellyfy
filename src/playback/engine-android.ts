@@ -19,7 +19,6 @@ import {
   shouldAdoptNativeQueue,
   shouldExtendBeforeNext,
   shouldPrefetchSr,
-  shouldHoldAtEnd,
   shouldPushRestoredQueue,
   takeSrEffects,
   type NativeEvent,
@@ -136,7 +135,6 @@ export class AndroidPlaybackEngine {
   private extendInflight: Promise<boolean> | null = null;
   private prefetchedFor: string | null = null;
   private extendFailedFor: string | null = null;
-  private holdSent = false;
   private heldPause: Extract<SrEffect, { type: 'pause' }> | null = null;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -670,7 +668,6 @@ export class AndroidPlaybackEngine {
       this.pauseTimer = null;
     }
     if (event.reason !== 'position') {
-      this.syncHold();
       this.maybePrefetchSr();
     }
     const taken = takeSrEffects(this.heldPause, reduced.effects);
@@ -803,14 +800,6 @@ export class AndroidPlaybackEngine {
     });
   }
 
-  /** Native Next on the last item (notification, headset) keeps playing while SR extends. */
-  private syncHold() {
-    const want = shouldHoldAtEnd(this.continueWithSr, !!this.session);
-    if (want === this.holdSent) return;
-    this.holdSent = want;
-    void this.command('holdAtEnd', JSON.stringify({ enabled: want }));
-  }
-
   private async extendFromSr(
     naturalEnd: boolean,
     heldPause: Extract<SrEffect, { type: 'pause' }> | null,
@@ -830,7 +819,6 @@ export class AndroidPlaybackEngine {
         this.emit();
       }
       if (ok && this.rows.length > this.index + 1) await this.command('skipNext', '');
-      else if (this.holdSent) void this.command('pause', '');
       return ok;
     }
     const run = this.extendFromSrRun(naturalEnd, heldPause, mode);
@@ -847,24 +835,17 @@ export class AndroidPlaybackEngine {
     mode: 'end' | 'userNext' | 'prefetch',
   ): Promise<boolean> {
     const lastId = this.rows[this.rows.length - 1]?.id ?? null;
-    // Native held playback for this extension. When it cannot happen, stop for real.
-    const stopIfHeld = () => {
-      if (mode === 'end' && !naturalEnd && this.holdSent) void this.command('pause', '');
-    };
     if (mode === 'end' && !naturalEnd && this.extendFailedFor !== null && this.extendFailedFor === lastId) {
       if (heldPause) this.postSr(heldPause);
-      stopIfHeld();
       return false;
     }
     if (this.extendBusy || !this.continueWithSr || !this.session) {
       if (heldPause) this.postSr(heldPause);
-      if (!this.extendBusy) stopIfHeld();
       return false;
     }
     const current = this.rows[this.index]?.item;
     if (!current) {
       if (heldPause) this.postSr(heldPause);
-      stopIfHeld();
       return false;
     }
     const silent = mode === 'prefetch';
@@ -884,7 +865,6 @@ export class AndroidPlaybackEngine {
       if (!extra.length) {
         this.extendFailedFor = lastId;
         if (heldPause) this.postSr(heldPause);
-        stopIfHeld();
         return false;
       }
       let sourceIndex = this.rows.reduce((max, row) => Math.max(max, row.sourceIndex), -1) + 1;
@@ -899,10 +879,9 @@ export class AndroidPlaybackEngine {
       if (mode === 'userNext' || (mode === 'end' && !naturalEnd)) await this.command('skipNext', '');
       return true;
     } catch {
-      // The queue stays as it is. The held pause is the real stop.
+      // The queue stays as it is and playback stays stopped.
       this.extendFailedFor = lastId;
       if (heldPause) this.postSr(heldPause);
-      stopIfHeld();
       return false;
     } finally {
       this.extendBusy = false;
@@ -912,9 +891,10 @@ export class AndroidPlaybackEngine {
     }
   }
 
-  /** Next on the last track extends first so the current audio keeps playing until the batch lands. */
+  /** Next on the last track stops the audio, shows the spinner and starts the first new track once the batch lands. */
   private async skipNextExtendingFirst(): Promise<void> {
     if (shouldExtendBeforeNext(this.index, this.rows.length, this.repeat, this.continueWithSr && !!this.session)) {
+      void this.command('pause', '');
       if (await this.extendFromSr(false, null, 'userNext')) return;
     }
     await this.command('skipNext', '');

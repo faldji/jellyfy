@@ -79,7 +79,6 @@ class JellyfyPlaybackModule : Module() {
       "stop" -> PlaybackRuntime.stop()
       "seek" -> PlaybackRuntime.seek(payload)
       "skipNext" -> PlaybackRuntime.skipNext()
-      "holdAtEnd" -> PlaybackRuntime.setHoldAtEnd(payload)
       "skipPrevious" -> PlaybackRuntime.skipPrevious()
       "skipTo" -> PlaybackRuntime.skipTo(payload)
       "shuffle" -> PlaybackRuntime.setShuffle(payload)
