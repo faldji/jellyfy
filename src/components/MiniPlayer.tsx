@@ -28,6 +28,7 @@ import { hexAlpha } from '@/lib/color';
 import { artistLine } from '@/lib/format';
 import { isTransportBusy } from '@/lib/transport-busy';
 import { neighborIndex } from '@/lib/queue';
+import { useCast } from '@/store/cast';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -76,6 +77,7 @@ export function MiniPlayer() {
   const buffering = usePlayer((s) => s.buffering);
   const preparing = usePlayer((s) => s.preparing);
   const extending = usePlayer((s) => s.extending);
+  const castTarget = useCast((s) => s.target);
   const error = usePlayer((s) => s.error);
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
@@ -185,7 +187,13 @@ export function MiniPlayer() {
   const liked =
     likedOverride && likedOverride.id === current.id ? likedOverride.value : Boolean(current.userData?.isFavorite);
   const track = queue.length > 1 && index >= 0 ? `${index + 1} of ${queue.length}` : 'Now playing';
-  const subtitle = error ? error : preparing ? 'Loading…' : artistLine(current) || track;
+  const subtitle = error
+    ? error
+    : preparing
+      ? 'Loading…'
+      : castTarget
+        ? `Playing on ${castTarget.label}`
+        : artistLine(current) || track;
   const bufferColor = hexAlpha(c.accent, c.isDark ? 0.38 : 0.3);
   const trackColor = c.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.1)';
 

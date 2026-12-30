@@ -14,6 +14,25 @@ import {
 import { useSettings } from '@/store/settings';
 import { useWebShell } from '@/store/web-shell';
 
+let volumeBeforeMute = 1;
+
+/** `null` toggles. */
+function applyMute(muted: boolean | null) {
+  if (Platform.OS === 'web') {
+    const shell = useWebShell.getState();
+    if (muted !== shell.muted) shell.toggleMute();
+    return;
+  }
+  const { volume, setVolume } = useSettings.getState();
+  const silent = volume <= 0.001;
+  if (muted === silent) return;
+  if (silent) setVolume(volumeBeforeMute);
+  else {
+    volumeBeforeMute = volume;
+    setVolume(0);
+  }
+}
+
 async function run(session: Session, cmd: RemoteCommand) {
   switch (cmd.kind) {
     case 'play': {
@@ -26,6 +45,8 @@ async function run(session: Session, cmd: RemoteCommand) {
       } else {
         const wanted = cmd.itemIds[cmd.startIndex]?.replace(/-/g, '').toLowerCase();
         const found = tracks.findIndex((t) => t.id.replace(/-/g, '').toLowerCase() === wanted);
+        // A paused track replaced from another device was not skipped by this listener.
+        if (!playback.snapshot().playing) playback.releaseForCast();
         await playback.playItems(tracks, found >= 0 ? found : 0, {
           keepOrder: true,
           shuffle: false,
@@ -41,7 +62,8 @@ async function run(session: Session, cmd: RemoteCommand) {
     case 'toggle':
       return playback.togglePlay();
     case 'stop':
-      return playback.pause();
+      // Sent when another device takes the listen over, so no SR pause is reported here.
+      return playback.releaseForCast();
     case 'next':
       return playback.next();
     case 'previous':
@@ -52,6 +74,8 @@ async function run(session: Session, cmd: RemoteCommand) {
       if (Platform.OS === 'web') useWebShell.getState().setVolumeLevel(cmd.volume);
       else useSettings.getState().setVolume(cmd.volume);
       return;
+    case 'mute':
+      return applyMute(cmd.muted);
     default:
       return;
   }

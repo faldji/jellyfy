@@ -77,6 +77,8 @@ export type VisitState = {
   extended: boolean;
   /** PLAY_START already sent for this play session. */
   started: boolean;
+  /** Playback moved elsewhere: replacing this visit before it plays again is not a skip. */
+  released?: boolean;
   /** Logout already requested for this auth failure. */
   authNotified: boolean;
   /** A REPLAY was just sent; the next session roll-over of the same item is not a new visit. */
@@ -193,7 +195,7 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
   // Repeat re-mints the play session of the same item. The REPLAY already reported that loop.
   const replayRollover =
     state.replayed && sessionChanged && event.reason === 'track' && event.itemId != null && event.itemId === previousId;
-  if (!replayRollover && (event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
+  if (!state.released && !replayRollover && (event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
     effects.push({
       type: 'leave',
       trackId: previousId,
@@ -280,6 +282,7 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
       revision: event.revision,
       extended,
       started,
+      released: Boolean(state.released) && !event.playing,
       authNotified,
       replayed: event.reason === 'replay' || (event.reason !== 'track' && event.reason !== 'queue' && state.replayed),
     },

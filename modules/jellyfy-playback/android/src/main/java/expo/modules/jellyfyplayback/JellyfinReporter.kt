@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
  */
 internal class JellyfinReporter(
   private val onAuthExpired: () -> Unit,
+  private val volume: () -> Float,
 ) {
   private data class Visit(
     val entry: QueueEntry,
@@ -63,7 +64,7 @@ internal class JellyfinReporter(
     if (current.started && queueChanged) onClock(positionMs, paused, includeQueue = true)
   }
 
-  fun onClock(positionMs: Long, paused: Boolean, includeQueue: Boolean = false) {
+  fun onClock(positionMs: Long, paused: Boolean, includeQueue: Boolean = false, force: Boolean = false) {
     val current = visit ?: return
     current.positionMs = positionMs
     if (!current.started) {
@@ -76,7 +77,7 @@ internal class JellyfinReporter(
     }
     val pauseChanged = lastPaused != paused
     val due = SystemClock.elapsedRealtime() - lastPostAt >= 8_000L
-    if (!includeQueue && !pauseChanged && !due) return
+    if (!includeQueue && !force && !pauseChanged && !due) return
     lastPaused = paused
     lastPostAt = SystemClock.elapsedRealtime()
     post(current, "/Sessions/Playing/Progress", includeQueue, paused)
@@ -117,7 +118,9 @@ internal class JellyfinReporter(
     body.put("itemId", current.entry.itemId)
     body.put("playSessionId", current.entry.playSessionId)
     body.put("isPaused", paused)
-    body.put("isMuted", false)
+    val level = volume()
+    body.put("isMuted", level <= 0.001f)
+    body.put("volumeLevel", Math.round(level * 100))
     body.put("canSeek", current.entry.canSeek)
     body.put("positionTicks", positionMs.coerceAtLeast(0L) * 10_000L)
     body.put("playMethod", current.entry.playMethod)

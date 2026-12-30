@@ -29,6 +29,8 @@ export function buildPlayingBody(input: {
   repeatMode: RepeatMode;
   playbackOrder: PlaybackOrder;
   queue: { id: string }[];
+  /** Output level 0..1, mirrored by a controlling device. */
+  volume?: number;
   /** Shuffle replaces the upcoming order, so that one progress post includes the queue. */
   includeQueue?: boolean;
 }): PlaybackStartInfo {
@@ -36,7 +38,8 @@ export function buildPlayingBody(input: {
     itemId: input.itemId,
     playSessionId: input.playSessionId,
     isPaused: input.isPaused,
-    isMuted: false,
+    isMuted: input.volume !== undefined && input.volume <= 0.001,
+    volumeLevel: input.volume === undefined ? undefined : Math.round(input.volume * 100),
     canSeek: input.canSeek,
     positionTicks: input.positionTicks,
     playMethod: input.playMethod,

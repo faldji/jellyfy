@@ -61,6 +61,18 @@ export function windowAround(ids: string[], current: number, cap: number): { ids
   return { ids: sliced, index: index - from };
 }
 
+/**
+ * Which queue to take back from a cast target. Jellyfin only updates a session's queue on a
+ * stop report, so the server list can still be the one from before the transfer.
+ */
+export function takeBackIds(server: string[], sent: string[] | undefined, currentId: string | null | undefined): string[] {
+  if (!sent?.length || !currentId) return server;
+  const norm = (id: string) => id.replace(/-/g, '').toLowerCase();
+  const listed = new Set(server.map(norm));
+  if (sent.every((id) => listed.has(norm(id)))) return server;
+  return sent.some((id) => norm(id) === norm(currentId)) ? sent : server;
+}
+
 export function playRequestForQueue(
   ids: string[],
   index: number,

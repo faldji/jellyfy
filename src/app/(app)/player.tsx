@@ -195,6 +195,7 @@ export default function PlayerScreen() {
   };
   const source = current ? playingFrom(contextId, current) : null;
   const device = resolveDeviceName();
+  const outputLabel = castTarget ? `Playing on ${castTarget.label}` : device;
 
   useEffect(() => {
     if (!devicesOpen || !remoteControlEnabled) return;
@@ -571,10 +572,10 @@ export default function PlayerScreen() {
         onPress={() => router.push('/settings')}
         style={[styles.deviceChip, { backgroundColor: c.elevate }]}
         accessibilityRole="button"
-        accessibilityLabel={`Playing on ${device}`}>
+        accessibilityLabel={castTarget ? outputLabel : `Playing on ${device}`}>
         <SpectrumBars playing={playing && !preparing && !error} color={playing ? c.accent : c.textMuted} height={14} />
-        <Text style={[styles.deviceName, { color: c.text }]} numberOfLines={1}>
-          {device}
+        <Text style={[styles.deviceName, { color: castTarget ? c.accent : c.text }]} numberOfLines={1}>
+          {outputLabel}
           <Text style={[styles.deviceSub, { color: c.textMuted }]}>
             {`  ·  ${QUALITY_LABEL[quality] ?? quality}`}
           </Text>

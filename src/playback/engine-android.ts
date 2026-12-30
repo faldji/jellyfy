@@ -433,10 +433,17 @@ export class AndroidPlaybackEngine {
 
   /** Hand playback to another device: pause here without SR events. The queue stays. */
   releaseForCast() {
-    if (!this.playing) return;
-    this.castQuiet = true;
     this.heldPause = null;
+    if (!this.playing) {
+      this.forgetVisit();
+      return;
+    }
+    this.castQuiet = true;
     void this.command('pause', '');
+  }
+
+  private forgetVisit() {
+    this.visit = { ...this.visit, started: false, released: true };
   }
 
   async resume() {
@@ -667,8 +674,7 @@ export class AndroidPlaybackEngine {
       effects = [];
       if (!event.playing) {
         this.castQuiet = false;
-        // Forget the released visit so replacing the queue later does not report a skip.
-        this.visit = { ...this.visit, itemId: null, playSessionId: null, started: false };
+        this.forgetVisit();
       }
     }
     if (!this.preparing) this.project(event);

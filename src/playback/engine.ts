@@ -34,6 +34,7 @@ import {
   resolveUserNext,
   type CompletionGate,
 } from '@/playback/advance';
+import { createPersistThrottle } from '@/playback/persist-throttle';
 import { loadContinuationTracks } from '@/playback/catalog';
 import { silenceHtmlAudio } from '@/playback/html-audio';
 import { bindMediaSessionTransport } from '@/playback/media-session';
@@ -252,8 +253,8 @@ export class PlaybackEngine {
   private revision = 0;
   private startOffset = 0;
   private pendingSeek = 0;
-  private persistTimer: ReturnType<typeof setTimeout> | null = null;
   private persistGen = 0;
+  private persistThrottle = createPersistThrottle(() => void this.persist(), 600);
   private restorePosition = 0;
   private advancing = false;
   private endedHandled = false;
@@ -314,6 +315,7 @@ export class PlaybackEngine {
   private consumedLeave = -1;
   private queued: BaseItem[] | null = null;
   private reportChain: Promise<void> = Promise.resolve();
+  private volumeReportTimer: ReturnType<typeof setTimeout> | null = null;
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -466,10 +468,7 @@ export class PlaybackEngine {
   async reset() {
     this.prepareGen += 1;
     this.persistGen += 1;
-    if (this.persistTimer) {
-      clearTimeout(this.persistTimer);
-      this.persistTimer = null;
-    }
+    this.persistThrottle.cancel();
     this.releaseSession();
     this.abortWebSource(true);
     this.htmlBufferUnsub?.();
@@ -1261,8 +1260,16 @@ export class PlaybackEngine {
   }
 
   setVolume(volume: number) {
-    this.volume = clampVolume(volume);
+    const next = clampVolume(volume);
+    const changed = next !== this.volume;
+    this.volume = next;
     this.applyOutput();
+    if (!changed) return;
+    if (this.volumeReportTimer) clearTimeout(this.volumeReportTimer);
+    this.volumeReportTimer = setTimeout(() => {
+      this.lastPostedPaused = null;
+      void this.report('progress');
+    }, 400);
   }
 
   setEq(eq: PlaybackTone) {
@@ -2092,6 +2099,7 @@ export class PlaybackEngine {
         playbackOrder: (this.shuffle ? 'Shuffle' : 'Default') as PlaybackOrder,
         queue,
         includeQueue,
+        volume: this.volume,
       });
       if (sendSrStart && this.srStartFor !== item.id) {
         this.srStartFor = item.id;
@@ -2157,15 +2165,7 @@ export class PlaybackEngine {
     this.revision += 1;
     const snap = this.snapshot();
     this.listeners.forEach((listener) => listener(snap));
-    this.schedulePersist();
-  }
-
-  private schedulePersist() {
-    if (this.persistTimer) clearTimeout(this.persistTimer);
-    const gen = this.persistGen;
-    this.persistTimer = setTimeout(() => {
-      void this.persist(gen);
-    }, 600);
+    this.persistThrottle.schedule();
   }
 
   private async persist(gen = this.persistGen) {
@@ -2231,10 +2231,7 @@ export class PlaybackEngine {
 
   private async clearPersisted() {
     this.persistGen += 1;
-    if (this.persistTimer) {
-      clearTimeout(this.persistTimer);
-      this.persistTimer = null;
-    }
+    this.persistThrottle.cancel();
     try {
       await AsyncStorage.removeItem(PERSIST_KEY);
     } catch {

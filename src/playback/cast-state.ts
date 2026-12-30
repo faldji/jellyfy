@@ -7,6 +7,7 @@ export type CastMirror = {
   position: number;
   duration: number;
   volume: number | null;
+  muted: boolean;
 };
 
 /** What the controller shows for a remote session. */
@@ -19,6 +20,7 @@ export function mirrorFromSession(remote: SessionInfo | null | undefined): CastM
     position: ticksToSeconds(remote?.playState?.positionTicks),
     duration: ticksToSeconds(item?.runTimeTicks),
     volume: typeof vol === 'number' ? Math.min(1, Math.max(0, vol / 100)) : null,
+    muted: remote?.playState?.isMuted === true,
   };
 }
 

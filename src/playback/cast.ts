@@ -99,6 +99,12 @@ export const castControl = {
     command((api, id) =>
       api.sendGeneralCommand(id, 'SetVolume', { Volume: String(Math.round(Math.min(1, Math.max(0, volume)) * 100)) }),
     ),
+  setMuted: (muted: boolean) => command((api, id) => api.sendGeneralCommand(id, muted ? 'Mute' : 'Unmute')),
+  /** Stop the other device and go back to controlling this one. */
+  stop: async () => {
+    await command((api, id) => api.sendPlaystateCommand(id, 'Stop'));
+    useCast.getState().end();
+  },
 };
 
 /** "This device": take the remote queue and position back, stop the remote, and end casting. */
@@ -113,5 +119,5 @@ export async function returnToThisDevice(): Promise<void> {
     // Fall through to ending the cast.
   }
   useCast.getState().end();
-  if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true);
+  if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true, target.queue);
 }

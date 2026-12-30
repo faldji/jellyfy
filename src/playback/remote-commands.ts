@@ -10,7 +10,7 @@ export type RemoteCommand =
   | { kind: 'previous' }
   | { kind: 'seek'; positionTicks: number }
   | { kind: 'volume'; volume: number }
-  | { kind: 'mute' }
+  | { kind: 'mute'; muted: boolean | null }
   | { kind: 'keepAliveRequest'; seconds: number };
 
 export const SUPPORTED_COMMANDS = ['SetVolume', 'VolumeUp', 'VolumeDown', 'Mute', 'Unmute', 'ToggleMute'];
@@ -94,7 +94,9 @@ export function parseRemoteMessage(raw: unknown): RemoteCommand | null {
       const v = num(pick(args, 'Volume'));
       return { kind: 'volume', volume: Math.min(1, Math.max(0, v / 100)) };
     }
-    if (name === 'Mute' || name === 'ToggleMute') return { kind: 'mute' };
+    if (name === 'Mute') return { kind: 'mute', muted: true };
+    if (name === 'Unmute') return { kind: 'mute', muted: false };
+    if (name === 'ToggleMute') return { kind: 'mute', muted: null };
     return null;
   }
   return null;

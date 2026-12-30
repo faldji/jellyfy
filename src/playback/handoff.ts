@@ -8,6 +8,7 @@ import {
   playRequestForQueue,
   SESSION_ACTIVE_SECONDS,
   sessionDeviceLabel,
+  takeBackIds,
   windowAround,
   listTargetSessions,
 } from '@/playback/device-target';
@@ -111,10 +112,18 @@ export async function adoptRemoteIfIdle(session: Session): Promise<boolean> {
 }
 
 /** Copy a remote session's queue and position here, then stop it. `force` skips the idle check. */
-export async function adoptFromRemote(session: Session, remote: SessionInfo, force: boolean): Promise<boolean> {
-  const allIds = queueIds(remote);
+export async function adoptFromRemote(
+  session: Session,
+  remote: SessionInfo,
+  force: boolean,
+  sentIds?: string[],
+): Promise<boolean> {
+  const listed = queueIds(remote);
+  const nowId = remote.nowPlayingItem?.id;
+  const allIds = takeBackIds(listed, sentIds, nowId);
   if (!allIds.length) return false;
-  const current = startIndexOf(remote, allIds);
+  const current =
+    allIds === listed ? startIndexOf(remote, allIds) : Math.max(0, allIds.findIndex((id) => sameId(id, nowId ?? '')));
   const cap = resolvePlayAllLimit(useSettings.getState().playAllLimit);
   const window = windowAround(allIds, current, cap);
 
@@ -194,7 +203,7 @@ export async function sendQueueToSession(target: SessionInfo): Promise<void> {
     useToast.getState().show(FAILED);
     return;
   }
-  if (snap.playing) playback.releaseForCast();
-  useCast.getState().begin({ id: target.id, label });
+  playback.releaseForCast();
+  useCast.getState().begin({ id: target.id, label, queue: query.itemIds });
   useToast.getState().show(`Playing on ${label}`);
 }

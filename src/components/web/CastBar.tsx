@@ -32,7 +32,8 @@ export function CastBar() {
 
   const item = mirror.item;
   const position = scrub ?? extrapolatePosition(mirror, fetchedAt, now);
-  const level = vol ?? mirror.volume ?? volume;
+  const level = vol ?? (mirror.muted ? 0 : (mirror.volume ?? volume));
+  const silent = mirror.muted || level === 0;
   const time = { color: c.textMuted, fontSize: 11, width: 40, fontVariantNumeric: 'tabular-nums' as const };
 
   return (
@@ -99,7 +100,12 @@ export function CastBar() {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 }}>
         <CastPicker />
-        <Ionicons name={level === 0 ? 'volume-mute' : 'volume-high'} size={18} color={c.textSub} />
+        <IconBtn name="stop" label="Stop on the other device" onClick={() => void castControl.stop()} />
+        <IconBtn
+          name={silent ? 'volume-mute' : 'volume-high'}
+          label={silent ? 'Unmute remote' : 'Mute remote'}
+          onClick={() => void castControl.setMuted(!silent)}
+        />
         <div style={{ width: 104, display: 'flex' }}>
           <WebSlider
             label="Remote volume"

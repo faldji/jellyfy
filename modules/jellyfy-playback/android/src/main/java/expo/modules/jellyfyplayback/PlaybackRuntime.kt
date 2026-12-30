@@ -93,13 +93,13 @@ internal object PlaybackRuntime {
     attemptNetworkRetry(resume = exo?.playWhenReady == true)
   }
 
-  private val reporter = JellyfinReporter {
+  private val reporter = JellyfinReporter(volume = { outputVolume }, onAuthExpired = {
     main.post {
       authExpired = true
       error = "Session expired"
       emit("error")
     }
-  }
+  })
 
   private val ticker = object : Runnable {
     override fun run() {
@@ -399,8 +399,11 @@ internal object PlaybackRuntime {
 
   fun setVolume(payload: String) {
     val parsed = JSONObject(payload).optDouble("volume", outputVolume.toDouble()).toFloat()
+    val previous = outputVolume
     outputVolume = parsed.coerceIn(0f, 1f)
-    exo?.volume = outputVolume
+    val player = exo ?: return
+    player.volume = outputVolume
+    if (outputVolume != previous) reporter.onClock(wallMs(), paused = !player.playWhenReady, force = true)
   }
 
   fun setEq(payload: String) {

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { SessionInfo } from '@/api/types';
 
-export type CastTarget = { id: string; label: string };
+export type CastTarget = { id: string; label: string; queue?: string[] };
 
 type CastState = {
   target: CastTarget | null;
