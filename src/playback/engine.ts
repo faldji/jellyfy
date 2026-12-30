@@ -1639,7 +1639,7 @@ export class PlaybackEngine {
   private async advanceFromEnd() {
     this.endedHandled = true;
     this.advancing = true;
-    this.startOffset = 0;
+    // startOffset stays: the leave report below needs the song position, not the stream's.
     this.pendingSeek = 0;
     this.ignoreEndUntil = Date.now() + 1500;
     await this.next();
