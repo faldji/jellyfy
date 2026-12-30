@@ -188,8 +188,15 @@ export default function LibraryScreen() {
     </View>
   );
 
-  const empty =
-    !query.isLoading && items.length === 0 ? (
+  const empty = query.isError ? (
+    <EmptyState
+      icon="cloud-offline-outline"
+      title="Couldn’t load your library"
+      subtitle="Check your connection to the server."
+      actionLabel="Try again"
+      onAction={() => void query.refetch()}
+    />
+  ) : !query.isLoading && items.length === 0 ? (
       <EmptyState
         icon={likedOnly ? 'heart-outline' : 'library-outline'}
         title="Nothing here yet"

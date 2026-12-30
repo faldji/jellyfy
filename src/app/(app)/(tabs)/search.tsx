@@ -86,7 +86,7 @@ export default function SearchScreen() {
   const enabled = q.length >= 2;
   const scoped = musicScope(parentId);
 
-  const mixed = useSearchAll(q, enabled && filter === 'all');
+  const mixed = useSearchAll(q, enabled && (filter === 'all' || filter === 'Audio'));
   const split = useMemo(() => splitSearchHits(mixed.data?.items), [mixed.data?.items]);
   const browseGenres = useItems(
     ['browse-genres'],
@@ -153,10 +153,15 @@ export default function SearchScreen() {
   );
   const discover = useLatest({ includeItemTypes: ['MusicAlbum'], ...scoped, limit: 8 }, !enabled);
 
-  const pagedItems = useMemo(
-    () => paged.data?.pages.flatMap((page) => page.items ?? []) ?? [],
-    [paged.data]
-  );
+  const pagedItems = useMemo(() => {
+    const rows = paged.data?.pages.flatMap((page) => page.items ?? []) ?? [];
+    if (filter !== 'Audio') return rows;
+    // Songs tab keeps SR-ranked hits first so the SR tag and display reports stay accurate.
+    const ranked = split.songs.filter((song) => song.srRef);
+    if (!ranked.length) return rows;
+    const ids = new Set(ranked.map((song) => song.id));
+    return [...ranked, ...rows.filter((row) => !ids.has(row.id))];
+  }, [filter, paged.data, split.songs]);
 
   const mix = useRadioMix(strongArtist ? featured?.id : undefined);
   const mixTracks = mix.data?.items ?? [];
@@ -214,6 +219,12 @@ export default function SearchScreen() {
     if (filter !== 'all') return;
     postSrDisplayedSafe(featured ? [featured, ...feed] : feed);
   }, [feed, featured, filter]);
+
+  useEffect(() => {
+    if (filter !== 'Audio') return;
+    const handle = setTimeout(() => postSrDisplayedSafe(pagedItems.slice(0, 12)), 500);
+    return () => clearTimeout(handle);
+  }, [filter, pagedItems]);
 
   const openItem = (item: BaseItem, list?: BaseItem[]) => {
     if (enabled) touchQuery(q);
@@ -517,6 +528,14 @@ export default function SearchScreen() {
           ListEmptyComponent={
             paged.isLoading ? (
               <ActivityIndicator color={c.text} style={{ marginTop: 32 }} />
+            ) : paged.isError ? (
+              <EmptyState
+                icon="cloud-offline-outline"
+                title="Search failed"
+                subtitle="Check your connection and try again."
+                actionLabel="Try again"
+                onAction={() => void paged.refetch()}
+              />
             ) : (
               <EmptyState icon="search-outline" title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
             )

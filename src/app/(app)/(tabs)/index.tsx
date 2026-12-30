@@ -191,8 +191,10 @@ export default function HomeScreen() {
     { key: 'playlists', label: 'Playlists' },
   ];
 
+  const loadFailed = likedSongs.isError && likedAlbums.isError && latestAlbums.isError;
   const showEmpty =
     !loadingHero &&
+    !loadFailed &&
     featureAlbums.length === 0 &&
     !(latestAlbums.data?.length) &&
     favoriteArtists.length === 0 &&
@@ -248,6 +250,20 @@ export default function HomeScreen() {
 
       {filter === 'all' ? (
         <Text style={[styles.hello, { color: c.text }]}>{greetingForNow()}</Text>
+      ) : null}
+
+      {loadFailed ? (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn’t reach your server"
+          subtitle="Check your connection, then try again."
+          actionLabel="Try again"
+          onAction={() => {
+            void likedSongs.refetch();
+            void likedAlbums.refetch();
+            void latestAlbums.refetch();
+          }}
+        />
       ) : null}
 
       {showEmpty ? (

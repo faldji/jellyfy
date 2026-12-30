@@ -63,7 +63,7 @@ export function useTrackActions(options?: { playlistId?: string }) {
 
     list.push({
       key: 'radio',
-      label: 'Go to radio',
+      label: 'Start radio',
       onPress: () => router.push({ pathname: '/radio/[id]', params: { id: item.id } }),
     });
 
