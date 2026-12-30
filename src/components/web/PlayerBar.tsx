@@ -19,6 +19,8 @@ export function PlayerBar() {
   const favorite = useFavoriteMutation();
   const queueOpen = useWebShell((s) => s.queueOpen);
   const toggleQueue = useWebShell((s) => s.toggleQueue);
+  const lyricsOpen = useWebShell((s) => s.lyricsOpen);
+  const toggleLyrics = useWebShell((s) => s.toggleLyrics);
   const shell = useWebShell.getState;
 
   if (!current) return null;
@@ -93,6 +95,7 @@ export function PlayerBar() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: 0 }}>
+        <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={lyricsOpen} onClick={toggleLyrics} />
         <IconBtn name="list" label="Queue (Q)" active={queueOpen} onClick={toggleQueue} />
         <VolumeControl />
         <IconBtn name="expand-outline" label="Full screen player (F)" onClick={() => shell().setNowPlayingOpen(true)} />

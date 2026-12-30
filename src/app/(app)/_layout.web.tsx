@@ -15,6 +15,7 @@ import { ContextMenuHost } from '@/components/web/ContextMenuHost';
 import { NowPlayingView } from '@/components/web/NowPlayingView';
 import { PlayerBar } from '@/components/web/PlayerBar';
 import { PlaylistReorderHost } from '@/components/web/PlaylistReorderHost';
+import { LyricsDrawer } from '@/components/web/LyricsDrawer';
 import { QueueDrawer } from '@/components/web/QueueDrawer';
 import { ShortcutsHelp, useWebShortcuts } from '@/components/web/Shortcuts';
 import { Sidebar } from '@/components/web/Sidebar';
@@ -146,6 +147,7 @@ function DesktopShell() {
       </View>
       <PlayerBar />
       <QueueDrawer />
+      <LyricsDrawer />
       <NowPlayingView />
       <CommandPalette />
       <PlaylistReorderHost />

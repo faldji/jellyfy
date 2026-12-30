@@ -17,6 +17,7 @@ type WebShellState = {
   volume: number;
   muted: boolean;
   queueOpen: boolean;
+  lyricsOpen: boolean;
   nowPlayingOpen: boolean;
   nowPlayingPanel: NowPlayingPanel;
   paletteOpen: boolean;
@@ -28,6 +29,8 @@ type WebShellState = {
   applyVolume: () => void;
   setQueueOpen: (open: boolean) => void;
   toggleQueue: () => void;
+  setLyricsOpen: (open: boolean) => void;
+  toggleLyrics: () => void;
   setNowPlayingOpen: (open: boolean) => void;
   setNowPlayingPanel: (panel: NowPlayingPanel) => void;
   setPaletteOpen: (open: boolean) => void;
@@ -45,6 +48,7 @@ export const useWebShell = create<WebShellState>()(
       volume: 1,
       muted: false,
       queueOpen: false,
+      lyricsOpen: false,
       nowPlayingOpen: false,
       nowPlayingPanel: 'queue',
       paletteOpen: false,
@@ -66,9 +70,14 @@ export const useWebShell = create<WebShellState>()(
         const { muted, volume } = get();
         usePlayer.getState().setVolume(muted ? 0 : volume);
       },
-      setQueueOpen: (queueOpen) => set({ queueOpen, ...(queueOpen ? { nowPlayingOpen: false } : {}) }),
+      setQueueOpen: (queueOpen) =>
+        set({ queueOpen, ...(queueOpen ? { nowPlayingOpen: false, lyricsOpen: false } : {}) }),
       toggleQueue: () => get().setQueueOpen(!get().queueOpen),
-      setNowPlayingOpen: (nowPlayingOpen) => set({ nowPlayingOpen, ...(nowPlayingOpen ? { queueOpen: false } : {}) }),
+      setLyricsOpen: (lyricsOpen) =>
+        set({ lyricsOpen, ...(lyricsOpen ? { nowPlayingOpen: false, queueOpen: false } : {}) }),
+      toggleLyrics: () => get().setLyricsOpen(!get().lyricsOpen),
+      setNowPlayingOpen: (nowPlayingOpen) =>
+        set({ nowPlayingOpen, ...(nowPlayingOpen ? { queueOpen: false, lyricsOpen: false } : {}) }),
       setNowPlayingPanel: (nowPlayingPanel) => set({ nowPlayingPanel }),
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

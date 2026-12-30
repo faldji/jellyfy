@@ -183,7 +183,7 @@ function Backdrop({ url, tint, base }: { url: string | null; tint: string; base:
   );
 }
 
-function LyricsPanel({ id }: { id: string }) {
+export function LyricsPanel({ id }: { id: string }) {
   const c = useColors();
   const lyrics = useLyrics(id, true);
   const position = usePlayer((s) => s.position);
@@ -234,7 +234,7 @@ function Empty({ text }: { text: string }) {
   const c = useColors();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: c.textSub, padding: 16, fontSize: 14 }}>
-      <Ionicons name="mic-off-outline" size={16} color={c.textSub} />
+      <Ionicons name="chatbubble-ellipses-outline" size={16} color={c.textSub} />
       {text}
     </div>
   );

@@ -45,6 +45,7 @@ export function useWebShortcuts() {
         if (shell.shortcutsOpen) shell.setShortcutsOpen(false);
         else if (shell.nowPlayingOpen) shell.setNowPlayingOpen(false);
         else if (shell.queueOpen) shell.setQueueOpen(false);
+        else if (shell.lyricsOpen) shell.setLyricsOpen(false);
         return;
       }
       if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || shell.paletteOpen) return;
