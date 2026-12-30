@@ -12,6 +12,7 @@ import { COLLECTION_PAGE } from '@/api/paging';
 import { imageUrl } from '@/api/jellyfin';
 import { ActionSheet } from '@/components/ActionSheet';
 import { IconButton } from '@/components/IconButton';
+import { CircleAction } from '@/components/CircleAction';
 import { RadioPill } from '@/components/RadioPill';
 import { LibraryRow } from '@/components/LibraryRow';
 import { MediaCard } from '@/components/MediaCard';
@@ -138,10 +139,9 @@ export default function ArtistScreen() {
           />
         )}
         <View style={{ flex: 1 }} />
-        <IconButton
+        <CircleAction
           name="shuffle"
-          color={c.accent}
-          accessibilityLabel="Shuffle"
+          label="Shuffle"
           onPress={() => {
             if (collection.busy) return;
             if (artist.data) void playItem(artist.data, { shuffle: true, contextId: id });

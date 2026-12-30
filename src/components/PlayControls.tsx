@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { radii } from '@/constants/theme';
+import { CircleAction } from '@/components/CircleAction';
+import { RadioPill } from '@/components/RadioPill';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
@@ -10,6 +12,8 @@ type Props = {
   onShuffle?: () => void;
   playing?: boolean;
   busy?: boolean;
+  radioId?: string;
+  leading?: ReactNode;
 };
 
 export function GreenPlayButton({
@@ -40,17 +44,13 @@ export function GreenPlayButton({
   );
 }
 
-export function CollectionActions({ onPlay, onShuffle, playing, busy }: Props) {
-  const c = useColors();
+export function CollectionActions({ onPlay, onShuffle, playing, busy, radioId, leading }: Props) {
   return (
     <View style={styles.row}>
-      {onShuffle ? (
-        <Pressable onPress={onShuffle} style={[styles.shuffle, { borderColor: c.textMuted }]}>
-          <Text style={[styles.shuffleText, { color: c.text }]}>Shuffle</Text>
-        </Pressable>
-      ) : (
-        <View />
-      )}
+      {leading}
+      <View style={{ flex: 1 }} />
+      {radioId ? <RadioPill id={radioId} /> : null}
+      {onShuffle ? <CircleAction name="shuffle" label="Shuffle" onPress={onShuffle} /> : null}
       <GreenPlayButton onPlay={onPlay} playing={playing} busy={busy} />
     </View>
   );
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
     paddingHorizontal: 16,
     marginBottom: 8,
   },
@@ -71,11 +71,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shuffle: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-  },
-  shuffleText: { fontWeight: '800' },
 });

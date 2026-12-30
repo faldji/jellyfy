@@ -8,6 +8,7 @@ import { useAlbumTrackPages, useFavoriteMutation, useItem } from '@/api/hooks';
 import { ActionSheet } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
 import { IconButton } from '@/components/IconButton';
+import { CircleAction } from '@/components/CircleAction';
 import { RadioPill } from '@/components/RadioPill';
 import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
@@ -100,10 +101,9 @@ export default function AlbumScreen() {
         />
         <View style={{ flex: 1 }} />
         <RadioPill id={id} />
-        <IconButton
+        <CircleAction
           name="shuffle"
-          color={c.text}
-          accessibilityLabel="Shuffle album"
+          label="Shuffle album"
           onPress={() => {
             if (collection.busy) return;
             if (!tracks.hasNextPage && items.length) {
