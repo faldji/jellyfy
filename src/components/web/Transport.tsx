@@ -1,0 +1,80 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { ActivityIndicator } from 'react-native';
+
+import { IconBtn } from '@/components/web/ui';
+import { WebSlider } from '@/components/web/WebSlider';
+import { formatDuration } from '@/lib/format';
+import { usePlayer } from '@/store/player';
+import { useColors } from '@/theme/useColors';
+
+export function SeekBar({ height = 4, timeWidth = 40 }: { height?: number; timeWidth?: number }) {
+  const c = useColors();
+  const position = usePlayer((s) => s.position);
+  const duration = usePlayer((s) => s.duration);
+  const seek = usePlayer((s) => s.seek);
+  const [scrub, setScrub] = useState<number | null>(null);
+  const shown = scrub ?? position;
+  const time = { color: c.textMuted, fontSize: 11, width: timeWidth, fontVariantNumeric: 'tabular-nums' as const };
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
+      <span style={{ ...time, textAlign: 'right' }}>{formatDuration(shown)}</span>
+      <WebSlider
+        label="Seek"
+        value={shown}
+        max={duration}
+        onChange={setScrub}
+        onCommit={(v) => {
+          setScrub(null);
+          void seek(v);
+        }}
+        color={c.accent}
+        idleColor={c.text}
+        trackColor={c.elevate}
+        height={height}
+      />
+      <span style={{ ...time, textAlign: 'left' }}>{formatDuration(duration)}</span>
+    </div>
+  );
+}
+
+/** Shuffle / previous / play-pause / next / repeat with shared state styling. */
+export function Transport({ large }: { large?: boolean }) {
+  const c = useColors();
+  const playing = usePlayer((s) => s.playing);
+  const buffering = usePlayer((s) => s.buffering);
+  const preparing = usePlayer((s) => s.preparing);
+  const shuffle = usePlayer((s) => s.shuffle);
+  const repeat = usePlayer((s) => s.repeat);
+  const togglePlay = usePlayer((s) => s.togglePlay);
+  const userNext = usePlayer((s) => s.userNext);
+  const previous = usePlayer((s) => s.previous);
+  const toggleShuffle = usePlayer((s) => s.toggleShuffle);
+  const cycleRepeat = usePlayer((s) => s.cycleRepeat);
+  const busy = preparing || (buffering && !playing);
+  const side = large ? 44 : 36;
+  const skip = large ? 28 : 22;
+  const play = large ? 64 : 40;
+  const repeatLabel = repeat === 'off' ? 'Repeat: off (R)' : repeat === 'all' ? 'Repeat: all (R)' : 'Repeat: one (R)';
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: large ? 14 : 8 }}>
+      <IconBtn name="shuffle" label={shuffle ? 'Shuffle: on (S)' : 'Shuffle: off (S)'} active={shuffle} box={side} size={large ? 22 : 18} onClick={() => void toggleShuffle()} />
+      <IconBtn name="play-skip-back" label="Previous (Shift+←)" box={side} size={skip} onClick={() => void previous()} />
+      <button
+        type="button"
+        className="jf-btn"
+        title={busy ? 'Cancel' : playing ? 'Pause (Space)' : 'Play (Space)'}
+        aria-label={busy ? 'Cancel' : playing ? 'Pause' : 'Play'}
+        onClick={() => void togglePlay()}
+        style={{ width: play, height: play, background: c.text, margin: '0 4px' }}>
+        {busy ? (
+          <ActivityIndicator color={c.bg} size="small" />
+        ) : (
+          <Ionicons name={playing ? 'pause' : 'play'} size={play * 0.5} color={c.bg} style={playing ? undefined : { marginLeft: 2 }} />
+        )}
+      </button>
+      <IconBtn name="play-skip-forward" label="Next (Shift+→)" box={side} size={skip} onClick={() => void userNext()} />
+      <IconBtn name="repeat" label={repeatLabel} active={repeat !== 'off'} badge={repeat === 'one' ? '1' : undefined} box={side} size={large ? 22 : 18} onClick={cycleRepeat} />
+    </div>
+  );
+}

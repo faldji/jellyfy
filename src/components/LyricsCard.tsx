@@ -27,7 +27,7 @@ function lyricStartSeconds(start: number | undefined, unit: 'ticks' | 'ms' | 's'
   return start;
 }
 
-function linesFromDto(data?: LyricDto | null): { text: string; at: number; index: number }[] {
+export function linesFromDto(data?: LyricDto | null): { text: string; at: number; index: number }[] {
   const raw = data?.lyrics ?? [];
   const unit = lyricUnit(raw.map((line) => line.start ?? 0));
   const out: { text: string; at: number }[] = [];

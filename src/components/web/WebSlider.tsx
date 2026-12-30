@@ -36,6 +36,18 @@ export function WebSlider({ value, max, onChange, onCommit, color, idleColor, tr
       aria-valuemin={0}
       aria-valuemax={Math.round(max)}
       aria-valuenow={Math.round(value)}
+      tabIndex={0}
+      className="jf-focus"
+      onKeyDown={(e) => {
+        const step = max / 20;
+        const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+        if (!dir || max <= 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const next = Math.max(0, Math.min(max, value + dir * step));
+        onChange(next);
+        onCommit?.(next);
+      }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onPointerDown={(e) => {

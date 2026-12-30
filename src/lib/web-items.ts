@@ -25,3 +25,9 @@ export function registeredItem(id: string): BaseItem | undefined {
 }
 
 export const DRAG_ITEM_TYPE = 'application/x-jellyfy-item';
+
+/** DOM twin of webItemProps for the web-only components that render plain elements. */
+export function domItemProps(item: BaseItem): { 'data-item-id': string } {
+  webItemProps(item);
+  return { 'data-item-id': item.id };
+}

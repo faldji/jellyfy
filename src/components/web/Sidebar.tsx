@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useRef, useState, type ComponentProps } from 'react';
-import { Pressable, Text, View } from 'react-native';
 
 import { useAddToPlaylist, useItems } from '@/api/hooks';
 import { CoverArt } from '@/components/CoverArt';
+import { IconBtn } from '@/components/web/ui';
 import { DRAG_ITEM_TYPE } from '@/lib/web-items';
 import { useUi } from '@/store/ui';
 import { SIDEBAR_RAIL, useWebShell } from '@/store/web-shell';
@@ -33,45 +33,50 @@ function NavRow({
   onPress: () => void;
 }) {
   const c = useColors();
-  const [hover, setHover] = useState(false);
   return (
-    <Pressable
-      onPress={onPress}
-      onHoverIn={() => setHover(true)}
-      onHoverOut={() => setHover(false)}
-      accessibilityRole="link"
-      accessibilityLabel={label}
+    <button
+      type="button"
+      className="jf-btn jf-nav"
+      title={label}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      onClick={onPress}
       style={{
-        flexDirection: 'row',
+        display: 'flex',
         alignItems: 'center',
         gap: 14,
         height: 40,
-        paddingHorizontal: collapsed ? 0 : 12,
+        width: '100%',
+        padding: collapsed ? 0 : '0 12px',
         justifyContent: collapsed ? 'center' : 'flex-start',
         borderRadius: 8,
-        backgroundColor: active ? c.elevate : hover ? c.surface : 'transparent',
+        background: active ? c.elevate : undefined,
+        color: active ? c.text : c.textSub,
+        fontSize: 14,
+        fontWeight: 600,
+        fontFamily: 'inherit',
       }}>
-      <Ionicons name={icon} size={20} color={active || hover ? c.text : c.textSub} />
-      {collapsed ? null : (
-        <Text numberOfLines={1} style={{ color: active || hover ? c.text : c.textSub, fontSize: 14, fontWeight: '600' }}>
-          {label}
-        </Text>
-      )}
-    </Pressable>
+      <Ionicons name={icon} size={20} color={active ? c.text : c.textSub} />
+      {collapsed ? null : <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
+    </button>
   );
 }
 
-function PlaylistRow({ id, name, item, collapsed }: { id: string; name: string; item: Parameters<typeof CoverArt>[0]['item']; collapsed: boolean }) {
+function PlaylistRow({ id, name, item, collapsed, active }: { id: string; name: string; item: Parameters<typeof CoverArt>[0]['item']; collapsed: boolean; active: boolean }) {
   const c = useColors();
   const router = useRouter();
   const add = useAddToPlaylist();
-  const [hover, setHover] = useState(false);
   const [drop, setDrop] = useState(false);
   return (
     <div
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className="jf-row jf-focus"
+      role="link"
+      tabIndex={0}
+      aria-current={active ? 'page' : undefined}
       onClick={() => router.push({ pathname: '/playlist/[id]', params: { id } })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') router.push({ pathname: '/playlist/[id]', params: { id } });
+      }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DRAG_ITEM_TYPE)) return;
         e.preventDefault();
@@ -97,7 +102,7 @@ function PlaylistRow({ id, name, item, collapsed }: { id: string; name: string; 
         justifyContent: collapsed ? 'center' : 'flex-start',
         borderRadius: 8,
         cursor: 'pointer',
-        background: drop ? c.elevateHover : hover ? c.surface : 'transparent',
+        background: drop ? c.elevateHover : active ? c.elevate : undefined,
         outline: drop ? `2px solid ${c.accent}` : 'none',
       }}>
       <CoverArt item={item} size={36} rounded="album" />
@@ -129,14 +134,12 @@ export function Sidebar() {
 
   return (
     <div style={{ position: 'relative', width: outer, flexShrink: 0, display: 'flex', flexDirection: 'column', padding: '12px 8px', gap: 8, boxSizing: 'border-box', fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', paddingHorizontal: collapsed ? 0 : 8, height: 36 }}>
-        {collapsed ? null : <Text style={{ color: c.text, fontSize: 20, fontWeight: '900', letterSpacing: -0.5 }}>Jellyfy</Text>}
-        <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-          <Ionicons name={collapsed ? 'chevron-forward' : 'chevron-back'} size={20} color={c.textSub} />
-        </Pressable>
-      </View>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', padding: collapsed ? 0 : '0 8px', height: 36 }}>
+        {collapsed ? null : <span style={{ color: c.text, fontSize: 20, fontWeight: 900, letterSpacing: -0.5 }}>Jellyfy</span>}
+        <IconBtn name={collapsed ? 'chevron-forward' : 'chevron-back'} label={collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'} box={32} onClick={toggle} />
+      </div>
 
-      <View style={{ gap: 2 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {NAV.map((n) => {
           const active = n.match(pathname);
           return (
@@ -150,20 +153,18 @@ export function Sidebar() {
             />
           );
         })}
-      </View>
+      </div>
 
       <div style={{ height: 1, background: c.hairline, margin: '4px 6px' }} />
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', paddingHorizontal: collapsed ? 0 : 8 }}>
-        {collapsed ? null : <Text style={{ color: c.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.6 }}>PLAYLISTS</Text>}
-        <Pressable onPress={openCreatePlaylist} accessibilityRole="button" accessibilityLabel="New playlist">
-          <Ionicons name="add" size={20} color={c.textSub} />
-        </Pressable>
-      </View>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', padding: collapsed ? 0 : '0 0 0 8px' }}>
+        {collapsed ? null : <span style={{ color: c.textMuted, fontSize: 12, fontWeight: 700, letterSpacing: 0.6 }}>PLAYLISTS</span>}
+        <IconBtn name="add" label="New playlist" box={32} onClick={openCreatePlaylist} />
+      </div>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div className="jf-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {(playlists.data?.items ?? []).map((p) => (
-          <PlaylistRow key={p.id} id={p.id} name={p.name ?? 'Playlist'} item={p} collapsed={collapsed} />
+          <PlaylistRow key={p.id} id={p.id} name={p.name ?? 'Playlist'} item={p} collapsed={collapsed} active={pathname === `/playlist/${p.id}`} />
         ))}
       </div>
 

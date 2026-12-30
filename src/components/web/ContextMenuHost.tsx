@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { useTrackActions } from '@/components/useTrackActions';
@@ -20,7 +21,9 @@ function itemAt(target: EventTarget | null): BaseItem | undefined {
 export function ContextMenuHost() {
   const c = useColors();
   const [menu, setMenu] = useState<Menu | null>(null);
-  const actions = useTrackActions();
+  const pathname = usePathname();
+  const playlistId = /^\/playlist\/([^/]+)/.exec(pathname)?.[1];
+  const actions = useTrackActions({ playlistId: playlistId ? decodeURIComponent(playlistId) : undefined });
   const { open, close } = actions;
 
   useEffect(() => {

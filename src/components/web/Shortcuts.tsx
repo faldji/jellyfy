@@ -11,6 +11,9 @@ export const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'Shift + ← / →', label: 'Previous / next track' },
   { keys: '/  or  Ctrl K', label: 'Search' },
   { keys: 'Q', label: 'Toggle queue' },
+  { keys: 'F', label: 'Full screen player' },
+  { keys: '↑ / ↓', label: 'Volume' },
+  { keys: 'M', label: 'Mute' },
   { keys: 'S', label: 'Shuffle' },
   { keys: 'R', label: 'Repeat' },
   { keys: 'L', label: 'Like current song' },
@@ -40,6 +43,7 @@ export function useWebShortcuts() {
       }
       if (e.key === 'Escape') {
         if (shell.shortcutsOpen) shell.setShortcutsOpen(false);
+        else if (shell.nowPlayingOpen) shell.setNowPlayingOpen(false);
         else if (shell.queueOpen) shell.setQueueOpen(false);
         return;
       }
@@ -70,6 +74,18 @@ export function useWebShortcuts() {
           break;
         case '[':
           shell.toggleSidebar();
+          break;
+        case 'ArrowUp':
+        case 'ArrowDown':
+          if ((e.target as HTMLElement).getAttribute?.('role') === 'slider') return;
+          e.preventDefault();
+          shell.setVolumeLevel((shell.muted ? 0 : shell.volume) + (e.key === 'ArrowUp' ? 0.05 : -0.05));
+          break;
+        case 'm':
+          shell.toggleMute();
+          break;
+        case 'f':
+          if (player.current) shell.setNowPlayingOpen(!shell.nowPlayingOpen);
           break;
         case 'q':
           shell.toggleQueue();

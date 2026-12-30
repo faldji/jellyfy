@@ -12,10 +12,13 @@ import { NowPlayingBar } from '@/components/MiniPlayer';
 import { UserAvatar } from '@/components/UserAvatar';
 import { CommandPalette } from '@/components/web/CommandPalette';
 import { ContextMenuHost } from '@/components/web/ContextMenuHost';
+import { NowPlayingView } from '@/components/web/NowPlayingView';
 import { PlayerBar } from '@/components/web/PlayerBar';
+import { PlaylistReorderHost } from '@/components/web/PlaylistReorderHost';
 import { QueueDrawer } from '@/components/web/QueueDrawer';
 import { ShortcutsHelp, useWebShortcuts } from '@/components/web/Shortcuts';
 import { Sidebar } from '@/components/web/Sidebar';
+import { IconBtn, WebStyles } from '@/components/web/ui';
 import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { closeOverlay } from '@/lib/navigation';
 import { useAuth } from '@/store/auth';
@@ -70,24 +73,13 @@ function TopBar() {
   const openPalette = useWebShell((s) => s.setPaletteOpen);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, height: 60 }}>
-      <Pressable
-        onPress={() => router.canGoBack() && router.back()}
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="chevron-back" size={18} color={c.text} />
-      </Pressable>
-      <Pressable
-        onPress={() => window.history.forward()}
-        accessibilityRole="button"
-        accessibilityLabel="Forward"
-        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="chevron-forward" size={18} color={c.text} />
-      </Pressable>
+      <IconBtn name="chevron-back" label="Back (Alt+←)" size={18} box={32} onClick={() => router.canGoBack() && router.back()} style={{ background: c.surface }} />
+      <IconBtn name="chevron-forward" label="Forward (Alt+→)" size={18} box={32} onClick={() => window.history.forward()} style={{ background: c.surface }} />
       <Pressable
         onPress={() => openPalette(true)}
         accessibilityRole="search"
         accessibilityLabel="Search"
+        {...({ title: 'Search (/ or Ctrl K)' } as object)}
         style={({ hovered }: { hovered?: boolean }) => ({
           flex: 1,
           maxWidth: 480,
@@ -105,12 +97,7 @@ function TopBar() {
         <Text style={{ color: c.textMuted, fontSize: 11 }}>/  ·  Ctrl K</Text>
       </Pressable>
       <View style={{ flex: 1 }} />
-      <Pressable
-        onPress={() => useWebShell.getState().setShortcutsOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Keyboard shortcuts">
-        <Ionicons name="help-circle-outline" size={22} color={c.textSub} />
-      </Pressable>
+      <IconBtn name="help-circle-outline" label="Keyboard shortcuts (?)" size={22} box={36} onClick={() => useWebShell.getState().setShortcutsOpen(true)} />
       <UserAvatar onPress={() => router.navigate('/settings')} />
     </View>
   );
@@ -122,16 +109,21 @@ function DesktopShell() {
   const pathname = usePathname();
   useWebShortcuts();
 
-  // The full-screen mobile player and queue become the drawer on desktop.
+  // The full-screen mobile player and queue become the fullscreen view and the drawer on desktop.
   useEffect(() => {
-    if (pathname === '/player' || pathname === '/queue') {
-      useWebShell.getState().setQueueOpen(true);
-      closeOverlay(router);
-    }
+    if (pathname === '/player') useWebShell.getState().setNowPlayingOpen(true);
+    else if (pathname === '/queue') useWebShell.getState().setQueueOpen(true);
+    else return;
+    closeOverlay(router);
   }, [pathname, router]);
+
+  useEffect(() => {
+    useWebShell.getState().applyVolume();
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bgDeep }}>
+      <WebStyles />
       <View style={{ flex: 1, flexDirection: 'row', minHeight: 0 }}>
         <Sidebar />
         <View style={{ flex: 1, minWidth: 0, marginVertical: 8, marginRight: 8, borderRadius: 12, overflow: 'hidden', backgroundColor: c.bg }}>
@@ -154,7 +146,9 @@ function DesktopShell() {
       </View>
       <PlayerBar />
       <QueueDrawer />
+      <NowPlayingView />
       <CommandPalette />
+      <PlaylistReorderHost />
       <ShortcutsHelp />
       <ContextMenuHost />
       <CreatePlaylistHost />
