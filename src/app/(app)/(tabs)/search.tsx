@@ -527,7 +527,7 @@ export default function SearchScreen() {
             />
           )}
           ListEmptyComponent={
-            paged.isLoading || (filter === 'Audio' && mixed.isLoading) ? (
+            paged.isLoading || (filter === 'Audio' && (mixed.isLoading || artistSongs.isLoading)) ? (
               <ActivityIndicator color={c.text} style={{ marginTop: 32 }} />
             ) : paged.isError ? (
               <EmptyState
