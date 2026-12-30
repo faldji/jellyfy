@@ -1,0 +1,132 @@
+import { createApi, type Session } from '@/api/jellyfin';
+import { ticksToSeconds } from '@/lib/format';
+import { loadTracks } from '@/playback/handoff';
+import { playback } from '@/playback/engine';
+import {
+  capabilitiesQuery,
+  parseRemoteMessage,
+  reconnectDelayMs,
+  socketUrl,
+  type RemoteCommand,
+} from '@/playback/remote-commands';
+import { useSettings } from '@/store/settings';
+
+async function run(session: Session, cmd: RemoteCommand) {
+  switch (cmd.kind) {
+    case 'play': {
+      const tracks = await loadTracks(session, cmd.itemIds);
+      if (!tracks.length) return;
+      if (cmd.mode === 'next') {
+        for (const track of [...tracks].reverse()) await playback.playNext(track);
+      } else if (cmd.mode === 'last') {
+        tracks.forEach((track) => playback.enqueue(track));
+      } else {
+        const wanted = cmd.itemIds[cmd.startIndex]?.replace(/-/g, '').toLowerCase();
+        const found = tracks.findIndex((t) => t.id.replace(/-/g, '').toLowerCase() === wanted);
+        await playback.playItems(tracks, found >= 0 ? found : 0, {
+          keepOrder: true,
+          shuffle: false,
+          startPosition: ticksToSeconds(cmd.startPositionTicks),
+        });
+      }
+      return;
+    }
+    case 'pause':
+      return playback.pause();
+    case 'unpause':
+      return playback.resume();
+    case 'toggle':
+      return playback.togglePlay();
+    case 'stop':
+      return playback.pause();
+    case 'next':
+      return playback.next();
+    case 'previous':
+      return playback.previous();
+    case 'seek':
+      return playback.seek(ticksToSeconds(cmd.positionTicks));
+    case 'volume':
+      useSettings.getState().setVolume(cmd.volume);
+      return;
+    default:
+      return;
+  }
+}
+
+/**
+ * Registers this client as remote-controllable and listens on the Jellyfin socket.
+ * Returns a stop function. Nothing is opened unless the caller starts it.
+ */
+export function startRemoteReceiver(session: Session): () => void {
+  let stopped = false;
+  let socket: WebSocket | null = null;
+  let attempt = 0;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let keepAlive: ReturnType<typeof setInterval> | null = null;
+
+  const register = () =>
+    createApi(session)
+      .postCapabilities(capabilitiesQuery())
+      .catch(() => undefined);
+
+  const connect = () => {
+    if (stopped) return;
+    try {
+      socket = new WebSocket(socketUrl(session.serverUrl, session.accessToken, session.deviceId));
+    } catch {
+      schedule();
+      return;
+    }
+    socket.onopen = () => {
+      attempt = 0;
+      void register();
+    };
+    socket.onmessage = (event) => {
+      let raw: unknown = event.data;
+      const cmd = parseRemoteMessage(raw);
+      if (!cmd) return;
+      if (cmd.kind === 'keepAliveRequest') {
+        if (keepAlive) clearInterval(keepAlive);
+        keepAlive = setInterval(
+          () => socket?.readyState === 1 && socket.send(JSON.stringify({ MessageType: 'KeepAlive' })),
+          Math.max(5, cmd.seconds / 2) * 1000,
+        );
+        return;
+      }
+      void run(session, cmd).catch(() => undefined);
+    };
+    socket.onclose = () => {
+      if (keepAlive) clearInterval(keepAlive);
+      keepAlive = null;
+      schedule();
+    };
+    socket.onerror = () => {
+      try {
+        socket?.close();
+      } catch {
+        // onclose handles the retry.
+      }
+    };
+  };
+
+  const schedule = () => {
+    if (stopped || retry) return;
+    retry = setTimeout(() => {
+      retry = null;
+      attempt += 1;
+      connect();
+    }, reconnectDelayMs(attempt));
+  };
+
+  connect();
+  return () => {
+    stopped = true;
+    if (retry) clearTimeout(retry);
+    if (keepAlive) clearInterval(keepAlive);
+    try {
+      socket?.close();
+    } catch {
+      // Already closed.
+    }
+  };
+}

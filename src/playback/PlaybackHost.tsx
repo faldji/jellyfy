@@ -5,6 +5,7 @@ import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
 import { playback } from '@/playback/engine';
 import { adoptRemoteIfIdle } from '@/playback/handoff';
+import { startRemoteReceiver } from '@/playback/remote-receiver';
 import { bindPlayerStore } from '@/store/player';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
@@ -43,6 +44,12 @@ export function PlaybackHost() {
     };
   }, []);
 
+  const remoteEnabled = useSettings((s) => s.remoteControlEnabled);
+  useEffect(() => {
+    if (!session || !remoteEnabled) return;
+    return startRemoteReceiver(session);
+  }, [session, remoteEnabled]);
+
   useEffect(() => {
     if (!session) {
       playback.detach();
@@ -72,10 +79,9 @@ export function PlaybackHost() {
         // The engine keeps the failure on the player. Library loading continues.
       }
       if (cancelled) return;
-      try {
-        await adoptRemoteIfIdle(session);
-      } catch {
-        // Handoff is best-effort; local persist / idle start still works.
+      if (useSettings.getState().remoteControlEnabled) {
+        // Off the startup path: library loading must not wait on a session scan.
+        void adoptRemoteIfIdle(session).catch(() => undefined);
       }
       try {
         const views = await queryClient.fetchQuery({

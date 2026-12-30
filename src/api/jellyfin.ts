@@ -255,6 +255,10 @@ export function createApi(session: Session) {
       return send<void>(`/Sessions/${sessionId}/Playing`, 'POST', undefined, query);
     },
 
+    postCapabilities(query: Record<string, string>) {
+      return send<void>('/Sessions/Capabilities', 'POST', undefined, query);
+    },
+
     reportPlaying(info: PlaybackStartInfo) {
       return send<void>('/Sessions/Playing', 'POST', info);
     },

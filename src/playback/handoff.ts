@@ -69,7 +69,7 @@ function startIndexOf(remote: SessionInfo, ids: string[]): number {
   return 0;
 }
 
-async function loadTracks(session: Session, ids: string[]): Promise<BaseItem[]> {
+export async function loadTracks(session: Session, ids: string[]): Promise<BaseItem[]> {
   if (!ids.length) return [];
   const api = createApi(session);
   const byId = new Map<string, BaseItem>();
