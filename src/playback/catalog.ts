@@ -8,6 +8,7 @@ import { fetchSrNext, fetchSrRadio, hydrateSrTracks, isSrEnabled } from '@/api/s
 import type { BaseItem } from '@/api/types';
 import { normId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
+import { rankPopularTracks } from '@/lib/popular-tracks';
 
 type Paged = { pages?: { items?: BaseItem[] | null; totalRecordCount?: number }[] };
 
@@ -114,9 +115,19 @@ export async function loadContinuationTracks(
   const seen = new Set(queuedIds.map((id) => normId(id)).filter(Boolean));
   const fresh = (items: BaseItem[]) =>
     items.filter((item) => isAudio(item) && !seen.has(normId(item.id))).slice(0, limit);
+  const seedId = mixSeedId(contextId);
+  const kind = seedId ? await resolveSeedKind(session, seedId) : null;
+  if (seedId && kind === 'artist') {
+    // An artist mix first plays the artist's remaining catalog, best-ranked first, before similar artists.
+    try {
+      const own = await fetchArtistTracks(createApi(session), seedId, 200);
+      const rest = rankPopularTracks(own.filter((item) => !seen.has(normId(item.id))), seedId, limit);
+      if (rest.length) return rest;
+    } catch {
+      // Fall through to the radio.
+    }
+  }
   if (isSrEnabled()) {
-    const seedId = mixSeedId(contextId);
-    const kind = seedId ? await resolveSeedKind(session, seedId) : null;
     if (seedId && kind) {
       try {
         // Radios take no exclusions, so over-fetch and drop what is already queued.

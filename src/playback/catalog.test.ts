@@ -10,7 +10,8 @@ const jf = vi.hoisted(() => ({ item: vi.fn(), instantMix: vi.fn() }));
 vi.mock('@/api/sr', () => ({ ...sr, isSrEnabled: () => true }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('@/api/jellyfin', () => ({ createApi: () => jf }));
-vi.mock('@/api/library', () => ({}));
+const lib = vi.hoisted(() => ({ fetchArtistTracks: vi.fn() }));
+vi.mock('@/api/library', () => lib);
 vi.mock('@/api/net', () => ({ emitNet: vi.fn() }));
 vi.mock('@/api/paging', () => ({ COLLECTION_PAGE: 50, takeLoadedPages: vi.fn() }));
 vi.mock('@/api/query', () => ({ queryClient: {} }));
@@ -46,10 +47,32 @@ describe('loadContinuationTracks', () => {
 
   it('keeps asking the original artist radio and skips queued tracks', async () => {
     jf.item.mockResolvedValue({ type: 'MusicArtist' });
+    lib.fetchArtistTracks.mockResolvedValue([song('a')]);
     const out = await loadContinuationTracks(session, 'cur', ['a'], 20, 'mix:artist-seed');
     expect(sr.fetchSrRadio).toHaveBeenCalledWith('artist', 'artist-seed', 21, 'cur');
     expect(sr.fetchSrNext).not.toHaveBeenCalled();
     expect(out.map((i: { id: string }) => i.id)).toEqual(['b', 'c']);
+  });
+
+  it('plays the artist\'s remaining catalog before similar artists', async () => {
+    jf.item.mockResolvedValue({ type: 'MusicArtist' });
+    lib.fetchArtistTracks.mockResolvedValue([
+      { ...(song('q1') as object), name: 'Q1' },
+      { ...(song('q2') as object), name: 'Q2' },
+      { ...(song('q3') as object), name: 'Q3' },
+    ]);
+    const out = await loadContinuationTracks(session, 'cur', ['q1'], 20, 'mix:niska');
+    expect(out.map((i: { id: string }) => i.id).sort()).toEqual(['q2', 'q3']);
+    expect(sr.fetchSrRadio).not.toHaveBeenCalled();
+    expect(sr.fetchSrNext).not.toHaveBeenCalled();
+  });
+
+  it('moves on to the artist radio once the catalog is exhausted', async () => {
+    jf.item.mockResolvedValue({ type: 'MusicArtist' });
+    lib.fetchArtistTracks.mockResolvedValue([song('q1')]);
+    const out = await loadContinuationTracks(session, 'cur', ['q1'], 20, 'mix:niska');
+    expect(sr.fetchSrRadio).toHaveBeenCalledWith('artist', 'niska', 21, 'cur');
+    expect(out.length).toBeGreaterThan(0);
   });
 
   it('uses NEXT without a seed context', async () => {
