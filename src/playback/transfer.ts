@@ -3,6 +3,7 @@
  * continuous listen travels in a command sent just before it, between Jellyfy clients.
  */
 import type { BaseItem, SrRef } from '@/api/types';
+import type { RepeatModeUi } from '@/playback/engine-types';
 
 export const HANDOFF_ARGUMENT = 'JellyfyHandoff';
 /** The command and the Play request arrive back to back. An older one belongs to another transfer. */
@@ -20,6 +21,8 @@ export type Handoff = {
   shuffle?: boolean;
   /** The ids arrive unshuffled and the receiver shuffles them, keeping the order to return to. */
   reorder?: boolean;
+  /** Absent from older clients; the receiver then keeps its own. */
+  repeat?: RepeatModeUi;
   /** Recommendation provenance by track id: request, position, time. */
   refs: Record<string, [string, number, number]>;
 };
@@ -61,6 +64,7 @@ export function parseHandoff(raw: unknown): Handoff | null {
     continueWithSr: data.continueWithSr === true,
     shuffle: data.shuffle === true,
     reorder: data.reorder === true,
+    repeat: data.repeat === 'off' || data.repeat === 'all' || data.repeat === 'one' ? data.repeat : undefined,
     refs: data.refs && typeof data.refs === 'object' ? data.refs : {},
   };
 }

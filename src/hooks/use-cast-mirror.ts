@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import type { BaseItem } from '@/api/types';
-import { castView, isRemotePlaying, isShuffled, mirrorFromSession, type CastView } from '@/playback/cast-state';
+import { castView, isRemotePlaying, isShuffled, mirrorFromSession, repeatOf, type CastView } from '@/playback/cast-state';
+import type { RepeatModeUi } from '@/playback/engine-types';
 import { useCast, type CastTarget } from '@/store/cast';
 import { usePlayer } from '@/store/player';
 
@@ -38,6 +39,14 @@ export function useCastMirror(): (CastView & { target: CastTarget; unreachable: 
     local: { queue, current, position: localPosition },
   });
   return { ...view, pending: view.pending || sending, target, unreachable, queue };
+}
+
+/** Repeat mode of whichever device this one is showing. */
+export function useTransportRepeat(): RepeatModeUi {
+  const casting = useCast((s) => s.target !== null);
+  const remoteRepeat = useCast((s) => repeatOf(s.remote));
+  const repeat = usePlayer((s) => s.repeat);
+  return casting ? remoteRepeat : repeat;
 }
 
 /** Shuffle on whichever device this one is showing. */

@@ -37,8 +37,8 @@ import { SeekBar } from '@/components/SeekBar';
 import { SpectrumBars } from '@/components/SpectrumBars';
 import { useTrackActions } from '@/components/useTrackActions';
 import { radii, spacing } from '@/constants/theme';
-import { useCastMirror, useTransportShuffle } from '@/hooks/use-cast-mirror';
-import { canShuffle } from '@/playback/cast-state';
+import { useCastMirror, useTransportRepeat, useTransportShuffle } from '@/hooks/use-cast-mirror';
+import { canRepeat, canShuffle } from '@/playback/cast-state';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { useT, type MessageKey, type Translate } from '@/i18n';
 import { resolveDeviceName } from '@/lib/device';
@@ -139,7 +139,7 @@ export default function PlayerScreen() {
   const localBuffered = usePlayer((s) => s.buffered);
   const bufferedStart = usePlayer((s) => s.bufferedStart);
   const shuffle = useTransportShuffle();
-  const repeat = usePlayer((s) => s.repeat);
+  const repeat = useTransportRepeat();
   const playbackSpeed = usePlayer((s) => s.playbackSpeed);
   const cyclePlaybackSpeed = usePlayer((s) => s.cyclePlaybackSpeed);
   const localError = usePlayer((s) => s.error);
@@ -159,6 +159,7 @@ export default function PlayerScreen() {
   const [devicesOpen, setDevicesOpen] = useState(false);
   const castTarget = useCast((s) => s.target);
   const castShuffle = useCast((s) => canShuffle(s.remote));
+  const castRepeat = useCast((s) => canRepeat(s.remote));
   const [deviceTargets, setDeviceTargets] = useState<SessionInfo[] | null>(null);
   const sendingDevice = useRef(false);
 
@@ -595,12 +596,12 @@ export default function PlayerScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('player.speed', { speed: playbackSpeed })}
             style={[styles.speed, cast ? styles.unavailable : null]}>
-            <Text style={[styles.speedText, { color: playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
+            <Text style={[styles.speedText, { color: cast || playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
           </Pressable>
           <GlyphButton
             name={repeat === 'one' ? 'repeat-once' : 'repeat'}
             color={repeat === 'off' ? c.textSub : c.accent}
-            disabled={Boolean(cast)}
+            disabled={Boolean(cast) && !castRepeat}
             accessibilityLabel={repeatLabel}
             onPress={cycleRepeat}
           />
@@ -677,6 +678,7 @@ function GlyphButton({
   accessibilityLabel: string;
   onPress: () => void;
 }) {
+  const c = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -688,7 +690,7 @@ function GlyphButton({
       }}
       hitSlop={10}
       style={({ pressed }) => ({ opacity: disabled ? 0.35 : pressed ? 0.55 : 1 })}>
-      <Glyph name={name} size={size} color={color} />
+      <Glyph name={name} size={size} color={disabled ? c.textMuted : color} />
     </Pressable>
   );
 }

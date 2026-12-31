@@ -3,10 +3,11 @@ import type { BaseItem, SessionInfo } from '@/api/types';
 import { translate } from '@/i18n';
 import { secondsToTicks } from '@/lib/format';
 import { sameId } from '@/lib/ids';
-import { CAST_MISSED_POLLS, nextMissCount } from '@/playback/cast-state';
+import { CAST_MISSED_POLLS, jellyfinRepeat, nextMissCount } from '@/playback/cast-state';
 import { saveCast, savedCast } from '@/playback/cast-resume';
 import { SESSION_ACTIVE_SECONDS } from '@/playback/device-target';
 import { playback } from '@/playback/engine';
+import type { RepeatModeUi } from '@/playback/engine-types';
 import { adoptFromRemote, loadTracks, queueIds } from '@/playback/handoff';
 import { stillSameQueue } from '@/playback/transfer';
 import { getSession } from '@/store/auth';
@@ -179,6 +180,8 @@ export const castControl = {
     ),
   setShuffle: (enabled: boolean) =>
     command((api, id) => api.sendGeneralCommand(id, 'SetShuffleQueue', { ShuffleMode: enabled ? 'Shuffle' : 'Sorted' })),
+  setRepeat: (mode: RepeatModeUi) =>
+    command((api, id) => api.sendGeneralCommand(id, 'SetRepeatMode', { RepeatMode: jellyfinRepeat(mode) })),
   setMuted: (muted: boolean) => command((api, id) => api.sendGeneralCommand(id, muted ? 'Mute' : 'Unmute')),
   /** Ask a lost device again. */
   retry: async () => {

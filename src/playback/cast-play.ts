@@ -12,7 +12,7 @@ import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
 import { castControl, fetchTarget } from '@/playback/cast';
-import { canShuffle, isShuffled } from '@/playback/cast-state';
+import { canShuffle, isShuffled, repeatOf } from '@/playback/cast-state';
 import { loadTracksForItem, loadTracksForMix } from '@/playback/catalog';
 import { playRequestForQueue, takeBackIds, windowAround } from '@/playback/device-target';
 import { playback, type PlayItemsOptions } from '@/playback/engine';
@@ -102,6 +102,7 @@ async function send(
 
   // Shuffle is the device's setting: it may have been changed there or from the cast bar.
   const shuffle = options.shuffle ?? (device.playState?.playbackOrder ? isShuffled(device) : playback.snapshot().shuffle);
+  const repeat = options.repeat ?? (device.playState?.repeatMode ? repeatOf(device) : playback.snapshot().repeat);
   let start = Math.max(0, Math.min(startIndex, tracks.length - 1));
   let reorder = shuffle && !options.keepOrder;
   if (reorder && !(target.client === APP_NAME && canShuffle(device))) {
@@ -126,6 +127,7 @@ async function send(
     contextId,
     continueWithSr,
     shuffle,
+    repeat,
     reorder,
     refs: refsOf(tracks, query.itemIds),
   };
@@ -146,7 +148,7 @@ async function send(
     await holdQueue(tracks, start, {
       shuffle,
       startPosition: options.startPosition ?? 0,
-      repeat: options.repeat,
+      repeat,
       contextId: contextId ?? undefined,
       continueWithSr,
     });
@@ -208,6 +210,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
   const startId = query.itemIds[query.startIndex] as string;
 
   const shuffle = remote?.playState?.playbackOrder ? isShuffled(remote) : snap.shuffle;
+  const repeat = remote?.playState?.repeatMode ? repeatOf(remote) : snap.repeat;
   // Context and SR session carry over only while the old device plays what it was given.
   const sent = from.handoff && (!listed.length || stillSameQueue(listed, from.queue)) ? from.handoff : null;
   const reporting = isSrEnabled();
@@ -221,6 +224,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
     contextId: sent ? sent.contextId : held.contextId,
     continueWithSr: sent ? sent.continueWithSr : held.continueWithSr,
     shuffle,
+    repeat,
     refs: { ...sent?.refs, ...refsOf(tracks, query.itemIds) },
   };
 
@@ -246,6 +250,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
     await holdQueue(tracks, start, {
       shuffle,
       startPosition: position,
+      repeat,
       contextId: handoff.contextId ?? undefined,
       continueWithSr: handoff.continueWithSr,
     });

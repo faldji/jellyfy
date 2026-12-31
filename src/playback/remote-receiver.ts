@@ -69,6 +69,7 @@ async function run(session: Session, cmd: RemoteCommand) {
         await playback.playItems(sent ? withRefs(tracks, sent.refs) : tracks, found >= 0 ? found : 0, {
           keepOrder: !sent?.reorder,
           shuffle: sent?.shuffle ?? false,
+          repeat: sent?.repeat,
           startPosition: ticksToSeconds(cmd.startPositionTicks),
           contextId: sent?.contextId ?? undefined,
           continueWithSr: sent?.continueWithSr,
@@ -104,6 +105,8 @@ async function run(session: Session, cmd: RemoteCommand) {
       return applyMute(cmd.muted);
     case 'shuffle':
       return playback.setShuffle(cmd.enabled);
+    case 'repeat':
+      return playback.setRepeat(cmd.mode);
     default:
       return;
   }

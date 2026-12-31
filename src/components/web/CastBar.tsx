@@ -9,7 +9,8 @@ import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { useT } from '@/i18n';
 import { artistLine, formatDuration } from '@/lib/format';
 import { castControl, returnToThisDevice } from '@/playback/cast';
-import { canShuffle, extrapolatePosition, isShuffled, mirrorFromSession } from '@/playback/cast-state';
+import { canRepeat, canShuffle, extrapolatePosition, isShuffled, mirrorFromSession, repeatOf } from '@/playback/cast-state';
+import { cycleRepeatMode } from '@/playback/remote';
 import { useCast } from '@/store/cast';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
@@ -27,6 +28,7 @@ export function CastBar() {
   const queueOpen = useWebShell((s) => s.queueOpen);
   const toggleQueue = useWebShell((s) => s.toggleQueue);
   const shuffled = isShuffled(remote);
+  const repeat = repeatOf(remote);
   const [now, setNow] = useState(Date.now());
   const [scrub, setScrub] = useState<number | null>(null);
   const [vol, setVol] = useState<number | null>(null);
@@ -110,14 +112,13 @@ export function CastBar() {
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {canShuffle(remote) ? (
-            <IconBtn
-              name="shuffle"
-              label={t(shuffled ? 'web.turnShuffleOff' : 'web.turnShuffleOn')}
-              active={shuffled}
-              onClick={() => void castControl.setShuffle(!shuffled)}
-            />
-          ) : null}
+          <IconBtn
+            name="shuffle"
+            label={t(shuffled ? 'web.turnShuffleOff' : 'web.turnShuffleOn')}
+            active={shuffled}
+            disabled={!canShuffle(remote)}
+            onClick={() => void castControl.setShuffle(!shuffled)}
+          />
           <IconBtn name="play-skip-back" label={t('common.previous')} box={36} size={22} onClick={() => void castControl.previous()} />
           <button
             type="button"
@@ -129,6 +130,16 @@ export function CastBar() {
             <Ionicons name={mirror.paused ? 'play' : 'pause'} size={20} color={c.bg} style={mirror.paused ? { marginLeft: 2 } : undefined} />
           </button>
           <IconBtn name="play-skip-forward" label={t('common.next')} box={36} size={22} onClick={() => void castControl.next()} />
+          <IconBtn
+            name={repeat === 'one' ? 'repeat-once' : 'repeat'}
+            label={t('web.withShortcut', {
+              label: t(repeat === 'off' ? 'web.repeatOff' : repeat === 'all' ? 'web.repeatAll' : 'web.repeatOne'),
+              shortcut: 'R',
+            })}
+            active={repeat !== 'off'}
+            disabled={!canRepeat(remote)}
+            onClick={() => void castControl.setRepeat(cycleRepeatMode(repeat))}
+          />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
           <span style={{ ...time, textAlign: 'right' }}>{formatDuration(position)}</span>

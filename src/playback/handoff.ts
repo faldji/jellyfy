@@ -1,6 +1,6 @@
 import { createApi, type Session } from '@/api/jellyfin';
 import { isSrEnabled, srClientSessionId } from '@/api/sr';
-import type { BaseItem, RepeatMode, SessionInfo } from '@/api/types';
+import type { BaseItem, SessionInfo } from '@/api/types';
 import { APP_NAME } from '@/constants/app';
 import { translate } from '@/i18n';
 import { secondsToTicks, ticksToSeconds } from '@/lib/format';
@@ -8,7 +8,7 @@ import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit } from '@/lib/play-all';
 import { savedCast } from '@/playback/cast-resume';
-import { isShuffled } from '@/playback/cast-state';
+import { isShuffled, jellyfinRepeat, repeatOf } from '@/playback/cast-state';
 import {
   playRequestForQueue,
   SESSION_ACTIVE_SECONDS,
@@ -25,12 +25,6 @@ import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 
 const ID_CHUNK = 50;
-
-function toRepeat(mode?: RepeatMode): RepeatModeUi {
-  if (mode === 'RepeatOne') return 'one';
-  if (mode === 'RepeatAll') return 'all';
-  return 'off';
-}
 
 export function pickHandoffSession(
   sessions: SessionInfo[],
@@ -165,7 +159,7 @@ export async function adoptFromRemote(
     keepOrder: true,
     startPosition: position,
     paused: !remotePlaying,
-    repeat: toRepeat(remote.playState?.repeatMode),
+    repeat: repeatOf(remote),
     contextId: resumed?.contextId ?? undefined,
     continueWithSr: resumed?.continueWithSr,
     transfer: resumed?.srSessionId
@@ -241,6 +235,7 @@ function outgoingHandoff(
     contextId: state.contextId,
     continueWithSr: state.continueWithSr,
     shuffle: playback.snapshot().shuffle,
+    repeat: playback.snapshot().repeat,
     refs: refsOf(queue, ids),
   };
 }
@@ -260,6 +255,12 @@ export async function playOnTarget(
       .catch(() => undefined);
   }
   await api.playOnSession(targetId, query);
+  // Jellyfy takes repeat from the handoff; other clients have to be told.
+  if (client !== APP_NAME && handoff.repeat) {
+    await api
+      .sendGeneralCommand(targetId, 'SetRepeatMode', { RepeatMode: jellyfinRepeat(handoff.repeat) })
+      .catch(() => undefined);
+  }
 }
 
 /** A queue row chosen while casting plays on the target and keeps casting. */
@@ -282,6 +283,7 @@ export async function playQueueRowOnTarget(index: number): Promise<void> {
     ...outgoingHandoff(queue, query.itemIds, query.startIndex, playback.handoffState()),
     started: false,
     shuffle: isShuffled(remote),
+    repeat: remote?.playState?.repeatMode ? repeatOf(remote) : playback.snapshot().repeat,
   };
   try {
     await playOnTarget(session, target.id, target.client, query, handoff);

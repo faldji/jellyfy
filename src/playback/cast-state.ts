@@ -1,5 +1,6 @@
-import type { BaseItem, SessionInfo } from '@/api/types';
+import type { BaseItem, RepeatMode, SessionInfo } from '@/api/types';
 import { ticksToSeconds } from '@/lib/format';
+import type { RepeatModeUi } from '@/playback/engine-types';
 
 export type CastMirror = {
   item: BaseItem | null;
@@ -30,6 +31,21 @@ export function canShuffle(remote: SessionInfo | null | undefined): boolean {
 }
 
 export const isShuffled = (remote: SessionInfo | null | undefined) => remote?.playState?.playbackOrder === 'Shuffle';
+
+export function canRepeat(remote: SessionInfo | null | undefined): boolean {
+  return Boolean(remote?.supportedCommands?.includes('SetRepeatMode'));
+}
+
+export function jellyfinRepeat(mode: RepeatModeUi): RepeatMode {
+  if (mode === 'one') return 'RepeatOne';
+  if (mode === 'all') return 'RepeatAll';
+  return 'RepeatNone';
+}
+
+export function repeatOf(remote: SessionInfo | null | undefined): RepeatModeUi {
+  const mode = remote?.playState?.repeatMode;
+  return mode === 'RepeatOne' ? 'one' : mode === 'RepeatAll' ? 'all' : 'off';
+}
 
 /** An idle device also reports `isPaused: false`, so it takes a track to be playing. */
 export const isRemotePlaying = (remote: SessionInfo | null | undefined) =>

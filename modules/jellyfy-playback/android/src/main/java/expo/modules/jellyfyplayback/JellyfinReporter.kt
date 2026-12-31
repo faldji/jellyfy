@@ -60,11 +60,15 @@ internal class JellyfinReporter(
   fun updateQueue(itemIds: List<String>, repeat: String, shuffle: Boolean, positionMs: Long, paused: Boolean) {
     val current = visit ?: return
     val queueChanged = current.itemIds != itemIds || current.shuffle != shuffle
+    // Reported at once, so a controller sees the new mode.
+    val repeatChanged = current.repeat != repeat
     current.itemIds = itemIds
     current.repeat = repeat
     current.shuffle = shuffle
     current.positionMs = positionMs
-    if (current.started && queueChanged) onClock(positionMs, paused, includeQueue = true)
+    if (current.started && (queueChanged || repeatChanged)) {
+      onClock(positionMs, paused, includeQueue = queueChanged, force = repeatChanged)
+    }
   }
 
   fun onClock(positionMs: Long, paused: Boolean, includeQueue: Boolean = false, force: Boolean = false) {

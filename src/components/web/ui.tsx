@@ -70,7 +70,7 @@ export function IconBtn({ name, label, onClick, active, disabled, size = 20, box
         ...(filled ? { background: c.text } : null),
         ...style,
       }}>
-      <Glyph name={name} size={size} color={iconColor ?? (filled ? c.bg : active ? c.accent : c.textSub)} />
+      <Glyph name={name} size={size} color={filled ? (iconColor ?? c.bg) : disabled ? c.textMuted : (iconColor ?? (active ? c.accent : c.textSub))} />
     </button>
   );
 }

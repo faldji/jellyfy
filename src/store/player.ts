@@ -3,11 +3,12 @@ import { create } from 'zustand';
 import type { BaseItem, SessionInfo } from '@/api/types';
 import { castControl } from '@/playback/cast';
 import { castPlay } from '@/playback/cast-play';
-import { canShuffle, isShuffled } from '@/playback/cast-state';
+import { canRepeat, canShuffle, isShuffled, repeatOf } from '@/playback/cast-state';
 import { sessionDeviceLabel } from '@/playback/device-target';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
 import type { PlaybackTone } from '@/playback/eq';
 import { loadTargetSessions, playQueueRowOnTarget, sendQueueToSession } from '@/playback/handoff';
+import { cycleRepeatMode } from '@/playback/remote';
 import { useCast } from '@/store/cast';
 import { useSettings } from '@/store/settings';
 
@@ -103,7 +104,11 @@ export const usePlayer = create<PlayerState>(() => ({
     if (!target) return playback.toggleShuffle();
     return canShuffle(remote) ? castControl.setShuffle(!isShuffled(remote)) : Promise.resolve();
   },
-  cycleRepeat: () => playback.cycleRepeat(),
+  cycleRepeat: () => {
+    const { target, remote } = useCast.getState();
+    if (!target) return playback.cycleRepeat();
+    if (canRepeat(remote)) void castControl.setRepeat(cycleRepeatMode(repeatOf(remote)));
+  },
   cyclePlaybackSpeed: () => playback.cyclePlaybackSpeed(),
   setVolume: (volume) => playback.setVolume(volume),
   setEq: (eq) => playback.setEq(eq),

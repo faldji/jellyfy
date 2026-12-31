@@ -94,6 +94,15 @@ describe('playing something while casting', () => {
     expect(handoff).toMatchObject({ reorder: false });
   });
 
+  it("keeps the device's repeat mode for what is played on it", async () => {
+    const device = { id: 'web', playState: { repeatMode: 'RepeatOne' } };
+    mocks.sessions = [device, { ...device, nowPlayingItem: { id: 'a' } }];
+    await castPlay.playItems(target, [track('a')], 0);
+
+    expect(mocks.send.mock.calls[0]?.[4]).toMatchObject({ repeat: 'one' });
+    expect(mocks.playItems.mock.calls[0]?.[2]).toMatchObject({ repeat: 'one' });
+  });
+
   it('plays nothing here and says so when the device cannot be reached', async () => {
     await castPlay.playItems(target, [track('a')], 0);
 
@@ -117,14 +126,14 @@ describe('switching the cast to another device', () => {
 
   it("sends the old device's live track and position under the same listen, then stops it", async () => {
     const queue = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-    const live = { id: 'web', nowPlayingItem: { id: 'b' }, nowPlayingQueue: queue, playState: { positionTicks: 420_000_000 } };
+    const live = { id: 'web', nowPlayingItem: { id: 'b' }, nowPlayingQueue: queue, playState: { positionTicks: 420_000_000, repeatMode: 'RepeatAll' } };
     mocks.sessions = [live, { id: 'tv' }, { id: 'tv', nowPlayingItem: { id: 'b' } }];
     await castPlay.switchDevice(useCast.getState().target!, { id: 'tv', label: 'TV', client: 'Jellyfy' });
 
     const [, id, , query, handoff] = mocks.send.mock.calls[0] as unknown[];
     expect(id).toBe('tv');
     expect(query).toMatchObject({ itemIds: ['a', 'b', 'c'], startIndex: 1, startPositionTicks: 420_000_000 });
-    expect(handoff).toMatchObject({ srSessionId: 'listen-9', contextId: 'radio:x', started: true });
+    expect(handoff).toMatchObject({ srSessionId: 'listen-9', contextId: 'radio:x', started: true, repeat: 'all' });
     expect(mocks.command).toHaveBeenCalledWith('web', 'Stop');
     expect(useCast.getState().target?.id).toBe('tv');
   });

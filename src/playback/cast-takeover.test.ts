@@ -73,6 +73,15 @@ describe('remote volume', () => {
     expect(parsed('Sorted')).toEqual({ kind: 'shuffle', enabled: false });
   });
 
+  it('parses the repeat command a controller sends', () => {
+    const parsed = (RepeatMode: string) =>
+      parseRemoteMessage({ MessageType: 'GeneralCommand', Data: { Name: 'SetRepeatMode', Arguments: { RepeatMode } } });
+    expect(parsed('RepeatOne')).toEqual({ kind: 'repeat', mode: 'one' });
+    expect(parsed('RepeatAll')).toEqual({ kind: 'repeat', mode: 'all' });
+    expect(parsed('RepeatNone')).toEqual({ kind: 'repeat', mode: 'off' });
+    expect(parsed('other')).toBeNull();
+  });
+
   it('reports the output level to the controller', () => {
     const body = (volume: number) =>
       buildPlayingBody({

@@ -1,5 +1,6 @@
 /** Pure helpers for the Jellyfin remote-control socket. Only pure imports. */
 
+import type { RepeatModeUi } from '@/playback/engine-types';
 import { HANDOFF_ARGUMENT, parseHandoff, type Handoff } from '@/playback/transfer';
 
 export type RemoteCommand =
@@ -14,6 +15,7 @@ export type RemoteCommand =
   | { kind: 'volume'; volume: number }
   | { kind: 'mute'; muted: boolean | null }
   | { kind: 'shuffle'; enabled: boolean }
+  | { kind: 'repeat'; mode: RepeatModeUi }
   | { kind: 'handoff'; handoff: Handoff }
   | { kind: 'keepAliveRequest'; seconds: number };
 
@@ -25,6 +27,7 @@ export const SUPPORTED_COMMANDS = [
   'Unmute',
   'ToggleMute',
   'SetShuffleQueue',
+  'SetRepeatMode',
   'SendString',
 ];
 
@@ -116,6 +119,12 @@ export function parseRemoteMessage(raw: unknown): RemoteCommand | null {
     if (name === 'ToggleMute') return { kind: 'mute', muted: null };
     if (name === 'SetShuffleQueue') {
       return { kind: 'shuffle', enabled: String(pick(args, 'ShuffleMode')) === 'Shuffle' };
+    }
+    if (name === 'SetRepeatMode') {
+      const mode = String(pick(args, 'RepeatMode'));
+      if (mode === 'RepeatOne') return { kind: 'repeat', mode: 'one' };
+      if (mode === 'RepeatAll') return { kind: 'repeat', mode: 'all' };
+      return mode === 'RepeatNone' ? { kind: 'repeat', mode: 'off' } : null;
     }
     return null;
   }

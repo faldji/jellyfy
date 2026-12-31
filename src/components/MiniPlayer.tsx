@@ -21,7 +21,7 @@ import { IconButton } from '@/components/IconButton';
 import { MarqueeText } from '@/components/MarqueeText';
 import { ProgressTrack } from '@/components/ProgressTrack';
 import { MINI_PLAYER_HEIGHT, radii, spacing, TAB_BAR_HEIGHT, WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
-import { useCastMirror } from '@/hooks/use-cast-mirror';
+import { useCastMirror, useTransportRepeat } from '@/hooks/use-cast-mirror';
 import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { useSmoothProgress } from '@/hooks/use-smooth-progress';
 import { useT } from '@/i18n';
@@ -76,7 +76,7 @@ export function MiniPlayer() {
   const localCurrent = usePlayer((s) => s.current);
   const queue = usePlayer((s) => s.queue);
   const localIndex = usePlayer((s) => s.index);
-  const repeat = usePlayer((s) => s.repeat);
+  const repeat = useTransportRepeat();
   const localPlaying = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
   const localPreparing = usePlayer((s) => s.preparing);

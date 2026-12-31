@@ -4,10 +4,12 @@ import { ActivityIndicator } from 'react-native';
 
 import { IconBtn } from '@/components/web/ui';
 import { WebSlider } from '@/components/web/WebSlider';
-import { useTransportShuffle } from '@/hooks/use-cast-mirror';
+import { useTransportRepeat, useTransportShuffle } from '@/hooks/use-cast-mirror';
 import { useT } from '@/i18n';
 import { formatDuration } from '@/lib/format';
 import { isTransportBusy } from '@/lib/transport-busy';
+import { canRepeat, canShuffle } from '@/playback/cast-state';
+import { useCast } from '@/store/cast';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
@@ -51,7 +53,9 @@ export function Transport({ large }: { large?: boolean }) {
   const preparing = usePlayer((s) => s.preparing);
   const extending = usePlayer((s) => s.extending);
   const shuffle = useTransportShuffle();
-  const repeat = usePlayer((s) => s.repeat);
+  const repeat = useTransportRepeat();
+  const noShuffle = useCast((s) => s.target !== null && !canShuffle(s.remote));
+  const noRepeat = useCast((s) => s.target !== null && !canRepeat(s.remote));
   const togglePlay = usePlayer((s) => s.togglePlay);
   const userNext = usePlayer((s) => s.userNext);
   const previous = usePlayer((s) => s.previous);
@@ -66,7 +70,7 @@ export function Transport({ large }: { large?: boolean }) {
   const playLabel = t(busy ? 'common.cancel' : playing ? 'common.pause' : 'common.play');
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: large ? 14 : 8 }}>
-      <IconBtn name="shuffle" label={hint(t(shuffle ? 'web.shuffleOn' : 'web.shuffleOff'), 'S')} active={shuffle} box={side} size={large ? 22 : 18} onClick={() => void toggleShuffle()} />
+      <IconBtn name="shuffle" label={hint(t(shuffle ? 'web.shuffleOn' : 'web.shuffleOff'), 'S')} active={shuffle} disabled={noShuffle} box={side} size={large ? 22 : 18} onClick={() => void toggleShuffle()} />
       <IconBtn name="play-skip-back" label={hint(t('common.previous'), t('web.keys.shiftLeft'))} box={side} size={skip} onClick={() => void previous()} />
       <button
         type="button"
@@ -82,7 +86,7 @@ export function Transport({ large }: { large?: boolean }) {
         )}
       </button>
       <IconBtn name="play-skip-forward" label={hint(t('common.next'), t('web.keys.shiftRight'))} box={side} size={skip} onClick={() => void userNext()} />
-      <IconBtn name={repeat === 'one' ? 'repeat-once' : 'repeat'} label={repeatLabel} active={repeat !== 'off'} box={side} size={large ? 22 : 18} onClick={cycleRepeat} />
+      <IconBtn name={repeat === 'one' ? 'repeat-once' : 'repeat'} label={repeatLabel} active={repeat !== 'off'} disabled={noRepeat} box={side} size={large ? 22 : 18} onClick={cycleRepeat} />
     </div>
   );
 }

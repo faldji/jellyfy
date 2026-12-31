@@ -26,7 +26,7 @@ export function IconButton({
   disabled,
 }: Props) {
   const theme = useColors();
-  const iconColor = color ?? theme.text;
+  const iconColor = disabled ? theme.textMuted : (color ?? theme.text);
   return (
     <Pressable
       accessibilityRole="button"

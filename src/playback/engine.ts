@@ -27,6 +27,7 @@ import { EXTEND_TIMEOUT_MS, withTimeout } from '@/lib/transport-busy';
 import { rangeContaining } from '@/lib/media-buffer';
 import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
 import { openingIndex } from '@/playback/queue-order';
+import { jellyfinRepeat } from '@/playback/cast-state';
 import {
   acceptCompletion,
   armCompletion,
@@ -162,12 +163,6 @@ type PersistedPlayback = {
 };
 
 type Listener = (snapshot: PlaybackSnapshot) => void;
-
-function jellyfinRepeat(mode: RepeatModeUi): RepeatMode {
-  if (mode === 'one') return 'RepeatOne';
-  if (mode === 'all') return 'RepeatAll';
-  return 'RepeatNone';
-}
 
 function isMixContext(contextId?: string | null): boolean {
   return Boolean(contextId && (contextId.startsWith('radio:') || contextId.startsWith('mix:')));
@@ -1285,7 +1280,8 @@ export class PlaybackEngine {
     if (this.player) this.player.loop = false;
     this.publishTransport();
     this.emit();
-    void this.report('progress', !this.wantPlaying);
+    // Unthrottled, so a controller sees the new mode at once.
+    void this.report('progress', !this.wantPlaying, true);
   }
 
   cycleRepeat() {
