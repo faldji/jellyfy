@@ -185,8 +185,12 @@ export function SheetBackdrop({ style }: { style?: StyleProp<ViewStyle> | object
   const c = useColors();
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
-      <GlassSurface intensity={18} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay, opacity: 0.4 }]} />
+      {/* Android can't blur here and would paint an opaque tint over the page, so it only dims. */}
+      {Platform.OS !== 'android' ? <GlassSurface intensity={18} style={StyleSheet.absoluteFill} /> : null}
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay, opacity: Platform.OS === 'android' ? 1 : 0.4 }]}
+      />
     </Animated.View>
   );
 }

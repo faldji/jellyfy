@@ -20,6 +20,8 @@ export type ThemeColors = {
   onAccent: string;
   danger: string;
   overlay: string;
+  /** Opaque panel of a bottom sheet or dialog, raised above the page dimmed by `overlay`. */
+  sheet: string;
   tabBar: string;
   hairline: string;
   /** Translucent wash over blur / liquid glass. */
@@ -49,6 +51,7 @@ const brandDark: Palette = {
   accent: '#1ED760',
   danger: '#E91429',
   overlay: 'rgba(6,6,8,0.52)',
+  sheet: '#232327',
   tabBar: 'transparent',
   hairline: 'rgba(255,255,255,0.14)',
   glass: 'rgba(18,18,20,0.62)',
@@ -71,6 +74,7 @@ const brandLight: Palette = {
   accent: '#169C46',
   danger: '#C62828',
   overlay: 'rgba(20,20,24,0.32)',
+  sheet: '#F3F4F7',
   tabBar: 'transparent',
   hairline: 'rgba(255,255,255,0.55)',
   glass: 'rgba(255,255,255,0.62)',
@@ -93,6 +97,7 @@ const dracula: Palette = {
   accent: '#BD93F9',
   danger: '#FF5555',
   overlay: 'rgba(12,12,18,0.52)',
+  sheet: '#303241',
   tabBar: 'transparent',
   hairline: 'rgba(248,248,242,0.16)',
   glass: 'rgba(40,42,54,0.68)',
@@ -115,6 +120,7 @@ const nightowl: Palette = {
   accent: '#82AAFF',
   danger: '#EF5350',
   overlay: 'rgba(0,8,18,0.52)',
+  sheet: '#0E2942',
   tabBar: 'transparent',
   hairline: 'rgba(214,222,235,0.16)',
   glass: 'rgba(1,22,39,0.68)',
@@ -137,6 +143,7 @@ const volcano: Palette = {
   accent: '#FF6E40',
   danger: '#FF5252',
   overlay: 'rgba(16,6,4,0.52)',
+  sheet: '#3A2019',
   tabBar: 'transparent',
   hairline: 'rgba(255,237,230,0.16)',
   glass: 'rgba(43,20,16,0.68)',
@@ -159,6 +166,7 @@ const oceanic: Palette = {
   accent: '#009688',
   danger: '#F07178',
   overlay: 'rgba(10,14,16,0.52)',
+  sheet: '#2E3D43',
   tabBar: 'transparent',
   hairline: 'rgba(236,239,241,0.16)',
   glass: 'rgba(38,50,56,0.68)',
@@ -211,8 +219,9 @@ function onAccentFor(hex: string): string {
   return L > 0.45 ? '#0B1A0F' : '#FFFFFF';
 }
 
-export function previewColors(themeId: ThemeId): Palette {
-  if (themeId === 'light' || themeId === 'system') return themeId === 'light' ? brandLight : brandDark;
+export function previewColors(themeId: ThemeId, systemScheme: 'light' | 'dark'): Palette {
+  if (themeId === 'system') return systemScheme === 'light' ? brandLight : brandDark;
+  if (themeId === 'light') return brandLight;
   if (themeId === 'dracula') return dracula;
   if (themeId === 'nightowl') return nightowl;
   if (themeId === 'volcano') return volcano;

@@ -17,6 +17,7 @@ import { SettingSelect } from '@/components/SettingSelect';
 import { SrStatus } from '@/components/SrStatus';
 import { StatusBarCover } from '@/components/StatusBarCover';
 import { radii, spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { LANGUAGES, useSystemLanguage, useT, type MessageKey } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
@@ -40,6 +41,7 @@ export default function SettingsScreen() {
   const systemLanguage = useSystemLanguage();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const scheme = useColorScheme();
   const session = useAuth((s) => s.session);
   const logout = useAuth((s) => s.logout);
   const quality = useSettings((s) => s.quality);
@@ -110,7 +112,7 @@ export default function SettingsScreen() {
       <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.themeBlurb')}</Text>
       <View style={styles.themeGrid}>
         {THEME_META.map((item) => {
-          const preview = previewColors(item.id);
+          const preview = previewColors(item.id, scheme === 'light' ? 'light' : 'dark');
           const active = themeId === item.id;
           return (
             <Pressable

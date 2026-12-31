@@ -58,7 +58,7 @@ export function ActionSheetHost() {
       statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: c.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
-        <View style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + spacing.md }]}>
+        <View style={[styles.sheet, { backgroundColor: c.sheet, paddingBottom: insets.bottom + spacing.md }]}>
           {sheet?.title ? <Text style={[styles.title, { color: c.text }]}>{sheet.title}</Text> : null}
           {sheet?.subtitle ? <Text style={[styles.sub, { color: c.textSub }]}>{sheet.subtitle}</Text> : null}
           {(sheet?.actions ?? []).map((action) => (

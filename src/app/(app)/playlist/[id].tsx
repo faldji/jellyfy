@@ -15,7 +15,6 @@ import {
 } from '@/api/hooks';
 import { ActionSheet } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
-import { GlassSurface } from '@/components/GlassSurface';
 import { IconButton } from '@/components/IconButton';
 import { CollectionActions } from '@/components/PlayControls';
 import { TrackRow } from '@/components/TrackRow';
@@ -242,7 +241,7 @@ export default function PlaylistScreen() {
       />
       <Modal visible={renaming} transparent animationType="fade" onRequestClose={() => setRenaming(false)}>
         <View style={[styles.renameBackdrop, { backgroundColor: c.overlay }]}>
-          <GlassSurface style={[styles.renameCard, { borderColor: c.hairline }]}>
+          <View style={[styles.renameCard, { borderColor: c.hairline, backgroundColor: c.sheet }]}>
             <Text style={[styles.renameTitle, { color: c.text }]}>{t('detail.renamePlaylist')}</Text>
             <TextInput
               value={nextName}
@@ -271,7 +270,7 @@ export default function PlaylistScreen() {
                 <Text style={{ color: c.onAccent, fontWeight: '800' }}>{t('common.save')}</Text>
               </Pressable>
             </View>
-          </GlassSurface>
+          </View>
         </View>
       </Modal>
     </ScrollView>

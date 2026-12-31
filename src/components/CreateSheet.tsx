@@ -35,7 +35,7 @@ export function CreateSheet() {
       statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: c.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
-        <View style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + 16 }]}>
+        <View style={[styles.sheet, { backgroundColor: c.sheet, paddingBottom: insets.bottom + 16 }]}>
           <Pressable style={styles.row} onPress={openCreatePlaylist}>
             <View style={[styles.icon, { backgroundColor: c.accent }]}>
               <Ionicons name="musical-notes-outline" size={22} color={c.onAccent} />

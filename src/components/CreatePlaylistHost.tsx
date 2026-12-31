@@ -53,7 +53,7 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
     <View ref={overlayRef} collapsable={false} style={styles.overlay}>
       <SheetBackdrop style={backdropStyle} />
       <SheetSurface
-        wash={c.bg}
+        wash={c.sheet}
         style={[styles.sheet, style, { paddingBottom: (keyboardHeight ? 0 : insets.bottom) + 24, marginBottom: keyboardHeight }]}>
       <GestureDetector gesture={gesture}>
         <View>

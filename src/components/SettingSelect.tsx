@@ -56,7 +56,7 @@ export function SettingSelect<T extends string | number>({
             <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel={t('common.close')} />
             <Animated.View
               accessibilityViewIsModal
-              style={[styles.sheet, style, { backgroundColor: c.bg, paddingBottom: insets.bottom + spacing.md }]}>
+              style={[styles.sheet, style, { backgroundColor: c.sheet, paddingBottom: insets.bottom + spacing.md }]}>
               <GestureDetector gesture={createHandle()}>
                 <View style={styles.header}>
                   <SheetGrabber color={c.textMuted} />
