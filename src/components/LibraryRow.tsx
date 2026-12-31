@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: spacing.sm,
+    paddingVertical: 6,
   },
   cover: { marginLeft: spacing.lg },
   row: {
