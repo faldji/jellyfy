@@ -377,6 +377,8 @@ export const ja: Catalog = {
 
   'settings.clearRecents': '再生履歴を消去',
   'settings.logOut': 'ログアウト',
+  'settings.logOutTitle': 'ログアウトしますか？',
+  'settings.logOutMessage': 'このデバイスでの再生が停止し、キューは消去されます。',
 
   'shared.account': 'アカウント',
   'shared.search.clear': '検索をクリア',

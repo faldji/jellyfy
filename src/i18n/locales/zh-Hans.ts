@@ -377,6 +377,8 @@ export const zhHans: Catalog = {
 
   'settings.clearRecents': '清除最近播放记录',
   'settings.logOut': '退出登录',
+  'settings.logOutTitle': '退出登录？',
+  'settings.logOutMessage': '此设备上的播放将停止，播放队列将被清空。',
 
   'shared.account': '账户',
   'shared.search.clear': '清除搜索内容',

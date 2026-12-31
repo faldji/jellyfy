@@ -377,6 +377,8 @@ export const ptBR: Catalog = {
 
   'settings.clearRecents': 'Limpar tocadas recentemente',
   'settings.logOut': 'Sair',
+  'settings.logOutTitle': 'Sair?',
+  'settings.logOutMessage': 'A reprodução neste dispositivo para e a fila é limpa.',
 
   'shared.account': 'Conta',
   'shared.search.clear': 'Limpar busca',

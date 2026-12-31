@@ -386,6 +386,8 @@ export const es: Catalog = {
 
   'settings.clearRecents': 'Borrar lo escuchado recientemente',
   'settings.logOut': 'Cerrar sesión',
+  'settings.logOutTitle': '¿Cerrar sesión?',
+  'settings.logOutMessage': 'La reproducción en este dispositivo se detiene y la cola se vacía.',
 
   // shared
   'shared.account': 'Cuenta',

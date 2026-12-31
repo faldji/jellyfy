@@ -386,6 +386,8 @@ export const it: Catalog = {
 
   'settings.clearRecents': 'Cancella gli ascolti recenti',
   'settings.logOut': 'Esci',
+  'settings.logOutTitle': 'Uscire?',
+  'settings.logOutMessage': 'La riproduzione su questo dispositivo si interrompe e la coda viene svuotata.',
 
   // shared
   'shared.account': 'Account',

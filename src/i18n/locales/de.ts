@@ -377,6 +377,8 @@ export const de: Catalog = {
 
   'settings.clearRecents': 'Zuletzt gehört löschen',
   'settings.logOut': 'Abmelden',
+  'settings.logOutTitle': 'Abmelden?',
+  'settings.logOutMessage': 'Die Wiedergabe auf diesem Gerät stoppt und die Warteschlange wird geleert.',
 
   'shared.account': 'Konto',
   'shared.search.clear': 'Suche löschen',

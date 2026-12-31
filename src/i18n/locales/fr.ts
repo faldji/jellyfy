@@ -386,6 +386,8 @@ export const fr: Catalog = {
 
   'settings.clearRecents': 'Effacer les écoutes récentes',
   'settings.logOut': 'Se déconnecter',
+  'settings.logOutTitle': 'Se déconnecter ?',
+  'settings.logOutMessage': 'La lecture s’arrête sur cet appareil et la file d’attente est vidée.',
 
   // shared
   'shared.account': 'Compte',

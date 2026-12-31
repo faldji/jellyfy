@@ -397,6 +397,8 @@ export const ru: Catalog = {
 
   'settings.clearRecents': 'Очистить историю прослушивания',
   'settings.logOut': 'Выйти',
+  'settings.logOutTitle': 'Выйти?',
+  'settings.logOutMessage': 'Воспроизведение на этом устройстве остановится, а очередь будет очищена.',
 
   'shared.account': 'Аккаунт',
   'shared.search.clear': 'Очистить поиск',

@@ -102,4 +102,6 @@ export const settings = {
 
   'settings.clearRecents': 'Clear recently played',
   'settings.logOut': 'Log out',
+  'settings.logOutTitle': 'Log out?',
+  'settings.logOutMessage': 'Playback on this device stops and the queue is cleared.',
 } as const;

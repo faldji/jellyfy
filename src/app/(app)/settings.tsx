@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { StreamQuality } from '@/api/types';
+import { ActionSheet } from '@/components/ActionSheet';
 import { EqSheet } from '@/components/EqSheet';
 import { GlassSurface } from '@/components/GlassSurface';
 import { HomeLayoutEditor } from '@/components/HomeLayoutEditor';
@@ -60,6 +61,7 @@ export default function SettingsScreen() {
   const setRemoteControlEnabled = useSettings((s) => s.setRemoteControlEnabled);
   const eqEnabled = useSettings((s) => s.eqEnabled);
   const [eqOpen, setEqOpen] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
   const bottomPad = useNowPlayingPadding();
 
   return (
@@ -260,11 +262,23 @@ export default function SettingsScreen() {
 
       <Pressable
         style={[styles.option, { marginTop: 24, borderBottomColor: 'transparent' }]}
-        onPress={() => {
-          void logout().then(() => router.replace('/login'));
-        }}>
+        onPress={() => setConfirmingLogout(true)}>
         <Text style={[styles.rowTitle, { color: c.danger }]}>{t('settings.logOut')}</Text>
       </Pressable>
+      <ActionSheet
+        visible={confirmingLogout}
+        title={t('settings.logOutTitle')}
+        subtitle={t('settings.logOutMessage')}
+        actions={[
+          {
+            key: 'confirm-logout',
+            label: t('settings.logOut'),
+            destructive: true,
+            onPress: () => void logout().then(() => router.replace('/login')),
+          },
+        ]}
+        onClose={() => setConfirmingLogout(false)}
+      />
     </ScrollView>
     <StatusBarCover />
     </View>

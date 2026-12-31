@@ -377,6 +377,8 @@ export const ko: Catalog = {
 
   'settings.clearRecents': '최근 재생 기록 지우기',
   'settings.logOut': '로그아웃',
+  'settings.logOutTitle': '로그아웃할까요?',
+  'settings.logOutMessage': '이 기기의 재생이 중지되고 대기열이 비워져요.',
 
   'shared.account': '계정',
   'shared.search.clear': '검색어 지우기',
