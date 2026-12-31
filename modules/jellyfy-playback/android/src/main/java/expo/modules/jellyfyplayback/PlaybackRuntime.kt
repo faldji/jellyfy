@@ -45,6 +45,8 @@ import java.util.concurrent.ConcurrentHashMap
 internal object PlaybackRuntime {
   private const val TAG = "JellyfyPlayback"
   private const val SKIP_GAP_MS = 280L
+  private const val START_BUFFER_MS = 2_500
+  private const val END_MARGIN_MS = START_BUFFER_MS + 500L
   private const val NETWORK_RETRY_LIMIT = 3
   private const val READ_TIMEOUT_MS = 90_000
 
@@ -148,7 +150,7 @@ internal object PlaybackRuntime {
     generation = gen
     val parsed = parseEntries(obj.getJSONArray("items").toString())
     val start = obj.optInt("startIndex", 0).coerceIn(0, (parsed.size - 1).coerceAtLeast(0))
-    val wall = obj.optLong("startPositionMs", 0L).coerceAtLeast(0L)
+    val requestedWall = obj.optLong("startPositionMs", 0L)
     val play = obj.optBoolean("play", true)
     shuffleEnabled = obj.optBoolean("shuffle", false)
     val repeat = repeatMode(obj.optString("repeat", "off"))
@@ -162,6 +164,7 @@ internal object PlaybackRuntime {
     clearStreamHeaders()
     for (entry in parsed) entries[entry.queueItemId] = entry
     val startEntry = parsed.getOrNull(start)
+    val wall = startablePosition(requestedWall, startEntry?.durationMs ?: 0L)
     val mediaPosition = if (startEntry?.seekMode == "reopen") 0L else wall
     error = null
     authExpired = false
@@ -431,7 +434,6 @@ internal object PlaybackRuntime {
   fun reloadCurrent(payload: String = "") {
     val player = exo ?: return
     val current = currentEntry() ?: return
-    val wall = wallMs()
     val play = player.playWhenReady
     val override = if (payload.isNotBlank() && payload != "null") parseEntry(JSONObject(payload)) else null
     val base = if (override != null && override.queueItemId == current.queueItemId) {
@@ -450,6 +452,7 @@ internal object PlaybackRuntime {
     } else {
       current
     }
+    val wall = startablePosition(wallMs(), base.durationMs)
     val refreshed = base.copy(
       playSessionId = newPlaySessionId(),
       visits = 1,
@@ -646,11 +649,18 @@ internal object PlaybackRuntime {
     }
   }
 
+  /**
+   * Only the current item's stream may open (see [GatedDataSource]), so the next one is never
+   * preloaded. Starting closer to the end than the start buffer would then buffer forever.
+   */
+  private fun startablePosition(targetMs: Long, durationMs: Long): Long =
+    if (durationMs > 0L) targetMs.coerceIn(0L, (durationMs - END_MARGIN_MS).coerceAtLeast(0L))
+    else targetMs.coerceAtLeast(0L)
+
   private fun seekToWall(targetMs: Long) {
     val player = exo ?: return
     val entry = currentEntry() ?: return
-    val duration = entry.durationMs
-    val target = if (duration > 1_000L) targetMs.coerceIn(0L, duration - 150L) else targetMs.coerceAtLeast(0L)
+    val target = startablePosition(targetMs, entry.durationMs)
     if (entry.seekMode != "reopen") {
       entry.startOffsetMs = 0
       player.seekTo(target)
@@ -742,7 +752,7 @@ internal object PlaybackRuntime {
       }
     }
     val loadControl = DefaultLoadControl.Builder()
-      .setBufferDurationsMs(30_000, 600_000, 2_500, 5_000)
+      .setBufferDurationsMs(30_000, 600_000, START_BUFFER_MS, 5_000)
       .build()
     val audio = AudioAttributes.Builder()
       .setUsage(C.USAGE_MEDIA)
@@ -1089,13 +1099,14 @@ internal object PlaybackRuntime {
     }
     val items = ArrayList<MediaItem>(player.mediaItemCount)
     for (i in 0 until player.mediaItemCount) items.add(player.getMediaItemAt(i))
+    val resumeAt = startablePosition(retryWallMs, entry.durationMs)
     applying = true
     try {
       if (entry.seekMode == "reopen") {
         val refreshed = entry.copy(
           playSessionId = newPlaySessionId(),
           visits = entry.visits.coerceAtLeast(1),
-          startOffsetMs = retryWallMs,
+          startOffsetMs = resumeAt,
         )
         entries[refreshed.queueItemId] = refreshed
         allowSession(refreshed.playSessionId)
@@ -1103,10 +1114,10 @@ internal object PlaybackRuntime {
         player.setMediaItems(items, index, 0L)
         player.prepare()
         if (resume) player.play()
-        reporter.arm(refreshed, itemIds(), repeatName(player.repeatMode), shuffleEnabled, retryWallMs)
+        reporter.arm(refreshed, itemIds(), repeatName(player.repeatMode), shuffleEnabled, resumeAt)
       } else {
         allowSession(entry.playSessionId)
-        player.setMediaItems(items, index, retryWallMs)
+        player.setMediaItems(items, index, resumeAt)
         player.prepare()
         if (resume) player.play()
       }
