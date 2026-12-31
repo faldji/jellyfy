@@ -3,7 +3,8 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { notifyUnauthorized, authorizationHeader } from '@/api/client';
 import { imageUrl, streamUrl, type Session } from '@/api/jellyfin';
-import { adoptSrSession, postSrEventSafe } from '@/api/sr';
+import { adoptSrSession, postSrEventSafe, srClientSessionId } from '@/api/sr';
+import { canResumeListen, type OpenListen } from '@/playback/listen';
 import type { BaseItem } from '@/api/types';
 import { translate } from '@/i18n';
 import { playbackErrorText } from '@/i18n/playback-error';
@@ -57,6 +58,7 @@ type Row = {
 };
 
 type PersistedPlayback = {
+  listen?: OpenListen;
   source: BaseItem[];
   order: number[];
   queueItemIds?: string[];
@@ -138,6 +140,8 @@ export class AndroidPlaybackEngine {
   private casting = false;
   private castKeyListener: ((key: CastKey) => void) | null = null;
   private adoptedStartId: string | null = null;
+  private adoptedFromRestore = false;
+  private listenAt = 0;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly port: NativePort) {}
@@ -250,7 +254,6 @@ export class AndroidPlaybackEngine {
         tracks.map((item) => item.id)
       );
     if (sameList) {
-      this.adoptSession(undefined);
       if (options?.contextId) this.contextId = options.contextId;
       if (options?.continueWithSr !== undefined) this.continueWithSr = options.continueWithSr;
       // Same ids, but where they came from (recommendation or not) may differ.
@@ -266,6 +269,7 @@ export class AndroidPlaybackEngine {
         await this.togglePlay();
         return;
       }
+      this.adoptSession(undefined);
       await this.skipTo(nextIndex);
       return;
     }
@@ -504,6 +508,7 @@ export class AndroidPlaybackEngine {
       if (!row || i === this.index) continue;
       await this.command('replace', JSON.stringify(this.entry(row, false, 0)));
     }
+    this.visit = { ...this.visit, reloading: true };
     await this.command('reload', JSON.stringify(this.entry(current, true, wall)));
   }
 
@@ -668,6 +673,12 @@ export class AndroidPlaybackEngine {
         authNotified: snap.authExpired,
       };
       if (snap.authExpired) notifyUnauthorized();
+      // The service kept playing while the app was gone, so its listen is still this one.
+      const listen = saved?.listen;
+      if (listen && listen.trackId === snap.itemId && (snap.playing || canResumeListen(listen, snap.itemId ?? undefined, snap.positionMs, Date.now()))) {
+        adoptSrSession(listen.sessionId);
+        this.listenAt = listen.at;
+      }
     } else if (this.rows.length === 0) {
       await this.hydrate();
       if (shouldPushRestoredQueue(snap?.queueItemIds.length ?? 0, this.rows.length)) {
@@ -699,13 +710,20 @@ export class AndroidPlaybackEngine {
     if (!event || isStaleNativeEvent(this.visit, event)) return;
     const reduced = reduceNativeEvent(this.visit, event);
     this.visit = reduced.state;
+    if (event.playing) this.listenAt = Date.now();
     let effects = reduced.effects;
     if (this.adoptedStartId) {
-      // The sender already reported the start of the transferred track.
+      // The sender, or this app before it restarted, already reported the start of this track.
       const start = effects.find((effect) => effect.type === 'start');
       if (start?.type === 'start') {
-        if (start.trackId === this.adoptedStartId) effects = effects.filter((effect) => effect !== start);
+        if (start.trackId === this.adoptedStartId) {
+          const resumed = this.adoptedFromRestore;
+          effects = resumed
+            ? effects.map((effect) => (effect === start ? { ...start, type: 'resume' as const } : effect))
+            : effects.filter((effect) => effect !== start);
+        }
         this.adoptedStartId = null;
+        this.adoptedFromRestore = false;
       }
     }
     if (this.castQuiet) {
@@ -1013,6 +1031,8 @@ export class AndroidPlaybackEngine {
     const leavingId = this.visit.started && !this.visit.released && current !== nextId ? current : null;
     adoptSrSession(transfer?.srSessionId ?? null, leavingId);
     this.adoptedStartId = transfer?.startedItemId ?? null;
+    this.adoptedFromRestore = false;
+    this.listenAt = Date.now();
   }
 
   private markPreparing(item: BaseItem, contextId?: string) {
@@ -1146,6 +1166,12 @@ export class AndroidPlaybackEngine {
     };
   }
 
+  private openListen(): OpenListen | undefined {
+    const id = this.rows[this.index]?.item.id;
+    if (!id || !(this.adoptedStartId === id || (this.visit.started && this.visit.itemId === id))) return undefined;
+    return { trackId: id, sessionId: srClientSessionId(), at: this.listenAt };
+  }
+
   private async persist(gen = this.persistGen) {
     if (gen !== this.persistGen) return;
     if (this.rows.length === 0) {
@@ -1159,6 +1185,7 @@ export class AndroidPlaybackEngine {
       shuffle: this.shuffle,
       repeat: this.repeat,
       position: this.positionSec,
+      listen: this.openListen(),
       playbackSpeed: this.playbackSpeed,
       contextId: this.contextId,
       continueWithSr: this.continueWithSr,
@@ -1217,6 +1244,12 @@ export class AndroidPlaybackEngine {
     const duration = ticksToSeconds(this.rows[this.index]?.item.runTimeTicks);
     const position = Math.max(0, saved.position ?? 0);
     this.positionSec = duration > 0 && position > duration - 2 ? 0 : position;
+    if (canResumeListen(saved.listen, this.rows[this.index]?.item.id, this.positionSec, Date.now())) {
+      adoptSrSession(saved.listen.sessionId);
+      this.adoptedStartId = saved.listen.trackId;
+      this.adoptedFromRestore = true;
+      this.listenAt = saved.listen.at;
+    }
     this.durationSec = duration;
     this.contextId = saved.contextId ?? null;
     this.continueWithSr = Boolean(saved.continueWithSr);

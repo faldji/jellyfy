@@ -63,6 +63,19 @@ function event(patch: Partial<NativeEvent> = {}): NativeEvent {
 }
 
 describe('android playback plan', () => {
+  it('keeps one listen when a quality change or recovery opens a new play session', () => {
+    const playing = reduceNativeEvent(idleVisit(), event({ reason: 'track', revision: 1 })).state;
+
+    const reload = reduceNativeEvent({ ...playing, reloading: true }, event({ reason: 'track', revision: 2, playSessionId: 'session-b' }));
+    expect(reload.effects).toEqual([]);
+
+    const recovered = reduceNativeEvent(reload.state, event({ reason: 'state', revision: 3, playSessionId: 'session-c', playing: false }));
+    expect(recovered.effects.map((effect) => effect.type)).toEqual(['pause']);
+
+    const repeated = reduceNativeEvent(recovered.state, event({ reason: 'track', revision: 4, playSessionId: 'session-d' }));
+    expect(repeated.effects.map((effect) => effect.type)).toEqual(['leave', 'start']);
+  });
+
   it('holds an end-of-queue pause until the extend either continues or stops', () => {
     const pause = {
       type: 'pause' as const,

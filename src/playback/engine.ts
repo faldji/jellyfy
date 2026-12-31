@@ -14,7 +14,8 @@ import { fetchAlbumTracks, fetchArtistTracks, fetchPlaylistTracks } from '@/api/
 import { emitNet } from '@/api/net';
 import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
-import { adoptSrSession, fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
+import { adoptSrSession, fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe, srClientSessionId } from '@/api/sr';
+import { canResumeListen, type OpenListen } from '@/playback/listen';
 import type { BaseItem, PlaybackOrder, PlayMethod, RepeatMode } from '@/api/types';
 import { translate } from '@/i18n';
 import { playbackErrorText } from '@/i18n/playback-error';
@@ -149,6 +150,7 @@ const emptySnapshot: PlaybackSnapshot = {
 const PERSIST_KEY = 'jellyfy.playback';
 
 type PersistedPlayback = {
+  listen?: OpenListen;
   source: BaseItem[];
   order: number[];
   index: number;
@@ -291,6 +293,7 @@ export class PlaybackEngine {
   private emitSrOnStart = true;
   /** Track id that already emitted PLAY_START for this load. */
   private srStartFor: string | null = null;
+  private listenAt = 0;
   private lastMediaTime = 0;
   private lastMediaAt = 0;
   /** Wall-clock target of a lock-screen scrub until the player clock catches up. */
@@ -526,7 +529,6 @@ export class PlaybackEngine {
       sameTrackList(tracks, this.source) &&
       this.order.length === tracks.length
     ) {
-      adoptSrSession(null);
       if (options?.contextId) this.contextId = options.contextId;
       if (options?.continueWithSr !== undefined) this.continueWithSr = options.continueWithSr;
       // Same ids, but where they came from (recommendation or not) may differ.
@@ -542,6 +544,8 @@ export class PlaybackEngine {
       this.stopAudible();
       this.leaveCurrent(false);
       this.releaseSession();
+      // After the leave, so the replaced track reports under its own session.
+      adoptSrSession(null);
       this.index = nextIndex;
       this.wantPlaying = true;
       this.queued = null;
@@ -556,6 +560,7 @@ export class PlaybackEngine {
     // After the leave above, so the replaced track reports under its own session.
     adoptSrSession(options?.transfer?.srSessionId ?? null);
     this.adoptedStartId = options?.transfer?.startedItemId ?? null;
+    this.listenAt = Date.now();
     if (options?.shuffle !== undefined) this.shuffle = options.shuffle;
     if (options?.repeat !== undefined) this.repeat = options.repeat;
     this.contextId = options?.contextId ?? null;
@@ -869,6 +874,14 @@ export class PlaybackEngine {
       // Its Jellyfin play session is closed, so open a new one at the same place.
       this.wantPlaying = true;
       await this.loadCurrent(true, this.displayPosition());
+      return;
+    }
+    if (!this.wantPlaying && this.listenClosed()) {
+      // Playing a finished or skipped track again is a new listen.
+      this.wantPlaying = true;
+      const position = this.displayPosition();
+      const duration = this.displayDuration();
+      await this.loadCurrent(true, duration > 0 && position > duration - 2 ? 0 : position);
       return;
     }
     if (this.wantPlaying) {
@@ -1693,8 +1706,9 @@ export class PlaybackEngine {
     this.playSessionId = createPlaySessionId();
     this.releasedForCast = false;
     this.reportedStartFor = null;
-    this.srStartFor = null;
-    if (this.adoptedStartId === item.id) this.srStartFor = item.id;
+    // A reload of the track being listened to (seek, quality, recovery) carries the listen on.
+    const continued = this.srStartFor === item.id && this.consumedLeave !== this.leaveTicket;
+    this.srStartFor = continued || this.adoptedStartId === item.id ? item.id : null;
     this.adoptedStartId = null;
     this.emitSrOnStart = true;
     this.armLeave();
@@ -2042,6 +2056,7 @@ export class PlaybackEngine {
     if (!nativeComplete && status.currentTime <= 1.25) this.heardStart = true;
     if (status.playing && !nativeComplete && (this.heardStart || this.startOffset > 0.05)) {
       this.heardLoadGen = this.loadGen;
+      this.listenAt = Date.now();
     }
     if (
       this.externalSeekWall != null &&
@@ -2260,6 +2275,18 @@ export class PlaybackEngine {
     this.persistThrottle.schedule();
   }
 
+  /** The loaded track's listen was started and then left: finished, skipped or handed away. */
+  private listenClosed(): boolean {
+    const id = this.currentItem()?.id;
+    return Boolean(id) && this.srStartFor === id && this.consumedLeave === this.leaveTicket;
+  }
+
+  private openListen(): OpenListen | undefined {
+    const id = this.currentItem()?.id;
+    if (!id || this.srStartFor !== id || this.consumedLeave === this.leaveTicket) return undefined;
+    return { trackId: id, sessionId: srClientSessionId(), at: this.listenAt };
+  }
+
   private async persist(gen = this.persistGen) {
     if (gen !== this.persistGen) return;
     if (this.source.length === 0) {
@@ -2274,6 +2301,7 @@ export class PlaybackEngine {
       repeat: this.repeat,
       playbackSpeed: this.playbackSpeed,
       position: this.displayPosition(),
+      listen: this.openListen(),
       contextId: this.contextId,
       continueWithSr: this.continueWithSr,
       userId: this.session?.userId,
@@ -2313,6 +2341,11 @@ export class PlaybackEngine {
       const duration = ticksToSeconds(this.currentItem()?.runTimeTicks);
       const position = Math.max(0, saved.position ?? 0);
       this.restorePosition = duration > 0 && position > duration - 2 ? 0 : position;
+      if (canResumeListen(saved.listen, this.currentItem()?.id, this.restorePosition, Date.now())) {
+        adoptSrSession(saved.listen.sessionId);
+        this.adoptedStartId = saved.listen.trackId;
+        this.listenAt = saved.listen.at;
+      }
       this.contextId = saved.contextId ?? null;
       this.continueWithSr = Boolean(saved.continueWithSr);
       this.wantPlaying = false;

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { PlaybackEngine } from './engine';
+import { canResumeListen, LISTEN_RESUME_MS } from './listen';
 
 const sr = vi.hoisted(() => ({ events: [] as { eventType: string; positionMs: number }[] }));
 
@@ -126,6 +127,60 @@ describe('Next and song end under repeat-one', () => {
 
     expect(engine.index).toBe(0);
     expect(sr.events.map((event) => event.eventType)).toEqual(['PLAY_COMPLETE', 'REPLAY']);
+  });
+});
+
+describe('one listen across reloads', () => {
+  function listening() {
+    const engine = new PlaybackEngine() as any;
+    engine.session = { accessToken: 't' };
+    engine.source = [track('a'), track('b')];
+    engine.order = [0, 1];
+    engine.index = 0;
+    engine.srStartFor = 'a';
+    engine.armLeave();
+    engine.player = { currentTime: 40, duration: 200, seekTo: vi.fn(), replace: vi.fn(), play: vi.fn(), pause: vi.fn() };
+    return engine;
+  }
+
+  it('does not start again when the same track is re-prepared', async () => {
+    const engine = listening();
+
+    await engine.loadCurrent(false, 40);
+
+    expect(engine.srStartFor).toBe('a');
+  });
+
+  it('logs one pause from the button, even though the element then reports it too', async () => {
+    const engine = listening();
+    engine.wantPlaying = true;
+    engine.report = vi.fn(async () => undefined);
+    sr.events.length = 0;
+
+    const pausing = engine.togglePlay();
+    engine.syncWantPlayingFromStatus({ isLoaded: true, playing: false });
+    await pausing;
+
+    expect(sr.events.map((event) => event.eventType)).toEqual(['PAUSE']);
+    expect(engine.wantPlaying).toBe(false);
+  });
+
+  it('starts again once the listen was left', async () => {
+    const engine = listening();
+    engine.leaveCurrent(false);
+
+    await engine.loadCurrent(false, 0);
+
+    expect(engine.srStartFor).toBeNull();
+  });
+
+  it('resumes a saved listen for 30 minutes, then counts a new one', () => {
+    const saved = { trackId: 'a', sessionId: 's', at: 1_000 };
+
+    expect(canResumeListen(saved, 'a', 40, 1_000 + LISTEN_RESUME_MS)).toBe(true);
+    expect(canResumeListen(saved, 'a', 40, 1_001 + LISTEN_RESUME_MS)).toBe(false);
+    expect(canResumeListen(saved, 'a', 0, 2_000)).toBe(false);
+    expect(canResumeListen(saved, 'b', 40, 2_000)).toBe(false);
   });
 });
 

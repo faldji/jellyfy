@@ -79,6 +79,8 @@ export type VisitState = {
   started: boolean;
   /** Playback moved elsewhere: replacing this visit before it plays again is not a skip. */
   released?: boolean;
+  /** The current item is being reloaded: its next play session is the same listen. */
+  reloading?: boolean;
   /** Logout already requested for this auth failure. */
   authNotified: boolean;
   /** A REPLAY was just sent; the next session roll-over of the same item is not a new visit. */
@@ -186,7 +188,11 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
   // Repeat re-mints the play session of the same item. The REPLAY already reported that loop.
   const replayRollover =
     state.replayed && sessionChanged && event.reason === 'track' && event.itemId != null && event.itemId === previousId;
-  if (!state.released && !replayRollover && (event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
+  // A quality change, seek or error recovery reopens the same play under a new play session.
+  const sameTrack = sessionChanged && event.itemId != null && event.itemId === previousId;
+  const reloaded = Boolean(state.reloading) && sameTrack && event.reason === 'track';
+  const continued = reloaded || (sameTrack && event.reason !== 'track' && event.reason !== 'queue');
+  if (!state.released && !replayRollover && !reloaded && (event.reason === 'track' || event.reason === 'queue') && previousId && (sessionChanged || sessionCleared)) {
     effects.push({
       type: 'leave',
       trackId: previousId,
@@ -207,8 +213,8 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
 
   // A skip onto the next item can arrive while playback is still paused.
   // The following play is the start of that visit, not a resume.
-  let started = sessionChanged || sessionCleared ? false : state.started;
-  if (event.reason === 'state' && state.playing !== event.playing && event.itemId && !sessionChanged) {
+  let started = (sessionChanged && !continued) || sessionCleared ? false : state.started;
+  if (event.reason === 'state' && state.playing !== event.playing && event.itemId && (!sessionChanged || continued)) {
     if (event.playing && !started) {
       effects.push({
         type: 'start',
@@ -229,7 +235,7 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
 
   if (replayRollover) {
     started = true;
-  } else if ((event.reason === 'track' || event.reason === 'queue') && event.playing && event.itemId && sessionChanged) {
+  } else if ((event.reason === 'track' || event.reason === 'queue') && event.playing && event.itemId && sessionChanged && !reloaded) {
     effects.push({
       type: 'start',
       trackId: event.itemId,
@@ -275,6 +281,7 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
       extended,
       started,
       released: Boolean(state.released) && !event.playing,
+      reloading: event.reason === 'track' || event.reason === 'queue' ? false : state.reloading,
       authNotified,
       replayed: event.reason === 'replay' || (event.reason !== 'track' && event.reason !== 'queue' && state.replayed),
     },

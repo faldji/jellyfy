@@ -101,6 +101,8 @@ Serialized on `reportChain`.
 | Leave track, including lock-screen next and previous | `reportStopped` | `PLAY_COMPLETE` or `SKIP` (`leaveEventType`) |
 | Repeat-one restart | progress | `REPLAY`, then a later skip of that visit can still emit |
 
+One listen sends one `PLAY_START`. Re-preparing the loaded track (seek, quality change, error recovery) carries the listen on until it is left. The open listen and its SR session are saved with the queue, so a restart or page reload resumes it if it last played within 30 minutes (`listen.ts`); later than that it counts as a new listen. Playing a finished or skipped track again on web is a new listen.
+
 Queue tail + `continueWithSr`: `fetchSrNext` + hydrate, append unseen ids.
 
 ## Platform
