@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { initCastController } from './cast';
+import { initCastController, returnToThisDevice } from './cast';
+import { adoptFromRemote } from './handoff';
 import { useCast } from '@/store/cast';
 
 const mocks = vi.hoisted(() => ({
@@ -77,6 +78,20 @@ describe('cast controller', () => {
     stop();
     useCast.getState().end();
     mocks.sessions = [{ id: 'web' }];
+  });
+
+  it('takes back from a device that has gone idle where it was last heard, paused', async () => {
+    vi.mocked(adoptFromRemote).mockClear();
+    useCast.getState().begin({ id: 'web', label: 'Web' });
+    useCast.getState().update({ id: 'web', nowPlayingItem: { id: 'a' }, playState: { positionTicks: 220_000_000 } });
+    mocks.sessions = [{ id: 'web' }];
+
+    await returnToThisDevice();
+
+    expect(vi.mocked(adoptFromRemote).mock.calls[0]?.[1]).toMatchObject({
+      nowPlayingItem: { id: 'a' },
+      playState: { positionTicks: 220_000_000, isPaused: true },
+    });
   });
 
   it('survives a late "playing" tick after the transfer, and ends when local audio starts again', () => {

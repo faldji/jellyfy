@@ -10,6 +10,8 @@ export type CastTarget = { id: string; label: string; client?: string | null; qu
 type CastState = {
   target: CastTarget | null;
   remote: SessionInfo | null;
+  /** The last report that had a track, kept for taking back from a device that has gone idle. */
+  heard: SessionInfo | null;
   fetchedAt: number;
   /** The device's queue in its own order, null until it reports one. */
   queue: BaseItem[] | null;
@@ -33,6 +35,7 @@ type CastState = {
 export const useCast = create<CastState>((set) => ({
   target: null,
   remote: null,
+  heard: null,
   fetchedAt: 0,
   seekHold: null,
   sending: false,
@@ -60,11 +63,35 @@ export const useCast = create<CastState>((set) => ({
       };
     }),
   begin: (target) =>
-    set({ target, remote: null, queue: null, fetchedAt: 0, seekHold: null, sending: false, unreachable: false }),
-  setTarget: (target) => set({ target, seekHold: null }),
-  update: (remote) => set({ remote, fetchedAt: Date.now(), unreachable: false }),
+    set({
+      target,
+      remote: null,
+      heard: null,
+      queue: null,
+      fetchedAt: 0,
+      seekHold: null,
+      sending: false,
+      unreachable: false,
+    }),
+  setTarget: (target) => set({ target, seekHold: null, heard: null }),
+  update: (remote) =>
+    set((state) => ({
+      remote,
+      heard: remote?.nowPlayingItem ? remote : state.heard,
+      fetchedAt: Date.now(),
+      unreachable: false,
+    })),
   holdSeek: (seconds) =>
     set((state) => ({ seekHold: { value: seconds, at: Date.now(), itemId: state.remote?.nowPlayingItem?.id } })),
   end: () =>
-    set({ target: null, remote: null, queue: null, fetchedAt: 0, seekHold: null, sending: false, unreachable: false }),
+    set({
+      target: null,
+      remote: null,
+      heard: null,
+      queue: null,
+      fetchedAt: 0,
+      seekHold: null,
+      sending: false,
+      unreachable: false,
+    }),
 }));

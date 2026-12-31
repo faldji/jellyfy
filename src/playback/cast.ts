@@ -211,6 +211,19 @@ export async function returnToThisDevice(): Promise<void> {
     // It may only be cut off from us and still playing.
     void createApi(session).sendPlaystateCommand(target.id, 'Stop').catch(() => undefined);
   }
+  const { heard } = useCast.getState();
   useCast.getState().end();
-  if (remote?.nowPlayingItem) await adoptFromRemote(session, remote, true, target.queue, target.handoff);
+  if (remote?.nowPlayingItem) {
+    await adoptFromRemote(session, remote, true, target.queue, target.handoff);
+  } else if (heard) {
+    // It has gone idle, so carry on paused from where it was last heard.
+    const played = heard.playState?.isPaused === false;
+    await adoptFromRemote(
+      session,
+      { ...heard, playState: { ...heard.playState, isPaused: true } },
+      true,
+      target.queue,
+      target.handoff && { ...target.handoff, started: target.handoff.started || played },
+    );
+  }
 }
