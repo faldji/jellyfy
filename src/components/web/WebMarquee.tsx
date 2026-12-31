@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-const MS_PER_PX = 30;
+import { MARQUEE, marqueeEase, rampShare, runMarquee, travelMs } from '@/components/marquee';
+
+/** Linear keyframes that trace the soft start, constant middle and soft stop. */
+function leg(from: number, to: number, ramp: number): Keyframe[] {
+  const shares = [0, 0.25, 0.5, 0.75, 1];
+  const offsets = [...shares.map((s) => s * ramp), ...shares.map((s) => 1 - ramp + s * ramp)];
+  return offsets.map((offset) => ({
+    offset,
+    transform: `translateX(${from + (to - from) * marqueeEase(offset, ramp)}px)`,
+  }));
+}
 
 /**
  * Single-line DOM text that slides to reveal an overflowing tail, pauses, then returns.
- * Animation is a transform keyframe defined in WebStyles; only runs when the text overflows.
+ * Transform-only, and nothing animates during the pauses.
  */
 export function WebMarquee({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   const box = useRef<HTMLSpanElement>(null);
@@ -15,7 +25,9 @@ export function WebMarquee({ children, style }: { children: ReactNode; style?: C
     const measure = () => {
       if (!box.current || !inner.current) return;
       const overflow = inner.current.scrollWidth - box.current.clientWidth;
-      setDist(overflow > 2 ? Math.ceil(overflow) + 8 : 0);
+      const next = overflow > 2 ? Math.ceil(overflow) + MARQUEE.gapPx : 0;
+      // Ignore layout jitter, which would restart the cycle.
+      setDist((prev) => (!next || !prev || Math.abs(next - prev) > 3 ? next : prev));
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
@@ -24,17 +36,35 @@ export function WebMarquee({ children, style }: { children: ReactNode; style?: C
     return () => observer?.disconnect();
   }, [children]);
 
+  useEffect(() => {
+    const element = inner.current;
+    if (!element || !dist || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const duration = travelMs(dist);
+    const ramp = rampShare(duration);
+    let animation: Animation | null = null;
+    let stop: (() => void) | null = null;
+    // Coming back to the tab starts again with the full hold.
+    const restart = () => {
+      stop?.();
+      animation?.cancel();
+      stop = document.hidden
+        ? null
+        : runMarquee(duration, (out) => {
+            animation?.cancel();
+            animation = element.animate(leg(out ? 0 : -dist, out ? -dist : 0, ramp), { duration, fill: 'forwards' });
+          });
+    };
+    restart();
+    document.addEventListener('visibilitychange', restart);
+    return () => {
+      document.removeEventListener('visibilitychange', restart);
+      stop?.();
+      animation?.cancel();
+    };
+  }, [dist, children]);
+
   return (
-    <span
-      ref={box}
-      className={dist ? 'jf-marq jf-marq-go' : 'jf-marq'}
-      style={
-        {
-          ...style,
-          '--jf-x': `-${dist}px`,
-          '--jf-d': `${Math.max(4000, Math.round((dist * MS_PER_PX) / 0.3))}ms`,
-        } as CSSProperties
-      }>
+    <span ref={box} className="jf-marq" style={style}>
       <span ref={inner} className="jf-marq-in">
         {children}
       </span>

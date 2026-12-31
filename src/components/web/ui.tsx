@@ -26,10 +26,8 @@ export function WebStyles() {
 .jf-link:hover{text-decoration:underline}
 .jf-marq{display:block;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap}
 .jf-marq-in{display:inline-block;will-change:transform}
-.jf-marq-go .jf-marq-in{animation:jf-marq var(--jf-d) ease-in-out infinite}
 .jf-link:hover .jf-marq-in{text-decoration:underline}
-@keyframes jf-marq{0%,20%{transform:translateX(0)}50%,70%{transform:translateX(var(--jf-x))}100%{transform:translateX(0)}}
-@media (prefers-reduced-motion:reduce){.jf-marq{text-overflow:ellipsis}.jf-marq-in{display:inline}.jf-marq-go .jf-marq-in{animation:none}}
+@media (prefers-reduced-motion:reduce){.jf-marq{text-overflow:ellipsis}.jf-marq-in{display:inline}}
 `;
   return <style>{css}</style>;
 }
