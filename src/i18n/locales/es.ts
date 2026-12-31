@@ -284,6 +284,8 @@ export const es: Catalog = {
   'search.showAllSongs': 'Mostrar todas las canciones',
 
   // settings
+  'settings.general': 'General',
+  'settings.playback': 'Reproducción',
   'settings.language': 'Idioma',
   'settings.languageSystem': 'Sistema',
   'settings.languageSystemHint': 'Usa el idioma de tu dispositivo',

@@ -275,6 +275,8 @@ export const ja: Catalog = {
   'search.popularMix': '人気ミックス',
   'search.showAllSongs': 'すべての曲を表示',
 
+  'settings.general': '一般',
+  'settings.playback': '再生',
   'settings.language': '言語',
   'settings.languageSystem': 'システム',
   'settings.languageSystemHint': 'デバイスの言語に合わせます',

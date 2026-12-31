@@ -275,6 +275,8 @@ export const zhHans: Catalog = {
   'search.popularMix': '热门合辑',
   'search.showAllSongs': '显示全部歌曲',
 
+  'settings.general': '通用',
+  'settings.playback': '播放',
   'settings.language': '语言',
   'settings.languageSystem': '跟随系统',
   'settings.languageSystemHint': '使用设备的语言',

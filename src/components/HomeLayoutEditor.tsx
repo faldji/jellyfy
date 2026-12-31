@@ -109,7 +109,7 @@ function EditorRow({
         </View>
       </GestureDetector>
       <View style={styles.meta}>
-        <Text style={[styles.name, { color: row.visible ? c.text : c.textMuted }]} numberOfLines={1}>
+        <Text style={[styles.name, { color: row.visible ? c.text : c.textMuted }]} numberOfLines={2}>
           {t(meta.label)}
         </Text>
         <Text style={[styles.hint, { color: c.textMuted }]} numberOfLines={2}>

@@ -275,6 +275,8 @@ export const ko: Catalog = {
   'search.popularMix': '인기 믹스',
   'search.showAllSongs': '모든 곡 보기',
 
+  'settings.general': '일반',
+  'settings.playback': '재생',
   'settings.language': '언어',
   'settings.languageSystem': '시스템',
   'settings.languageSystemHint': '기기 언어를 따라요',

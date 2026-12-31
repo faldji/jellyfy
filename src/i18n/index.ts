@@ -75,6 +75,12 @@ export function useLanguage(): Language {
   return resolveLanguage(setting, tags);
 }
 
+/** What the "System" choice currently resolves to. */
+export function useSystemLanguage(): Language {
+  const tags = useSystemLocales((s) => s.tags);
+  return resolveLanguage('system', tags);
+}
+
 export function useT(): Translate {
   const language = useLanguage();
   return useMemo(() => translatorFor(language), [language]);

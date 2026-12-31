@@ -275,6 +275,8 @@ export const ptBR: Catalog = {
   'search.popularMix': 'Mix popular',
   'search.showAllSongs': 'Mostrar todas as músicas',
 
+  'settings.general': 'Geral',
+  'settings.playback': 'Reprodução',
   'settings.language': 'Idioma',
   'settings.languageSystem': 'Sistema',
   'settings.languageSystemHint': 'Segue o idioma do dispositivo',

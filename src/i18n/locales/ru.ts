@@ -295,6 +295,8 @@ export const ru: Catalog = {
   'search.popularMix': 'Популярный микс',
   'search.showAllSongs': 'Показать все треки',
 
+  'settings.general': 'Общие',
+  'settings.playback': 'Воспроизведение',
   'settings.language': 'Язык',
   'settings.languageSystem': 'Системный',
   'settings.languageSystemHint': 'Как на устройстве',

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { StreamQuality } from '@/api/types';
@@ -13,10 +13,11 @@ import { resolveDeviceName } from '@/lib/device';
 import { normalizeServerUrl } from '@/lib/format';
 import { closeOverlay } from '@/lib/navigation';
 import { PLAY_ALL_LIMITS } from '@/lib/play-all';
+import { SettingSelect } from '@/components/SettingSelect';
 import { SrStatus } from '@/components/SrStatus';
 import { StatusBarCover } from '@/components/StatusBarCover';
 import { radii, spacing } from '@/constants/theme';
-import { LANGUAGES, useT, type MessageKey } from '@/i18n';
+import { LANGUAGES, useSystemLanguage, useT, type MessageKey } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
@@ -36,6 +37,7 @@ export default function SettingsScreen() {
   const t = useT();
   const language = useSettings((s) => s.language);
   const setLanguage = useSettings((s) => s.setLanguage);
+  const systemLanguage = useSystemLanguage();
   const insets = useSafeAreaInsets();
   const c = useColors();
   const session = useAuth((s) => s.session);
@@ -77,28 +79,32 @@ export default function SettingsScreen() {
         <Text style={[styles.hint, { color: c.textSub }]}>{resolveDeviceName()}</Text>
       </GlassSurface>
 
-      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.language')}</Text>
-      <View style={styles.languageRow}>
-        {[{ id: 'system' as const, name: t('settings.languageSystem') }, ...LANGUAGES].map((item) => {
-          const active = language === item.id;
-          return (
-            <Pressable
-              key={item.id}
-              onPress={() => setLanguage(item.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[
-                styles.languageChip,
-                { backgroundColor: active ? c.accent : c.elevate, borderColor: active ? c.accent : c.hairline },
-              ]}>
-              <Text style={[styles.languageName, { color: active ? c.onAccent : c.text }]}>{item.name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {language === 'system' ? (
-        <Text style={[styles.blurb, styles.languageHint, { color: c.textMuted }]}>{t('settings.languageSystemHint')}</Text>
-      ) : null}
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.general')}</Text>
+      <SettingSelect
+        label={t('settings.language')}
+        description={Platform.OS === 'web' && language === 'system' ? t('settings.languageSystemHint') : undefined}
+        value={language}
+        options={[
+          {
+            value: 'system',
+            label: t('settings.languageSystem'),
+            detail: LANGUAGES.find((item) => item.id === systemLanguage)?.name,
+          },
+          ...LANGUAGES.map((item) => ({ value: item.id, label: item.name })),
+        ]}
+        onChange={setLanguage}
+      />
+      <SettingSelect
+        label={t('settings.playAll.title')}
+        description={t('settings.playAll.blurb')}
+        value={playAllLimit}
+        options={PLAY_ALL_LIMITS.map((item) => ({
+          value: item.key,
+          label: item.key ? t('settings.playAll.limit', { count: item.key }) : t('settings.playAll.noLimit'),
+          hint: t(item.hint),
+        }))}
+        onChange={setPlayAllLimit}
+      />
 
       <Text style={[styles.section, { color: c.textSub }]}>{t('settings.theme')}</Text>
       <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.themeBlurb')}</Text>
@@ -217,30 +223,20 @@ export default function SettingsScreen() {
       <Text style={[styles.section, { color: c.textSub }]}>{t('settings.homeTitle')}</Text>
       <HomeLayoutEditor />
 
-      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.playAll.title')}</Text>
-      <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.playAll.blurb')}</Text>
-      {PLAY_ALL_LIMITS.map((item) => {
-        const active = playAllLimit === item.key;
-        return (
-          <Pressable
-            key={item.key}
-            style={[styles.option, { borderBottomColor: c.hairline }]}
-            onPress={() => setPlayAllLimit(item.key)}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: c.text }]}>
-                {item.key ? t('settings.playAll.limit', { count: item.key }) : t('settings.playAll.noLimit')}
-              </Text>
-              <Text style={[styles.hint, { color: c.textSub }]}>{t(item.hint)}</Text>
-            </View>
-            <View
-              style={[
-                styles.radio,
-                { borderColor: active ? c.accent : c.textMuted, backgroundColor: active ? c.accent : 'transparent' },
-              ]}
-            />
-          </Pressable>
-        );
-      })}
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.playback')}</Text>
+      <SettingSelect
+        label={t('settings.quality.title')}
+        value={quality}
+        options={QUALITIES.map((item) => ({
+          value: item.key,
+          label: t(item.label),
+          hint: item.hint ? t(item.hint) : `${item.kbps} kbps`,
+        }))}
+        onChange={(next) => {
+          setQuality(next);
+          void usePlayer.getState().reloadCurrent();
+        }}
+      />
 
       <Text style={[styles.section, { color: c.textSub }]}>{t('settings.equalizer')}</Text>
       <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.equalizerBlurb')}</Text>
@@ -255,34 +251,6 @@ export default function SettingsScreen() {
         </View>
       </Pressable>
       <EqSheet open={eqOpen} onClose={() => setEqOpen(false)} />
-
-      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.quality.title')}</Text>
-      {QUALITIES.map((item) => {
-        const active = quality === item.key;
-        return (
-          <Pressable
-            key={item.key}
-            style={[styles.option, { borderBottomColor: c.hairline }]}
-            onPress={() => {
-              if (quality === item.key) return;
-              setQuality(item.key);
-              void usePlayer.getState().reloadCurrent();
-            }}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: c.text }]}>{t(item.label)}</Text>
-              <Text style={[styles.hint, { color: c.textSub }]}>
-                {item.hint ? t(item.hint) : `${item.kbps} kbps`}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.radio,
-                { borderColor: active ? c.accent : c.textMuted, backgroundColor: active ? c.accent : 'transparent' },
-              ]}
-            />
-          </Pressable>
-        );
-      })}
 
       <Pressable style={[styles.option, { borderBottomColor: c.hairline }]} onPress={() => useRecents.getState().clear()}>
         <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.clearRecents')}</Text>
@@ -360,10 +328,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   accentT: { color: '#fff', fontWeight: '900', fontSize: 12 },
-  languageRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: spacing.lg },
-  languageChip: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 8 },
-  languageName: { fontSize: 14, fontWeight: '600' },
-  languageHint: { marginTop: 10, marginBottom: 0 },
   option: {
     marginHorizontal: spacing.lg,
     paddingVertical: 14,

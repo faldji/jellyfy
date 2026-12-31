@@ -275,6 +275,8 @@ export const de: Catalog = {
   'search.popularMix': 'Beliebter Mix',
   'search.showAllSongs': 'Alle Songs anzeigen',
 
+  'settings.general': 'Allgemein',
+  'settings.playback': 'Wiedergabe',
   'settings.language': 'Sprache',
   'settings.languageSystem': 'System',
   'settings.languageSystemHint': 'Folgt der Gerätesprache',
@@ -313,7 +315,7 @@ export const de: Catalog = {
   'settings.playAll.0': 'Die ganze Sammlung',
 
   'settings.home.albumsYouLike': 'Alben mit Songs, die dir gefallen',
-  'settings.home.albumsYouLikeHint': 'Alben deiner gelikten Songs',
+  'settings.home.albumsYouLikeHint': 'Alben mit deinen Lieblingssongs',
   'settings.home.recentlyAdded': 'Neu hinzugefügt',
   'settings.home.recentlyAddedHint': 'Neueste Alben in deiner Bibliothek',
   'settings.home.recents': 'Zuletzt gehört',

@@ -1,5 +1,7 @@
 /** Shared by the settings screen, the Home editor and the label tables they read. */
 export const settings = {
+  'settings.general': 'General',
+  'settings.playback': 'Playback',
   'settings.language': 'Language',
   'settings.languageSystem': 'System',
   'settings.languageSystemHint': 'Follows your device language',
