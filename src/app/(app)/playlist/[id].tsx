@@ -33,6 +33,7 @@ import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
 
 export default function PlaylistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -77,6 +78,7 @@ export default function PlaylistScreen() {
   const ownerLabel = canEdit ? (userName ?? 'you') : 'Shared playlist';
 
   return (
+    <>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: bottomPad }}
@@ -251,6 +253,8 @@ export default function PlaylistScreen() {
         </View>
       </Modal>
     </ScrollView>
+    <StatusBarCover />
+    </>
   );
 }
 

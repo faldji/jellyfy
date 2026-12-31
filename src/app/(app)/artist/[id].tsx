@@ -31,6 +31,8 @@ import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
+import { plural } from '@/lib/format';
 
 export default function ArtistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -79,13 +81,18 @@ export default function ArtistScreen() {
   const albumPreview = 5;
   const visibleAlbums = showAllAlbums ? allAlbums : allAlbums.slice(0, albumPreview);
   const moreAlbums = allAlbums.length > albumPreview || albums.hasNextPage;
+  // Jellyfin's albumCount includes albums the artist only features on, which this page does not list.
+  const albumTotal = albums.data?.pages[0]?.totalRecordCount ?? allAlbums.length;
+  const [pastHero, setPastHero] = useState(false);
 
   return (
+    <>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingBottom: bottomPad }}
       scrollEventThrottle={16}
       onScroll={(event) => {
+        setPastHero(event.nativeEvent.contentOffset.y > 240);
         if (!showAllAlbums || !nearListEnd(event) || !albums.hasNextPage || albums.isFetchingNextPage) return;
         void albums.fetchNextPage();
       }}>
@@ -102,6 +109,12 @@ export default function ArtistScreen() {
           />
         ) : null}
         <LinearGradient colors={['transparent', c.bg]} style={StyleSheet.absoluteFill} />
+        {insets.top ? (
+          <LinearGradient
+            colors={['rgba(0,0,0,0.5)', 'transparent']}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 24 }}
+          />
+        ) : null}
         <View style={[styles.heroNav, { paddingTop: insets.top + 8 }]}>
           <Pressable onPress={() => closeOverlay(router)} style={styles.back} accessibilityLabel="Back">
             <Ionicons name="chevron-back" size={22} color="#fff" />
@@ -111,10 +124,10 @@ export default function ArtistScreen() {
       </View>
 
       <Text style={[styles.listeners, { color: c.textMuted }]}>
-        {artist.data?.albumCount
-          ? `${artist.data.albumCount} albums`
+        {albumTotal
+          ? plural(albumTotal, 'album')
           : artist.data?.songCount
-            ? `${artist.data.songCount} songs`
+            ? plural(artist.data.songCount, 'song')
             : 'Artist'}
       </Text>
 
@@ -233,6 +246,8 @@ export default function ArtistScreen() {
         onClose={actions.close}
       />
     </ScrollView>
+    {pastHero ? <StatusBarCover /> : null}
+    </>
   );
 }
 

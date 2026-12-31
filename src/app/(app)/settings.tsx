@@ -14,6 +14,7 @@ import { normalizeServerUrl } from '@/lib/format';
 import { closeOverlay } from '@/lib/navigation';
 import { PLAY_ALL_LIMITS } from '@/lib/play-all';
 import { SrStatus } from '@/components/SrStatus';
+import { StatusBarCover } from '@/components/StatusBarCover';
 import { radii, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
@@ -269,10 +270,7 @@ export default function SettingsScreen() {
         <Text style={[styles.rowTitle, { color: c.danger }]}>Log out</Text>
       </Pressable>
     </ScrollView>
-    <View
-      pointerEvents="none"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }}
-    />
+    <StatusBarCover />
     </View>
   );
 }

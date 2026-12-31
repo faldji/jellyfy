@@ -17,6 +17,7 @@ import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
 
 export default function DownloadsScreen() {
   const router = useRouter();
@@ -42,6 +43,7 @@ export default function DownloadsScreen() {
   const bottomPad = useNowPlayingPadding();
 
   return (
+    <>
     <ScrollView style={[styles.screen, { backgroundColor: c.bg }]} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}>
       <View style={styles.nav}>
         <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
@@ -88,6 +90,8 @@ export default function DownloadsScreen() {
         <EmptyState title="No downloads" subtitle="Download songs from the track menu for offline listening." />
       ) : null}
     </ScrollView>
+    <StatusBarCover />
+    </>
   );
 }
 

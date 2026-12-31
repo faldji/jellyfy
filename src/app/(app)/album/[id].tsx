@@ -21,6 +21,7 @@ import { useCollectionPlayback } from '@/hooks/use-collection-playback';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
 
 export default function AlbumScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,6 +52,7 @@ export default function AlbumScreen() {
     .join(' • ');
 
   return (
+    <>
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: bottomPad }}
@@ -162,6 +164,8 @@ export default function AlbumScreen() {
         onClose={actions.close}
       />
     </ScrollView>
+    <StatusBarCover />
+    </>
   );
 }
 

@@ -15,6 +15,7 @@ import { useCollectionPlayback } from '@/hooks/use-collection-playback';
 import { visibleRange } from '@/lib/rail';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
 
 export default function RadioScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,6 +41,7 @@ export default function RadioScreen() {
   }, [bottomPad, list, mix.data, scrollY, viewportH]);
 
   return (
+    <>
     <ScrollView
       style={[styles.screen, { backgroundColor: c.bg }]}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}
@@ -74,6 +76,8 @@ export default function RadioScreen() {
         ))}
       </View>
     </ScrollView>
+    <StatusBarCover />
+    </>
   );
 }
 

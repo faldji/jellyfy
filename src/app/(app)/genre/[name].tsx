@@ -12,6 +12,7 @@ import { spacing } from '@/constants/theme';
 import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay, hrefForItem } from '@/lib/navigation';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
 
 export default function GenreScreen() {
   const { name, title } = useLocalSearchParams<{ name: string; title?: string }>();
@@ -35,6 +36,7 @@ export default function GenreScreen() {
   const items = useMemo(() => albums.data?.pages.flatMap((page) => page.items ?? []) ?? [], [albums.data]);
 
   return (
+    <>
     <ScrollView
       style={[styles.screen, { backgroundColor: c.bg }]}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}
@@ -55,6 +57,8 @@ export default function GenreScreen() {
         <ActivityIndicator color={c.text} style={{ marginVertical: 20 }} />
       ) : null}
     </ScrollView>
+    <StatusBarCover />
+    </>
   );
 }
 

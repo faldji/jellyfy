@@ -28,6 +28,7 @@ import { useLibrary } from '@/store/library';
 import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
 import { useColors } from '@/theme/useColors';
+import { StatusBarCover } from '@/components/StatusBarCover';
 
 type HomeFilter = 'all' | 'albums' | 'artists' | 'playlists';
 
@@ -203,6 +204,7 @@ export default function HomeScreen() {
     !(recommended.data?.length);
 
   return (
+    <>
     <ScrollView
       style={[styles.screen, { backgroundColor: c.bg }]}
       nestedScrollEnabled
@@ -458,6 +460,8 @@ export default function HomeScreen() {
         return null;
       })}
     </ScrollView>
+    <StatusBarCover />
+    </>
   );
 }
 
