@@ -88,6 +88,14 @@ describe('loadContinuationTracks', () => {
     expect(out.length).toBeGreaterThan(0);
   });
 
+  it('keeps an artist radio on the radio instead of the artist catalog', async () => {
+    jf.item.mockResolvedValue({ type: 'MusicArtist' });
+    lib.fetchArtistTracks.mockResolvedValue([song('q2'), song('q3')]);
+    const out = await loadContinuationTracks(session, 'cur', ['a'], 20, 'radio:niska');
+    expect(lib.fetchArtistTracks).not.toHaveBeenCalled();
+    expect(out.map((i: { id: string }) => i.id)).toEqual(['b', 'c']);
+  });
+
   it('uses NEXT without a seed context', async () => {
     const out = await loadContinuationTracks(session, 'cur', [], 20, null);
     expect(sr.fetchSrRadio).not.toHaveBeenCalled();

@@ -121,7 +121,7 @@ export async function loadContinuationTracks(
     queuedSongs.has(songKey(item)) && Boolean(item.albumArtists?.some((entry) => sameId(entry.id, seedId ?? '')));
   const fresh = (items: BaseItem[]) =>
     items.filter((item) => isAudio(item) && !seen.has(normId(item.id)) && !repeated(item)).slice(0, limit);
-  if (seedId && kind === 'artist') {
+  if (seedId && kind === 'artist' && contextId?.startsWith('mix:')) {
     // An artist mix first plays the artist's remaining catalog, best-ranked first, before similar artists.
     try {
       const own = await fetchArtistTracks(createApi(session), seedId, 200);
