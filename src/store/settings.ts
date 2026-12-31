@@ -28,6 +28,8 @@ type SettingsState = {
   remoteControlEnabled: boolean;
   /** In-app gain, 0–1. Phone buttons still change the system volume. */
   volume: number;
+  /** The level to return to once a remote controller that changed it is done. */
+  volumeBeforeRemote: number | null;
   eqEnabled: boolean;
   eqPreset: EqPresetId;
   /** Ten gains in dB, low to high. See EQ_FREQUENCIES. */
@@ -40,7 +42,10 @@ type SettingsState = {
   setSrEnabled: (srEnabled: boolean) => void;
   setSrBaseUrl: (srBaseUrl: string) => void;
   setRemoteControlEnabled: (remoteControlEnabled: boolean) => void;
+  /** A change made on this device, which is kept. */
   setVolume: (volume: number) => void;
+  setRemoteVolume: (volume: number) => void;
+  restoreRemoteVolume: () => void;
   setEqEnabled: (eqEnabled: boolean) => void;
   setEqPreset: (eqPreset: EqPresetId) => void;
   setEqBands: (eqBands: number[]) => void;
@@ -59,6 +64,7 @@ export const useSettings = create<SettingsState>()(
       srBaseUrl: '',
       remoteControlEnabled: false,
       volume: 1,
+      volumeBeforeRemote: null,
       eqEnabled: false,
       eqPreset: 'flat',
       eqBands: flatBands(),
@@ -70,7 +76,13 @@ export const useSettings = create<SettingsState>()(
       setSrEnabled: (srEnabled) => set({ srEnabled }),
       setSrBaseUrl: (srBaseUrl) => set({ srBaseUrl }),
       setRemoteControlEnabled: (remoteControlEnabled) => set({ remoteControlEnabled }),
-      setVolume: (volume) => set({ volume: clampVolume(volume) }),
+      setVolume: (volume) => set({ volume: clampVolume(volume), volumeBeforeRemote: null }),
+      setRemoteVolume: (volume) =>
+        set((state) => ({ volume: clampVolume(volume), volumeBeforeRemote: state.volumeBeforeRemote ?? state.volume })),
+      restoreRemoteVolume: () =>
+        set((state) =>
+          state.volumeBeforeRemote == null ? state : { volume: state.volumeBeforeRemote, volumeBeforeRemote: null },
+        ),
       setEqEnabled: (eqEnabled) => set({ eqEnabled }),
       setEqPreset: (eqPreset) => {
         if (eqPreset === 'custom') return;
@@ -105,6 +117,7 @@ export const useSettings = create<SettingsState>()(
         srBaseUrl: state.srBaseUrl ?? '',
         remoteControlEnabled: Boolean(state.remoteControlEnabled),
         volume: clampVolume(state.volume),
+        volumeBeforeRemote: state.volumeBeforeRemote,
         eqEnabled: Boolean(state.eqEnabled),
         eqPreset: state.eqPreset,
         eqBands: normalizeBands(state.eqBands),
@@ -120,7 +133,9 @@ export const useSettings = create<SettingsState>()(
           srEnabled: Boolean(saved.srEnabled),
           srBaseUrl: typeof saved.srBaseUrl === 'string' ? saved.srBaseUrl : current.srBaseUrl,
           remoteControlEnabled: Boolean(saved.remoteControlEnabled),
-          volume: clampVolume(typeof saved.volume === 'number' ? saved.volume : current.volume),
+          // A restart ends any remote session, so a level it left behind is undone here.
+          volume: clampVolume(saved.volumeBeforeRemote ?? saved.volume ?? current.volume),
+          volumeBeforeRemote: null,
           eqEnabled: Boolean(saved.eqEnabled),
           eqPreset: presetForBands(bands),
           eqBands: bands,
@@ -129,6 +144,8 @@ export const useSettings = create<SettingsState>()(
           setRemoteControlEnabled: current.setRemoteControlEnabled,
           rememberLogin: current.rememberLogin,
           setVolume: current.setVolume,
+          setRemoteVolume: current.setRemoteVolume,
+          restoreRemoteVolume: current.restoreRemoteVolume,
           setEqEnabled: current.setEqEnabled,
           setEqPreset: current.setEqPreset,
           setEqBands: current.setEqBands,

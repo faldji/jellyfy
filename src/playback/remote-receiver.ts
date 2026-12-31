@@ -24,13 +24,13 @@ function applyMute(muted: boolean | null) {
     if (muted !== shell.muted) shell.toggleMute();
     return;
   }
-  const { volume, setVolume } = useSettings.getState();
+  const { volume, setRemoteVolume } = useSettings.getState();
   const silent = volume <= 0.001;
   if (muted === silent) return;
-  if (silent) setVolume(volumeBeforeMute);
+  if (silent) setRemoteVolume(volumeBeforeMute);
   else {
     volumeBeforeMute = volume;
-    setVolume(0);
+    setRemoteVolume(0);
   }
 }
 
@@ -87,7 +87,9 @@ async function run(session: Session, cmd: RemoteCommand) {
       return playback.togglePlay();
     case 'stop':
       // Sent when another device takes the listen over, so no SR pause is reported here.
-      return playback.releaseForCast();
+      playback.releaseForCast();
+      // Only after the audio has stopped, so restoring the level is not heard.
+      return useSettings.getState().restoreRemoteVolume();
     case 'next':
       return playback.next();
     case 'previous':
@@ -96,7 +98,7 @@ async function run(session: Session, cmd: RemoteCommand) {
       return playback.seek(ticksToSeconds(cmd.positionTicks));
     case 'volume':
       if (Platform.OS === 'web') useWebShell.getState().setVolumeLevel(cmd.volume);
-      else useSettings.getState().setVolume(cmd.volume);
+      else useSettings.getState().setRemoteVolume(cmd.volume);
       return;
     case 'mute':
       return applyMute(cmd.muted);

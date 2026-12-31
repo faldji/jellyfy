@@ -23,7 +23,8 @@ export function PlaybackToneControls() {
 
   const mute = () => {
     if (shown <= 0.001) {
-      const restore = held.current > 0.001 ? held.current : 1;
+      const before = useSettings.getState().volumeBeforeRemote;
+      const restore = before && before > 0.001 ? before : held.current > 0.001 ? held.current : 1;
       setDrag(null);
       useSettings.getState().setVolume(restore);
       return;

@@ -9,6 +9,7 @@ import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatMode
 import type { PlaybackTone } from '@/playback/eq';
 import { loadTargetSessions, playQueueRowOnTarget, sendQueueToSession } from '@/playback/handoff';
 import { useCast } from '@/store/cast';
+import { useSettings } from '@/store/settings';
 
 type PlayerState = PlaybackSnapshot & {
   playItems: (items: BaseItem[], startIndex?: number, options?: PlayItemsOptions) => Promise<void>;
@@ -37,30 +38,43 @@ type PlayerState = PlaybackSnapshot & {
   playOnDevice: (target: SessionInfo) => Promise<void>;
 };
 
+// Starting playback from this device's own controls takes it back from a remote controller.
+// The remote receiver calls the engine directly, so its commands don't come through here.
+function takeBack<T>(run: () => T): T {
+  useSettings.getState().restoreRemoteVolume();
+  return run();
+}
+
 export const usePlayer = create<PlayerState>(() => ({
   ...playback.snapshot(),
   // While casting, "play this" goes to the other device.
   playItems: (items, startIndex, options) => {
     const target = useCast.getState().target;
-    return target ? castPlay.playItems(target, items, startIndex, options) : playback.playItems(items, startIndex, options);
+    return takeBack(() =>
+      target ? castPlay.playItems(target, items, startIndex, options) : playback.playItems(items, startIndex, options),
+    );
   },
   playItem: (item, options) => {
     const target = useCast.getState().target;
-    return target ? castPlay.playItem(target, item, options) : playback.playItem(item, options);
+    return takeBack(() => (target ? castPlay.playItem(target, item, options) : playback.playItem(item, options)));
   },
   playMix: (item, options) => {
     const target = useCast.getState().target;
-    return target ? castPlay.playMix(target, item, options) : playback.playMix(item, options);
+    return takeBack(() => (target ? castPlay.playMix(target, item, options) : playback.playMix(item, options)));
   },
   playCollection: (items, options) => {
     const target = useCast.getState().target;
-    return target ? castPlay.playCollection(target, items, options) : playback.playCollection(items, options);
+    return takeBack(() =>
+      target ? castPlay.playCollection(target, items, options) : playback.playCollection(items, options),
+    );
   },
   playItemInContext: (item, context, options) => {
     const target = useCast.getState().target;
-    return target
-      ? castPlay.playItemInContext(target, item, context, options)
-      : playback.playItemInContext(item, context, options);
+    return takeBack(() =>
+      target
+        ? castPlay.playItemInContext(target, item, context, options)
+        : playback.playItemInContext(item, context, options),
+    );
   },
   playNext: (item) => {
     const target = useCast.getState().target;
@@ -72,11 +86,15 @@ export const usePlayer = create<PlayerState>(() => ({
     else playback.enqueue(item);
   },
   // While another device plays, transport from any surface controls it instead of starting audio here.
-  togglePlay: () => (useCast.getState().target ? castControl.togglePlay() : playback.togglePlay()),
-  next: () => (useCast.getState().target ? castControl.next() : playback.next()),
-  previous: () => (useCast.getState().target ? castControl.previous() : playback.previous()),
-  skipTo: (index) => (useCast.getState().target ? playQueueRowOnTarget(index) : playback.skipTo(index)),
-  userNext: () => playback.userNext(),
+  togglePlay: (): Promise<void> => {
+    if (useCast.getState().target) return castControl.togglePlay();
+    // Pausing is not taking playback back.
+    return usePlayer.getState().playing ? playback.togglePlay() : takeBack(() => playback.togglePlay());
+  },
+  next: () => (useCast.getState().target ? castControl.next() : takeBack(() => playback.next())),
+  previous: () => (useCast.getState().target ? castControl.previous() : takeBack(() => playback.previous())),
+  skipTo: (index) => (useCast.getState().target ? playQueueRowOnTarget(index) : takeBack(() => playback.skipTo(index))),
+  userNext: () => takeBack(() => playback.userNext()),
   reloadCurrent: () => playback.reloadCurrent(),
   seek: (seconds) => playback.seek(seconds),
   // A device that can't be told to shuffle is left alone rather than only flipping the flag here.
@@ -96,9 +114,11 @@ export const usePlayer = create<PlayerState>(() => ({
   playOnDevice: (target) => {
     const current = useCast.getState().target;
     // Already casting: what moves is what that device plays, not the queue held here.
-    return current && target.id && current.id !== target.id
-      ? castPlay.switchDevice(current, { id: target.id, label: sessionDeviceLabel(target), client: target.client })
-      : sendQueueToSession(target);
+    return takeBack(() =>
+      current && target.id && current.id !== target.id
+        ? castPlay.switchDevice(current, { id: target.id, label: sessionDeviceLabel(target), client: target.client })
+        : sendQueueToSession(target),
+    );
   },
 }));
 
