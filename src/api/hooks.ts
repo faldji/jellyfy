@@ -26,6 +26,7 @@ import { mergeSrSearch } from '@/api/sr-attribution';
 import type { BaseItem, ItemQuery, QueryResult } from '@/api/types';
 import { rankFansAlsoLike } from '@/lib/fans-also-like';
 import { normId, sameId } from '@/lib/ids';
+import { withTimeout } from '@/lib/transport-busy';
 import { useAuth } from '@/store/auth';
 import { useLibrary } from '@/store/library';
 import { usePlayer } from '@/store/player';
@@ -163,6 +164,9 @@ export function usePlaylistTrackPages(id?: string) {
   );
 }
 
+// Without a bound, a hung SR request would keep search results (and the featured radio) waiting.
+const SR_SEARCH_TIMEOUT_MS = 15_000;
+
 export function useSearchAll(term: string, enabled = true) {
   const api = useApi();
   const parentId = useMusicParent();
@@ -174,7 +178,7 @@ export function useSearchAll(term: string, enabled = true) {
       const result = await fetchSearchAll(api, term, musicScope(parentId), { signal });
       if (!srOn || !isSrEnabled()) return result;
       try {
-        const ranked = await hydrateSrTracks(api.session, await fetchSrSearch(term, 40));
+        const ranked = await hydrateSrTracks(api.session, await withTimeout(fetchSrSearch(term, 40), SR_SEARCH_TIMEOUT_MS));
         return { ...result, items: mergeSrSearch(result.items ?? [], ranked) };
       } catch {
         return result;
@@ -185,13 +189,14 @@ export function useSearchAll(term: string, enabled = true) {
   });
 }
 
-export function useRadioMix(id?: string) {
+/** `ready` holds the request back without dropping a mix that is already loaded. */
+export function useRadioMix(id?: string, ready = true) {
   const api = useApi();
   const seed = useItem(id);
   const srOn = useSettings(selectSrEnabled);
   return useQuery({
     queryKey: queryKeys.mix.radio(api?.session.userId, id, srOn ? 'sr' : 'jellyfin', seed.data?.type),
-    enabled: Boolean(api && id && (!srOn || seed.data || seed.isError)),
+    enabled: Boolean(ready && api && id && (!srOn || seed.data || seed.isError)),
     queryFn: async ({ signal }): Promise<QueryResult> => {
       if (!api || !id) throw new Error('Missing item');
       if (srOn && isSrEnabled() && seed.data) {

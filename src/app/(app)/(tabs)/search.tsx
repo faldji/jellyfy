@@ -166,7 +166,9 @@ export default function SearchScreen() {
     return mergeSongHits(hits, artistSongs.data?.items ?? [], rows);
   }, [artistAlbums.data?.items, artistSongs.data?.items, filter, paged.data, split.songs]);
 
-  const mix = useRadioMix(strongArtist ? featured?.id : undefined);
+  // The featured radio is another SR request; started alongside the search it slows the results down.
+  // Waiting for the debounce too keeps a partial word from starting one as the next search begins.
+  const mix = useRadioMix(strongArtist ? featured?.id : undefined, !mixed.isFetching && q === term.trim());
   const mixTracks = mix.data?.items ?? [];
   const thisIsPool = useItems(
     ['search-this-is', featured?.id],
