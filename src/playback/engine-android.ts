@@ -16,7 +16,6 @@ import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
 import {
   idleVisit,
   isStaleNativeEvent,
-  planNext,
   reduceNativeEvent,
   shouldAdoptNativeQueue,
   shouldExtendBeforeNext,
@@ -483,13 +482,7 @@ export class AndroidPlaybackEngine {
   }
 
   async next() {
-    if (this.rows.length === 0) return;
-    if (planNext(this.repeat) === 'replay') {
-      await this.seek(0);
-      await this.command('play', '');
-      return;
-    }
-    await this.skipNextExtendingFirst();
+    await this.userNext();
   }
 
   async previous() {

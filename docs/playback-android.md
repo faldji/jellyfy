@@ -28,7 +28,7 @@ flowchart LR
 
 The native service can play an album through to the end with no JavaScript callback. ExoPlayer moves to the next `MediaItem` on its own. Smart Recommendations only append after an `ended` event reaches JS. That extension does not run when the runtime is gone.
 
-In-app Next on repeat-one seeks to 0. Lock-screen Next skips even on repeat-one. Previous seeks to 0 when the wall clock is past 3 seconds, otherwise it moves to the previous item, wrapping only on repeat-all.
+Next skips even on repeat-one, from the app and from the lock screen. Previous seeks to 0 when the wall clock is past 3 seconds, otherwise it moves to the previous item, wrapping only on repeat-all.
 
 Shuffle reorders the Media3 playlist by moving items already in it. Turning shuffle on puts the current item first and shuffles the rest. Turning it off restores source order. The current item is not replaced, so its source and playhead stay. `shuffleModeEnabled` stays false so the current index matches play order. The session still reports the app's shuffle flag.
 

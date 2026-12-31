@@ -103,15 +103,6 @@ export function idleVisit(): VisitState {
   };
 }
 
-/** In-app Next replays when repeat-one is on. Lock-screen Next always skips. */
-export function planNext(repeat: RepeatModeUi): 'replay' | 'skip' {
-  return repeat === 'one' ? 'replay' : 'skip';
-}
-
-export function planUserNext(): 'skip' {
-  return 'skip';
-}
-
 type PauseEffect = Extract<SrEffect, { type: 'pause' }>;
 
 /**
@@ -155,7 +146,7 @@ export function shouldExtendBeforeNext(
   repeat: RepeatModeUi,
   canExtend: boolean,
 ): boolean {
-  return canExtend && repeat === 'off' && length > 0 && index >= length - 1;
+  return canExtend && repeat !== 'all' && length > 0 && index >= length - 1;
 }
 
 /** Prefetch the SR batch once the final two tracks are playing. */
@@ -255,9 +246,10 @@ export function reduceNativeEvent(state: VisitState, event: NativeEvent): { stat
   let extended = sameEpisode ? state.extended : false;
   // Next on the last item pauses and emits "ended" without entering STATE_ENDED,
   // so event.ended stays false. The reason is the end-of-queue signal.
-  // Repeat one and repeat all never run out of queue. An "ended" under them is a native hiccup,
-  // so it must not replace the queue with an SR page.
-  if (event.reason === 'ended' && !extended && event.repeat === 'off') {
+  // A song ending by itself never runs out under repeat one or all, so an "ended" then is a
+  // native hiccup and must not replace the queue with an SR page. Next does run out under repeat one.
+  const ranOut = event.repeat === 'off' || (event.repeat === 'one' && !event.naturalEnd);
+  if (event.reason === 'ended' && !extended && ranOut) {
     effects.push({ type: 'extend' });
     extended = true;
   }

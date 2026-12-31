@@ -119,7 +119,7 @@ export function MiniPlayer() {
   const nextItem = nextIndex != null ? queue[nextIndex] : null;
   // The other device owns its queue, so previous and next are always offered there.
   const canPrev = cast ? !locked : prevIndex != null;
-  const canNext = cast ? !locked : repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
+  const canNext = cast ? !locked : nextIndex != null || Boolean(continueWithSr);
 
   useEffect(() => {
     canPrevSv.value = canPrev ? 1 : 0;
@@ -146,11 +146,6 @@ export function MiniPlayer() {
     bumpSkip();
     if (cast) {
       void castControl.next();
-      return;
-    }
-    // Repeat one replays the current item. A lock-screen next still skips.
-    if (repeat === 'one') {
-      void next();
       return;
     }
     if (nextIndex != null) {

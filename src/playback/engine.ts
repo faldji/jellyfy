@@ -967,9 +967,11 @@ export class PlaybackEngine {
     await this.seek(wallFromPlayerClock(mediaSeconds, this.startOffset));
   }
 
+  /** A Next press: skips even under repeat-one, which only loops a song that ends by itself. */
   async next() {
     this.holdRemoteNav();
-    return this.enqueueTransition((gen) => this.nextImpl(gen));
+    this.completion = disarmCompletion(this.loadGen);
+    return this.enqueueTransition((gen) => this.advance(gen, false));
   }
 
   private enqueueTransition(work: (gen: number) => Promise<void>) {
@@ -1006,13 +1008,13 @@ export class PlaybackEngine {
     this.staleSeekWall = wall > 0.5 ? wall : null;
   }
 
-  private async nextImpl(gen: number) {
+  private async advance(gen: number, naturalEnd: boolean) {
     if (this.order.length === 0) return;
     this.rememberStaleWall();
     const leaving = this.currentItem();
-    const naturalEnd = this.endedHandled;
     this.leaveCurrent(naturalEnd);
-    const decision = resolveAutoAdvance({
+    const resolve = naturalEnd ? resolveAutoAdvance : resolveUserNext;
+    const decision = resolve({
       index: this.index,
       queueLength: this.order.length,
       repeat: this.repeat,
@@ -1032,6 +1034,12 @@ export class PlaybackEngine {
       return;
     }
     if (decision.action === 'stop') {
+      // Next on the last song goes quiet while the next batch loads. The pause is not the user's.
+      if (!naturalEnd && this.continueWithSr) {
+        this.advancing = true;
+        silenceHtmlAudio();
+        this.player?.pause();
+      }
       const extended = await this.extendQueueFromSr();
       if (gen !== this.moveGen) return;
       if (extended) {
@@ -1158,18 +1166,8 @@ export class PlaybackEngine {
     });
   }
 
-  /** Lock-screen / headset next: skip the current track even when repeat-one is on. */
+  /** Lock-screen / headset next. */
   async userNext() {
-    if (this.order.length === 0) return;
-    const decision = resolveUserNext({
-      index: this.index,
-      queueLength: this.order.length,
-      repeat: this.repeat,
-    });
-    if (decision.action === 'next' || decision.action === 'wrap') {
-      await this.skipTo(decision.index);
-      return;
-    }
     await this.next();
   }
 
@@ -1652,7 +1650,8 @@ export class PlaybackEngine {
     // startOffset stays: the leave report below needs the song position, not the stream's.
     this.pendingSeek = 0;
     this.ignoreEndUntil = Date.now() + 1500;
-    await this.next();
+    this.holdRemoteNav();
+    await this.enqueueTransition((gen) => this.advance(gen, true));
   }
 
   private async loadCurrent(autoplay: boolean, startSeconds = 0) {

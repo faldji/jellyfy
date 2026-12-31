@@ -94,6 +94,41 @@ describe('web playback starting part-way through', () => {
   });
 });
 
+describe('Next and song end under repeat-one', () => {
+  function playing(index: number) {
+    const engine = new PlaybackEngine() as any;
+    engine.source = [track('a'), track('b')];
+    engine.order = [0, 1];
+    engine.index = index;
+    engine.repeat = 'one';
+    engine.player = { currentTime: 40, duration: 200, seekTo: vi.fn(), play: vi.fn(), pause: vi.fn() };
+    engine.loadCurrent = vi.fn(async () => undefined);
+    sr.events.length = 0;
+    return engine;
+  }
+
+  it('skips to the next song on Next, even right after a load, and keeps repeat-one', async () => {
+    const engine = playing(0);
+    engine.endedHandled = true;
+
+    await engine.next();
+
+    expect(engine.index).toBe(1);
+    expect(engine.repeat).toBe('one');
+    expect(sr.events).toMatchObject([{ eventType: 'SKIP' }]);
+  });
+
+  it('loops a song that ends by itself', async () => {
+    const engine = playing(0);
+    engine.player.currentTime = 200;
+
+    await engine.advanceFromEnd();
+
+    expect(engine.index).toBe(0);
+    expect(sr.events.map((event) => event.eventType)).toEqual(['PLAY_COMPLETE', 'REPLAY']);
+  });
+});
+
 describe('natural end of a stream opened part-way through', () => {
   it('reports the song position, not the position inside the stream', async () => {
     sr.events.length = 0;

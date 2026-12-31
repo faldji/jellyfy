@@ -35,7 +35,7 @@ Collection chrome uses `useCollectionPlayback(contextId, items, seed?)`. Cover t
 
 Internal: `source` (canonical list) + `order` (permutation) + `index` into `order`.
 
-Snapshot `queue` is `order.map(i => source[i])`. Shuffle rebuilds `order` around the current source index. Repeat is `off | all | one`. `player.loop` stays false; repeat-one is seek-to-0 in the engine.
+Snapshot `queue` is `order.map(i => source[i])`. Shuffle rebuilds `order` around the current source index. Repeat is `off | all | one`. `player.loop` stays false; repeat-one is seek-to-0 in the engine when a song ends by itself. Next always skips.
 
 Album, playlist, and artist track lists, genre albums, the library, and add-to-playlist load 40 items at a time (`COLLECTION_PAGE`). Likes pages at 50. Home rails keep their configured limits. A row plays the list already loaded. Play and shuffle on a collection header queue up to `playAllLimit` (hard 2000). Shuffle draws that cap from the loaded list, not from its prefix. If the list is still incomplete, the header asks the server for the cap instead of playing only the visible page. Pressing play on the collection that is already active resumes. Artist popular rows are the top of the first track page.
 
@@ -68,11 +68,11 @@ On iOS and web, `playbackStatusUpdate` with `didJustFinish` (or `playbackState =
 
 A `CompletionGate` (`loadGen` + item id) makes advancement idempotent: duplicate `didJustFinish`, a stale complete from the previous source, and manual next racing auto-complete cannot skip a track. Accept a completion only after this load has been heard playing, so a stale `ended` from `replace()` cannot skip again. `resetPlayhead` hides a `replace()` status that still carries the previous item's `currentTime`. Do not `seekTo(0)` on that reading. The seek rebuffers and restarts the new item. It must not veto a native complete.
 
-`player.loop` stays false. Repeat-one is seek-to-0. Lock-screen and headset next call `userNext()` (skips even on repeat-one). Previous calls `previous()` (restart when the playhead is past 3 seconds, otherwise the previous item).
+`player.loop` stays false. Repeat-one is seek-to-0 at a natural end only. Every Next (in-app, lock screen, headset, remote controller) skips and leaves repeat-one on for the new song; on the last song it follows the end of the queue. Previous calls `previous()` (restart when the playhead is past 3 seconds, otherwise the previous item).
 
 ## Lock screen
 
-Android lock-screen, notification, and headset commands go to `PlaybackService`. They do not round-trip through JavaScript. In-app Next on repeat-one seeks to the start. Lock-screen Next skips. Previous restarts when the wall clock is past 3 seconds.
+Android lock-screen, notification, and headset commands go to `PlaybackService`. They do not round-trip through JavaScript. Previous restarts when the wall clock is past 3 seconds.
 
 iOS still uses expo-audio. Stock 58.0.12 is play/pause, next and previous when the playable supports them, and optional ±10s. `patches/expo-audio+58.0.12.patch` is applied on `postinstall` and adds shuffle, repeat, an injected duration, and the transcode seek. Android autolinking excludes `expo-audio`, so the patch is not part of the Android player. Rebuild iOS with `npx expo run:ios` after pulling the patch. Expo Go cannot show the controls.
 
@@ -82,7 +82,7 @@ Jellyfin transcodes often leave the player duration unset, which grays out the s
 
 Notification icons are monochrome drawables. The system tints every transport button one color, so shuffle and repeat state is the shape, not `accent`. Do not colorize the notification.
 
-`classifyRemoteSeek` ignores a system seek to 0, or back to the position just left, in the first seconds after open. Those seeks must not call `loadCurrent`. A real scrub seeks natively when the player duration matches the item. A transcode reopens that item once. Repeat one still replays in the engine. Lock-screen next still skips. Shuffle rebuilds `order` and posts `nowPlayingQueue` once. Repeat posts `repeatMode` on the next progress. SR has no shuffle or repeat event.
+`classifyRemoteSeek` ignores a system seek to 0, or back to the position just left, in the first seconds after open. Those seeks must not call `loadCurrent`. A real scrub seeks natively when the player duration matches the item. A transcode reopens that item once. Repeat one still replays in the engine at a natural end. Shuffle rebuilds `order` and posts `nowPlayingQueue` once. Repeat posts `repeatMode` on the next progress. SR has no shuffle or repeat event.
 
 Web `media-session.ts` binds play, pause, seek, next, and previous, and clears the ±10s actions. Shuffle and repeat stay in the page.
 

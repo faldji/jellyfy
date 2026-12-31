@@ -183,7 +183,7 @@ export default function PlayerScreen() {
   const nextIndex = current && index >= 0 ? neighborIndex(index, queue.length, 1, wrap) : null;
   // The other device owns its queue, so previous and next are always offered there.
   const canPrev = cast ? !locked : prevIndex != null;
-  const canNext = cast ? !locked : repeat === 'one' || nextIndex != null || Boolean(continueWithSr);
+  const canNext = cast ? !locked : nextIndex != null || Boolean(continueWithSr);
   const liked = Boolean(current?.userData?.isFavorite);
   const artistId = current?.artistItems?.[0]?.id ?? current?.albumArtists?.[0]?.id;
   const artistName = current ? primaryArtistName(current) : '';
@@ -304,11 +304,6 @@ export default function PlayerScreen() {
     bumpSkip();
     if (cast) {
       void castControl.next();
-      return;
-    }
-    // Repeat one replays the current item. A lock-screen next still skips.
-    if (repeat === 'one') {
-      void next();
       return;
     }
     if (nextIndex != null) {

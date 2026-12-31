@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   idleVisit,
   isStaleNativeEvent,
-  planNext,
-  planUserNext,
   reduceNativeEvent,
   shouldAdoptNativeQueue,
   shouldExtendBeforeNext,
@@ -15,11 +13,18 @@ import {
 } from '@/playback/android-plan';
 
 describe('end-of-queue SR extension', () => {
-  it('extends before Next only on the last item with repeat off and SR available', () => {
+  it('extends before Next on the last item unless the queue wraps', () => {
     expect(shouldExtendBeforeNext(9, 10, 'off', true)).toBe(true);
+    expect(shouldExtendBeforeNext(9, 10, 'one', true)).toBe(true);
     expect(shouldExtendBeforeNext(8, 10, 'off', true)).toBe(false);
     expect(shouldExtendBeforeNext(9, 10, 'all', true)).toBe(false);
     expect(shouldExtendBeforeNext(9, 10, 'off', false)).toBe(false);
+  });
+
+  it('extends after a notification Next on the last item under repeat-one', () => {
+    const state = reduceNativeEvent(idleVisit(), event({ reason: 'track', revision: 1, repeat: 'one' })).state;
+    const next = reduceNativeEvent(state, event({ reason: 'ended', revision: 2, playing: false, repeat: 'one' }));
+    expect(next.effects).toContainEqual({ type: 'extend' });
   });
 
   it('prefetches once the last two tracks play, never under repeat', () => {
@@ -58,13 +63,6 @@ function event(patch: Partial<NativeEvent> = {}): NativeEvent {
 }
 
 describe('android playback plan', () => {
-  it('replays in the app on repeat-one and always skips from the lock screen', () => {
-    expect(planNext('one')).toBe('replay');
-    expect(planNext('all')).toBe('skip');
-    expect(planNext('off')).toBe('skip');
-    expect(planUserNext()).toBe('skip');
-  });
-
   it('holds an end-of-queue pause until the extend either continues or stops', () => {
     const pause = {
       type: 'pause' as const,
