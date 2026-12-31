@@ -1,5 +1,6 @@
 import { createApi } from '@/api/jellyfin';
 import type { BaseItem, SessionInfo } from '@/api/types';
+import { translate } from '@/i18n';
 import { secondsToTicks } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { CAST_MISSED_POLLS, nextMissCount } from '@/playback/cast-state';
@@ -61,7 +62,7 @@ export function initCastController(): () => void {
   const lost = (label: string) => {
     if (misses < CAST_MISSED_POLLS || useCast.getState().unreachable) return;
     useCast.getState().markUnreachable();
-    useToast.getState().show(`Lost connection to ${label}.`);
+    useToast.getState().show(translate('errors.lostDevice', { device: label }));
   };
 
   // Take up a cast that a page reload forgot, only if the device still plays what it was given.
@@ -157,7 +158,7 @@ function command(run: (api: ReturnType<typeof createApi>, id: string) => Promise
     .then((remote) => {
       if (remote && useCast.getState().target?.id === target.id) useCast.getState().update(remote);
     })
-    .catch(() => useToast.getState().show('Could not control that device.'));
+    .catch(() => useToast.getState().show(translate('errors.controlDevice')));
 }
 
 /** Remote control of the cast target. Nothing is reported to SR from here. */
@@ -186,7 +187,7 @@ export const castControl = {
     const remote = await fetchTarget(target.id).catch(() => null);
     if (useCast.getState().target?.id !== target.id) return;
     if (remote) useCast.getState().update(remote);
-    else useToast.getState().show(`Still can't reach ${target.label}.`);
+    else useToast.getState().show(translate('errors.stillUnreachable', { device: target.label }));
   },
   /** Stop the other device and go back to controlling this one. */
   stop: async () => {

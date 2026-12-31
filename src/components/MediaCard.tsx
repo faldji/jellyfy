@@ -5,6 +5,7 @@ import type { BaseItem } from '@/api/types';
 import { CoverArt } from '@/components/CoverArt';
 import { CoverActions, isItemActive } from '@/components/CoverActions';
 import { CARD_SIZE, spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { artistLine, yearOf } from '@/lib/format';
 import { isAudio } from '@/lib/media';
 import { webItemProps } from '@/lib/web-items';
@@ -25,6 +26,7 @@ type Props = {
 
 export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continueWithSr, contextId: playContextId }: Props) {
   const c = useColors();
+  const t = useT();
   const current = usePlayer((s) => s.current);
   const playing = useTransportPlaying();
   const contextId = usePlayer((s) => s.contextId);
@@ -34,9 +36,9 @@ export function MediaCard({ item, onPress, size = CARD_SIZE, playQueue, continue
   const hideDisc = Platform.OS === 'web' && !hover && !(active && playing);
   const subtitle =
     item.type === 'MusicArtist'
-      ? 'Artist'
+      ? t('common.artist')
       : item.type === 'Playlist'
-        ? 'Playlist'
+        ? t('common.playlist')
         : item.type === 'MusicAlbum'
           ? [yearOf(item), artistLine(item)].filter(Boolean).join(' • ')
           : artistLine(item);

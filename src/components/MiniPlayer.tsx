@@ -24,6 +24,7 @@ import { MINI_PLAYER_HEIGHT, radii, spacing, TAB_BAR_HEIGHT, WEB_PLAYER_BAR_HEIG
 import { useCastMirror } from '@/hooks/use-cast-mirror';
 import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { useSmoothProgress } from '@/hooks/use-smooth-progress';
+import { useT } from '@/i18n';
 import { hideAppChrome } from '@/lib/chrome';
 import { hexAlpha } from '@/lib/color';
 import { artistLine } from '@/lib/format';
@@ -70,6 +71,7 @@ function bumpSkip() {
 export function MiniPlayer() {
   const router = useRouter();
   const c = useColors();
+  const t = useT();
   const cast = useCastMirror();
   const localCurrent = usePlayer((s) => s.current);
   const queue = usePlayer((s) => s.queue);
@@ -211,19 +213,22 @@ export function MiniPlayer() {
 
   const liked =
     likedOverride && likedOverride.id === current.id ? likedOverride.value : Boolean(current.userData?.isFavorite);
-  const track = queue.length > 1 && index >= 0 ? `${index + 1} of ${queue.length}` : 'Now playing';
+  const track =
+    queue.length > 1 && index >= 0
+      ? t('shared.mini.position', { position: index + 1, total: queue.length })
+      : t('shared.mini.nowPlaying');
   const subtitle = error
     ? error
     : preparing
       ? cast
-        ? `Connecting to ${cast.target.label}…`
-        : 'Loading…'
+        ? t('shared.mini.connecting', { device: cast.target.label })
+        : t('common.loading')
       : cast
         ? cast.unreachable
-          ? `Lost connection to ${cast.target.label}`
+          ? t('errors.lostDevice', { device: cast.target.label })
           : cast.idle
-          ? `Nothing playing on ${cast.target.label}`
-          : `Playing on ${cast.target.label}`
+          ? t('shared.mini.nothingOn', { device: cast.target.label })
+          : t('shared.mini.playingOn', { device: cast.target.label })
         : artistLine(current) || track;
   const bufferColor = hexAlpha(c.accent, c.isDark ? 0.38 : 0.3);
   const trackColor = c.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.1)';
@@ -238,11 +243,15 @@ export function MiniPlayer() {
               pageW.value = Math.max(1, e.nativeEvent.layout.width);
             }}
             accessibilityRole="adjustable"
-            accessibilityLabel={`${current.name}. ${subtitle}. ${track}. Tap for now playing, long press for queue`}
-            accessibilityHint="Swipe to change tracks"
+            accessibilityLabel={t('shared.mini.summary', {
+              title: current.name ?? '',
+              details: subtitle,
+              position: track,
+            })}
+            accessibilityHint={t('shared.mini.swipeHint')}
             accessibilityActions={[
-              ...(canPrev ? [{ name: 'decrement' as const, label: 'Previous track' }] : []),
-              ...(canNext ? [{ name: 'increment' as const, label: 'Next track' }] : []),
+              ...(canPrev ? [{ name: 'decrement' as const, label: t('shared.mini.previousSong') }] : []),
+              ...(canNext ? [{ name: 'increment' as const, label: t('shared.mini.nextSong') }] : []),
             ]}
             onAccessibilityAction={(event) => {
               if (event.nativeEvent.actionName === 'decrement') goPrev();
@@ -261,14 +270,14 @@ export function MiniPlayer() {
               name="refresh"
               size={24}
               color={c.text}
-              accessibilityLabel="Retry"
+              accessibilityLabel={t('common.retry')}
               onPress={() => void castControl.retry()}
             />
             <IconButton
-              name={Platform.OS === 'web' ? 'laptop-outline' : 'phone-portrait-outline'}
+              name="monitor-speaker"
               size={24}
               color={c.accent}
-              accessibilityLabel={Platform.OS === 'web' ? 'This device' : 'This phone'}
+              accessibilityLabel={t('common.thisDevice')}
               onPress={() => void returnToThisDevice()}
             />
           </>
@@ -278,7 +287,7 @@ export function MiniPlayer() {
               name={liked ? 'heart' : 'heart-outline'}
               size={22}
               color={liked ? c.accent : c.textSub}
-              accessibilityLabel={liked ? 'Unlike' : 'Like'}
+              accessibilityLabel={t(liked ? 'common.unlike' : 'common.like')}
               onPress={() => {
                 setLikedOverride({ id: current.id, value: !liked });
                 favorite.mutate({ item: current, favorite: !liked });
@@ -286,7 +295,7 @@ export function MiniPlayer() {
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}
+              accessibilityLabel={t(preparing ? 'common.cancel' : playing ? 'common.pause' : 'common.play')}
               hitSlop={4}
               onPress={togglePlay}
               disabled={locked}
@@ -307,7 +316,7 @@ export function MiniPlayer() {
               size={28}
               color={canNext ? c.text : c.textMuted}
               disabled={!canNext}
-              accessibilityLabel="Next"
+              accessibilityLabel={t('common.next')}
               onPress={goNext}
             />
           </>

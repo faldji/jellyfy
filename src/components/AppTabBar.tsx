@@ -6,7 +6,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassSurface } from '@/components/GlassSurface';
+import { Glyph } from '@/components/Glyph';
 import { TAB_BAR_HEIGHT } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { APP_TABS, hideAppChrome, tabFromPathname, type AppTabKey } from '@/lib/chrome';
 import { useUi } from '@/store/ui';
 import { useColors } from '@/theme/useColors';
@@ -31,6 +33,7 @@ function openTab(router: ReturnType<typeof useRouter>, key: AppTabKey) {
 
 export function AppTabBar() {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const c = useColors();
   const router = useRouter();
   const pathname = usePathname();
@@ -68,10 +71,10 @@ export function AppTabBar() {
               style={styles.tab}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              accessibilityLabel={tab.label}>
-              <Ionicons name={selected ? tab.on : tab.off} size={22} color={color} />
-              <Text style={[styles.label, { color }]} numberOfLines={1}>
-                {tab.label}
+              accessibilityLabel={t(tab.label)}>
+              <Glyph name={selected ? tab.on : tab.off} size={22} color={color} />
+              <Text style={[styles.label, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {t(tab.label)}
               </Text>
             </Pressable>
           );
@@ -81,12 +84,12 @@ export function AppTabBar() {
           style={styles.tab}
           accessibilityRole="tab"
           accessibilityState={{ selected: createOpen }}
-          accessibilityLabel="Create">
+          accessibilityLabel={t('common.create')}>
           <View style={createOpen ? [styles.createOn, { backgroundColor: c.text }] : undefined}>
             <Ionicons name={createOpen ? 'close' : 'add'} size={22} color={createOpen ? c.bg : c.textMuted} />
           </View>
           <Text style={[styles.label, { color: createOpen ? c.bg : c.textMuted }]} numberOfLines={1}>
-            {createOpen ? '' : 'Create'}
+            {createOpen ? '' : t('common.create')}
           </Text>
         </Pressable>
       </View>

@@ -22,6 +22,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { UserAvatar } from '@/components/UserAvatar';
 import { radii, spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { watchDownload } from '@/lib/download';
 import { artistLine } from '@/lib/format';
 import { nearListEnd } from '@/lib/near-list-end';
@@ -40,6 +41,7 @@ export default function PlaylistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const userName = useAuth((s) => s.session?.userName);
   const playlist = useItem(id);
   const tracks = usePlaylistTrackPages(id);
@@ -76,7 +78,7 @@ export default function PlaylistScreen() {
   const [nextName, setNextName] = useState('');
   const toast = useToast((s) => s.show);
   const canEdit = playlist.data?.canDelete !== false;
-  const ownerLabel = canEdit ? (userName ?? 'you') : 'Shared playlist';
+  const ownerLabel = canEdit ? (userName ?? t('detail.you')) : t('detail.sharedPlaylist');
 
   return (
     <>
@@ -88,16 +90,16 @@ export default function PlaylistScreen() {
         if (nearListEnd(event) && tracks.hasNextPage && !tracks.isFetchingNextPage) void tracks.fetchNextPage();
       }}>
       <View style={styles.nav}>
-        <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
+        <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={() => closeOverlay(router)} />
       </View>
 
       <View style={styles.hero}>
         <CoverArt item={playlist.data} size={120} />
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={3} style={[styles.title, { color: c.text }]}>{playlist.data?.name ?? 'Playlist'}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={3} style={[styles.title, { color: c.text }]}>{playlist.data?.name ?? t('common.playlist')}</Text>
           <View style={styles.owner}>
             {canEdit ? <UserAvatar size={22} /> : null}
-            <Text style={{ color: c.text, fontWeight: '600' }}>{ownerLabel}</Text>
+            <Text style={{ color: c.text, fontWeight: '600', flexShrink: 1 }}>{ownerLabel}</Text>
           </View>
         </View>
       </View>
@@ -106,7 +108,7 @@ export default function PlaylistScreen() {
         radioId={canEdit || Platform.OS !== 'web' ? id : undefined}
         leading={
           canEdit || Platform.OS !== 'web' ? (
-            <IconButton name="ellipsis-horizontal" color={c.textSub} accessibilityLabel="More" onPress={() => setMenu(true)} />
+            <IconButton name="ellipsis-horizontal" color={c.textSub} accessibilityLabel={t('common.moreOptions')} onPress={() => setMenu(true)} />
           ) : null
         }
         playing={collection.playing}
@@ -132,7 +134,7 @@ export default function PlaylistScreen() {
         <Pressable
           style={[styles.addPill, { backgroundColor: c.text }]}
           onPress={() => router.push({ pathname: '/add-to-playlist', params: { playlistId: id } })}>
-          <Text style={[styles.addPillText, { color: c.bg }]}>+ Add to this playlist</Text>
+          <Text style={[styles.addPillText, { color: c.bg }]}>+ {t('detail.addToThisPlaylist')}</Text>
         </Pressable>
       ) : null}
 
@@ -151,9 +153,9 @@ export default function PlaylistScreen() {
 
       {canEdit && suggested.data?.items?.length ? (
         <View style={{ marginTop: 24 }}>
-          <Text style={[styles.recTitle, { color: c.text }]}>Songs you might add</Text>
+          <Text style={[styles.recTitle, { color: c.text }]}>{t('detail.suggestions')}</Text>
           {suggested.data.items
-            .filter((s) => !items.some((t) => t.id === s.id))
+            .filter((s) => !items.some((row) => row.id === s.id))
             .slice(0, 8)
             .map((item) => (
               <View key={item.id} style={styles.suggestRow}>
@@ -162,7 +164,7 @@ export default function PlaylistScreen() {
                 </View>
                 <IconButton
                   name="add-circle-outline"
-                  accessibilityLabel="Add"
+                  accessibilityLabel={t('detail.add')}
                   onPress={() => id && add.mutate({ playlistId: id, ids: [item.id] })}
                 />
               </View>
@@ -179,13 +181,15 @@ export default function PlaylistScreen() {
       <ActionSheet
         visible={menu}
         title={playlist.data?.name}
-        subtitle={`by ${ownerLabel}`}
+        subtitle={
+          !canEdit ? ownerLabel : userName ? t('detail.byOwner', { owner: userName }) : t('detail.byYou')
+        }
         actions={[
           ...(Platform.OS !== 'web' && playlist.data
             ? [
                 {
                   key: 'download',
-                  label: 'Download playlist',
+                  label: t('detail.downloadPlaylist'),
                   onPress: () => watchDownload(useDownloads.getState().downloadCollection(playlist.data!), toast),
                 },
               ]
@@ -194,12 +198,12 @@ export default function PlaylistScreen() {
             ? [
                 {
                   key: 'add',
-                  label: 'Add songs',
+                  label: t('detail.addSongs'),
                   onPress: () => router.push({ pathname: '/add-to-playlist', params: { playlistId: id } }),
                 },
                 {
                   key: 'rename',
-                  label: 'Rename',
+                  label: t('detail.rename'),
                   onPress: () => {
                     setNextName(playlist.data?.name ?? '');
                     setRenaming(true);
@@ -207,7 +211,7 @@ export default function PlaylistScreen() {
                 },
                 {
                   key: 'delete',
-                  label: 'Delete playlist',
+                  label: t('detail.deletePlaylist'),
                   destructive: true,
                   onPress: () => setConfirmingDelete(true),
                 },
@@ -218,12 +222,16 @@ export default function PlaylistScreen() {
       />
       <ActionSheet
         visible={confirmingDelete}
-        title={`Delete "${playlist.data?.name ?? 'this playlist'}"?`}
-        subtitle="This can't be undone."
+        title={
+          playlist.data?.name
+            ? t('detail.deleteNamedTitle', { name: playlist.data.name })
+            : t('detail.deleteTitle')
+        }
+        subtitle={t('detail.cannotUndo')}
         actions={[
           {
             key: 'confirm-delete',
-            label: 'Delete playlist',
+            label: t('detail.deletePlaylist'),
             destructive: true,
             onPress: () => {
               if (id) remove.mutate(id, { onSuccess: () => closeOverlay(router) });
@@ -235,7 +243,7 @@ export default function PlaylistScreen() {
       <Modal visible={renaming} transparent animationType="fade" onRequestClose={() => setRenaming(false)}>
         <View style={[styles.renameBackdrop, { backgroundColor: c.overlay }]}>
           <GlassSurface style={[styles.renameCard, { borderColor: c.hairline }]}>
-            <Text style={[styles.renameTitle, { color: c.text }]}>Rename playlist</Text>
+            <Text style={[styles.renameTitle, { color: c.text }]}>{t('detail.renamePlaylist')}</Text>
             <TextInput
               value={nextName}
               onChangeText={setNextName}
@@ -244,7 +252,7 @@ export default function PlaylistScreen() {
             />
             <View style={styles.renameRow}>
               <Pressable onPress={() => setRenaming(false)} style={[styles.renameBtn, { borderColor: c.textMuted }]}>
-                <Text style={{ color: c.text, fontWeight: '800' }}>Cancel</Text>
+                <Text style={{ color: c.text, fontWeight: '800' }}>{t('common.cancel')}</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -260,7 +268,7 @@ export default function PlaylistScreen() {
                   );
                 }}
                 style={[styles.renameBtn, { backgroundColor: c.accent, borderColor: c.accent }]}>
-                <Text style={{ color: c.onAccent, fontWeight: '800' }}>Save</Text>
+                <Text style={{ color: c.onAccent, fontWeight: '800' }}>{t('common.save')}</Text>
               </Pressable>
             </View>
           </GlassSurface>
@@ -291,13 +299,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radii.pill,
   },
-  addPillText: { fontWeight: '800', fontSize: 15 },
+  addPillText: { fontWeight: '800', fontSize: 15, textAlign: 'center' },
   recTitle: { fontSize: 22, fontWeight: '800', paddingHorizontal: spacing.lg, marginBottom: 8 },
   suggestRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
   renameBackdrop: { flex: 1, justifyContent: 'center', padding: 24 },
   renameCard: { borderRadius: radii.lg, padding: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   renameTitle: { fontSize: 18, fontWeight: '800', marginBottom: 16 },
   renameInput: { fontSize: 20, fontWeight: '700', borderBottomWidth: 2, paddingVertical: 8 },
-  renameRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
+  renameRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
   renameBtn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: radii.pill, borderWidth: 1 },
 });

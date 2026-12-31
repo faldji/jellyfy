@@ -21,6 +21,7 @@ import { ShortcutsHelp, useWebShortcuts } from '@/components/web/Shortcuts';
 import { Sidebar } from '@/components/web/Sidebar';
 import { IconBtn, WebStyles } from '@/components/web/ui';
 import { useDesktopWeb } from '@/hooks/use-desktop-web';
+import { useT } from '@/i18n';
 import { closeOverlay } from '@/lib/navigation';
 import { useAuth } from '@/store/auth';
 import { useWebShell } from '@/store/web-shell';
@@ -70,17 +71,18 @@ function CompactShell() {
 
 function TopBar() {
   const c = useColors();
+  const t = useT();
   const router = useRouter();
   const openPalette = useWebShell((s) => s.setPaletteOpen);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, height: 60 }}>
-      <IconBtn name="chevron-back" label="Back (Alt+←)" size={18} box={32} onClick={() => router.canGoBack() && router.back()} style={{ background: c.surface }} />
-      <IconBtn name="chevron-forward" label="Forward (Alt+→)" size={18} box={32} onClick={() => window.history.forward()} style={{ background: c.surface }} />
+      <IconBtn name="chevron-back" label={t('player.web.back')} size={18} box={32} onClick={() => router.canGoBack() && router.back()} style={{ background: c.surface }} />
+      <IconBtn name="chevron-forward" label={t('player.web.forward')} size={18} box={32} onClick={() => window.history.forward()} style={{ background: c.surface }} />
       <Pressable
         onPress={() => openPalette(true)}
         accessibilityRole="search"
-        accessibilityLabel="Search"
-        {...({ title: 'Search (/ or Ctrl K)' } as object)}
+        accessibilityLabel={t('common.search')}
+        {...({ title: t('player.web.searchHint') } as object)}
         style={({ hovered }: { hovered?: boolean }) => ({
           flex: 1,
           maxWidth: 480,
@@ -94,11 +96,11 @@ function TopBar() {
           backgroundColor: hovered ? c.elevate : c.surface,
         })}>
         <Ionicons name="search" size={16} color={c.textSub} />
-        <Text style={{ flex: 1, color: c.textSub, fontSize: 14 }}>Search</Text>
+        <Text style={{ flex: 1, color: c.textSub, fontSize: 14 }} numberOfLines={1}>{t('common.search')}</Text>
         <Text style={{ color: c.textMuted, fontSize: 11 }}>/  ·  Ctrl K</Text>
       </Pressable>
       <View style={{ flex: 1 }} />
-      <IconBtn name="help-circle-outline" label="Keyboard shortcuts (?)" size={22} box={36} onClick={() => useWebShell.getState().setShortcutsOpen(true)} />
+      <IconBtn name="help-circle-outline" label={t('player.web.shortcuts')} size={22} box={36} onClick={() => useWebShell.getState().setShortcutsOpen(true)} />
       <UserAvatar onPress={() => router.navigate('/settings')} />
     </View>
   );

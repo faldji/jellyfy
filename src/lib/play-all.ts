@@ -3,11 +3,11 @@ import { isAudio } from '@/lib/media';
 
 /** Caps how many tracks a Play / Shuffle on a collection will queue. */
 export const PLAY_ALL_LIMITS = [
-  { key: 50, label: '50 tracks', hint: 'Short queues' },
-  { key: 100, label: '100 tracks', hint: 'Most albums and playlists' },
-  { key: 200, label: '200 tracks', hint: 'Long playlists' },
-  { key: 500, label: '500 tracks', hint: 'Large collections' },
-  { key: 0, label: 'No limit', hint: 'The whole collection' },
+  { key: 50, hint: 'settings.playAll.50' },
+  { key: 100, hint: 'settings.playAll.100' },
+  { key: 200, hint: 'settings.playAll.200' },
+  { key: 500, hint: 'settings.playAll.500' },
+  { key: 0, hint: 'settings.playAll.0' },
 ] as const;
 
 export type PlayAllLimit = (typeof PLAY_ALL_LIMITS)[number]['key'];

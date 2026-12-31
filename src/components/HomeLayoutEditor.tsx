@@ -6,6 +6,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 
 
 import { GlassSurface } from '@/components/GlassSurface';
 import { radii, spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { HOME_SECTION_META, useHomeLayout, type HomeSectionConfig } from '@/store/home';
 import { useColors } from '@/theme/useColors';
 
@@ -13,6 +14,7 @@ const ROW_H = 78;
 
 export function HomeLayoutEditor() {
   const c = useColors();
+  const t = useT();
   const layout = useHomeLayout((s) => s.layout);
   const move = useHomeLayout((s) => s.move);
   const setVisible = useHomeLayout((s) => s.setVisible);
@@ -22,7 +24,7 @@ export function HomeLayoutEditor() {
   return (
     <View>
       <Text style={[styles.blurb, { color: c.textMuted }]}>
-        Drag to reorder. Hide a section or change how many cards it shows.
+        {t('settings.homeEditor.blurb')}
       </Text>
       <GlassSurface style={[styles.list, { borderColor: c.hairline }]}>
         {layout.map((row, index) => (
@@ -38,7 +40,7 @@ export function HomeLayoutEditor() {
         ))}
       </GlassSurface>
       <Pressable onPress={resetLayout} style={styles.reset}>
-        <Text style={[styles.resetText, { color: c.textSub }]}>Reset Home layout</Text>
+        <Text style={[styles.resetText, { color: c.textSub }]}>{t('settings.homeEditor.reset')}</Text>
       </Pressable>
     </View>
   );
@@ -60,6 +62,7 @@ function EditorRow({
   onLimit: (id: HomeSectionConfig['id'], limit: number) => void;
 }) {
   const c = useColors();
+  const t = useT();
   const meta = HOME_SECTION_META[row.id];
   const dragY = useSharedValue(0);
   const dragging = useSharedValue(0);
@@ -101,23 +104,23 @@ function EditorRow({
         { borderBottomColor: c.hairline, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth },
       ]}>
       <GestureDetector gesture={gesture}>
-        <View style={styles.handle} accessibilityLabel="Drag to reorder">
+        <View style={styles.handle} accessibilityLabel={t('settings.homeEditor.drag')}>
           <Ionicons name="reorder-three" size={24} color={c.textMuted} />
         </View>
       </GestureDetector>
       <View style={styles.meta}>
         <Text style={[styles.name, { color: row.visible ? c.text : c.textMuted }]} numberOfLines={1}>
-          {meta.label}
+          {t(meta.label)}
         </Text>
-        <Text style={[styles.hint, { color: c.textMuted }]} numberOfLines={1}>
-          {meta.hint}
+        <Text style={[styles.hint, { color: c.textMuted }]} numberOfLines={2}>
+          {t(meta.hint)}
         </Text>
         <View style={styles.stepper}>
           <Pressable
             onPress={() => onLimit(row.id, row.limit - 1)}
             disabled={row.limit <= meta.min}
             style={[styles.step, { borderColor: c.hairline }]}
-            accessibilityLabel="Fewer items">
+            accessibilityLabel={t('settings.homeEditor.fewer')}>
             <Ionicons name="remove" size={16} color={row.limit <= meta.min ? c.textMuted : c.text} />
           </Pressable>
           <Text style={[styles.count, { color: c.text }]}>{row.limit}</Text>
@@ -125,7 +128,7 @@ function EditorRow({
             onPress={() => onLimit(row.id, row.limit + 1)}
             disabled={row.limit >= meta.max}
             style={[styles.step, { borderColor: c.hairline }]}
-            accessibilityLabel="More items">
+            accessibilityLabel={t('settings.homeEditor.more')}>
             <Ionicons name="add" size={16} color={row.limit >= meta.max ? c.textMuted : c.text} />
           </Pressable>
         </View>
@@ -133,7 +136,7 @@ function EditorRow({
       <Pressable
         onPress={() => onVisible(row.id, !row.visible)}
         accessibilityRole="button"
-        accessibilityLabel={row.visible ? 'Hide section' : 'Show section'}
+        accessibilityLabel={t(row.visible ? 'settings.homeEditor.hide' : 'settings.homeEditor.show')}
         style={styles.eye}>
         <Ionicons name={row.visible ? 'eye-outline' : 'eye-off-outline'} size={22} color={row.visible ? c.text : c.textMuted} />
       </Pressable>

@@ -6,6 +6,7 @@ import { createApi } from '@/api/jellyfin';
 import { isSrEnabled, srClientSessionId } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
 import { APP_NAME } from '@/constants/app';
+import { translate } from '@/i18n';
 import { secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
@@ -32,7 +33,7 @@ let generation = 0;
 const isMix = (contextId?: string | null) => Boolean(contextId && /^(radio|mix):/.test(contextId));
 const limit = () => resolvePlayAllLimit(useSettings.getState().playAllLimit);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const unreachable = (target: CastTarget) => `Can't reach ${target.label}. Choose This device to play here.`;
+const unreachable = (target: CastTarget) => translate('errors.cantReachPlayHere', { device: target.label });
 
 function begin(): number {
   useCast.getState().setSending(true);
@@ -72,7 +73,7 @@ async function resolveAndSend(
   try {
     tracks = await load();
   } catch {
-    finish(gen, 'Could not load that music.');
+    finish(gen, translate('errors.loadMusic'));
     return;
   }
   if (stale(gen, target)) return finish(gen);
@@ -88,7 +89,7 @@ async function send(
 ): Promise<void> {
   const session = getSession();
   let tracks = items.filter(isAudio);
-  if (!session || !tracks.length) return finish(gen, 'Nothing to play');
+  if (!session || !tracks.length) return finish(gen, translate('errors.nothingToPlay'));
 
   let device;
   try {
@@ -114,7 +115,7 @@ async function send(
     secondsToTicks(options.startPosition ?? 0),
     limit(),
   );
-  if (!query) return finish(gen, 'Nothing to play');
+  if (!query) return finish(gen, translate('errors.nothingToPlay'));
   const startId = query.itemIds[query.startIndex] as string;
   const contextId = options.contextId ?? null;
   const continueWithSr = options.continueWithSr ?? isMix(contextId);
@@ -137,7 +138,7 @@ async function send(
     return finish(gen, unreachable(target));
   }
   if (stale(gen, target)) return finish(gen);
-  if (!now) return finish(gen, `${target.label} didn't start playing. Check that it is still open.`);
+  if (!now) return finish(gen, translate('errors.didntStart', { device: target.label }));
 
   useCast.getState().update(now);
   useCast.getState().setTarget({ ...target, client: target.client ?? APP_NAME, queue: query.itemIds, handoff });
@@ -190,7 +191,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
   const nowId = playing?.id ?? snap.current?.id;
   const known = from.queue ?? snap.queue.map((item) => item.id);
   const all = listed.length ? takeBackIds(listed, from.queue, nowId) : known;
-  if (!all.length || !nowId) return finish(gen, 'Nothing to play');
+  if (!all.length || !nowId) return finish(gen, translate('errors.nothingToPlay'));
   const index = Math.max(0, all.findIndex((id) => sameId(id, nowId)));
   const window = windowAround(all, index, limit());
 
@@ -198,12 +199,12 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
   try {
     tracks = await tracksFor(window.ids, playing);
   } catch {
-    return finish(gen, 'Could not load that music.');
+    return finish(gen, translate('errors.loadMusic'));
   }
   const start = Math.max(0, tracks.findIndex((item) => sameId(item.id, nowId)));
   const position = ticksToSeconds(remote?.playState?.positionTicks);
   const query = playRequestForQueue(tracks.map((item) => item.id), start, secondsToTicks(position), limit());
-  if (!query) return finish(gen, 'Nothing to play');
+  if (!query) return finish(gen, translate('errors.nothingToPlay'));
   const startId = query.itemIds[query.startIndex] as string;
 
   const shuffle = remote?.playState?.playbackOrder ? isShuffled(remote) : snap.shuffle;
@@ -227,14 +228,14 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
   try {
     const ready = await fetchTarget(next.id);
     if (abandoned()) return finish(gen);
-    if (!ready) return finish(gen, `Can't reach ${next.label}.`);
+    if (!ready) return finish(gen, translate('errors.cantReach', { device: next.label }));
     await playOnTarget(session, next.id, next.client, query, handoff);
     now = await confirmPlaying(next.id, startId, abandoned);
   } catch {
-    return finish(gen, `Can't reach ${next.label}.`);
+    return finish(gen, translate('errors.cantReach', { device: next.label }));
   }
   if (abandoned()) return finish(gen);
-  if (!now) return finish(gen, `${next.label} didn't start playing. Check that it is still open.`);
+  if (!now) return finish(gen, translate('errors.didntStart', { device: next.label }));
 
   useCast.getState().begin({ ...next, queue: query.itemIds, handoff });
   useCast.getState().update(now);
@@ -249,7 +250,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
       continueWithSr: handoff.continueWithSr,
     });
   } finally {
-    finish(gen, `Playing on ${next.label}`);
+    finish(gen, translate('errors.playingOn', { device: next.label }));
   }
 }
 

@@ -6,6 +6,7 @@ import { CastPicker } from '@/components/web/CastPicker';
 import { IconBtn } from '@/components/web/ui';
 import { WebSlider } from '@/components/web/WebSlider';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { artistLine, formatDuration } from '@/lib/format';
 import { castControl, returnToThisDevice } from '@/playback/cast';
 import { canShuffle, extrapolatePosition, isShuffled, mirrorFromSession } from '@/playback/cast-state';
@@ -16,6 +17,7 @@ import { useColors } from '@/theme/useColors';
 /** Player bar while another device plays. Controls go to that device; nothing plays or reports here. */
 export function CastBar() {
   const c = useColors();
+  const t = useT();
   const target = useCast((s) => s.target);
   const remote = useCast((s) => s.remote);
   const fetchedAt = useCast((s) => s.fetchedAt);
@@ -47,8 +49,18 @@ export function CastBar() {
     padding: '2px 10px',
     fontSize: 11,
     fontWeight: 600,
-    flexShrink: 0,
+    display: 'block',
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap' as const,
   };
+  const device = target?.label ?? '';
+  const status = unreachable
+    ? t('errors.lostDevice', { device })
+    : t(sending ? 'web.cast.sendingTo' : 'web.cast.playingOn', { device });
+  const playLabel = t(mirror.paused ? 'common.play' : 'common.pause');
 
   return (
     <div
@@ -71,7 +83,7 @@ export function CastBar() {
         {item ? <CoverArt item={item} size={56} rounded="album" /> : null}
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {item?.name ?? 'Waiting for the device…'}
+            {item?.name ?? t('web.cast.waiting')}
           </div>
           <div style={{ fontSize: 12, marginTop: 2, color: c.textSub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {item ? artistLine(item) : ''}
@@ -79,20 +91,16 @@ export function CastBar() {
           <div
             role="status"
             style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, marginTop: 2, color: unreachable ? c.danger : c.accent, fontWeight: 600 }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {unreachable
-                ? `Lost connection to ${target?.label}`
-                : sending
-                  ? `Sending to ${target?.label}…`
-                  : `Playing on ${target?.label}`}
+            <span title={status} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {status}
             </span>
             {unreachable ? (
               <>
-                <button type="button" className="jf-btn" style={lostAction} onClick={() => void castControl.retry()}>
-                  Retry
+                <button type="button" className="jf-btn" style={lostAction} title={t('common.retry')} onClick={() => void castControl.retry()}>
+                  {t('common.retry')}
                 </button>
-                <button type="button" className="jf-btn" style={lostAction} onClick={() => void returnToThisDevice()}>
-                  This device
+                <button type="button" className="jf-btn" style={lostAction} title={t('common.thisDevice')} onClick={() => void returnToThisDevice()}>
+                  {t('common.thisDevice')}
                 </button>
               </>
             ) : null}
@@ -105,27 +113,27 @@ export function CastBar() {
           {canShuffle(remote) ? (
             <IconBtn
               name="shuffle"
-              label={shuffled ? 'Turn shuffle off' : 'Turn shuffle on'}
+              label={t(shuffled ? 'web.turnShuffleOff' : 'web.turnShuffleOn')}
               active={shuffled}
               onClick={() => void castControl.setShuffle(!shuffled)}
             />
           ) : null}
-          <IconBtn name="play-skip-back" label="Previous" box={36} size={22} onClick={() => void castControl.previous()} />
+          <IconBtn name="play-skip-back" label={t('common.previous')} box={36} size={22} onClick={() => void castControl.previous()} />
           <button
             type="button"
             className="jf-btn"
-            title={mirror.paused ? 'Play' : 'Pause'}
-            aria-label={mirror.paused ? 'Play' : 'Pause'}
+            title={playLabel}
+            aria-label={playLabel}
             onClick={() => void castControl.togglePlay()}
             style={{ width: 40, height: 40, background: c.text, margin: '0 4px' }}>
             <Ionicons name={mirror.paused ? 'play' : 'pause'} size={20} color={c.bg} style={mirror.paused ? { marginLeft: 2 } : undefined} />
           </button>
-          <IconBtn name="play-skip-forward" label="Next" box={36} size={22} onClick={() => void castControl.next()} />
+          <IconBtn name="play-skip-forward" label={t('common.next')} box={36} size={22} onClick={() => void castControl.next()} />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
           <span style={{ ...time, textAlign: 'right' }}>{formatDuration(position)}</span>
           <WebSlider
-            label="Seek"
+            label={t('web.seek')}
             value={position}
             max={mirror.duration}
             onChange={setScrub}
@@ -143,17 +151,17 @@ export function CastBar() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 }}>
-        <IconBtn name="list" label="Queue" active={queueOpen} onClick={toggleQueue} />
+        <IconBtn name="playlist-music" label={t('common.queue')} active={queueOpen} onClick={toggleQueue} />
         <CastPicker />
-        <IconBtn name="stop" label="Stop on the other device" onClick={() => void castControl.stop()} />
+        <IconBtn name="stop" label={t('web.cast.stop')} onClick={() => void castControl.stop()} />
         <IconBtn
           name={silent ? 'volume-mute' : 'volume-high'}
-          label={silent ? 'Unmute remote' : 'Mute remote'}
+          label={t(silent ? 'web.cast.unmute' : 'web.cast.mute')}
           onClick={() => void castControl.setMuted(!silent)}
         />
         <div style={{ width: 104, display: 'flex' }}>
           <WebSlider
-            label="Remote volume"
+            label={t('web.cast.volume')}
             value={level}
             max={1}
             onChange={setVol}

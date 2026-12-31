@@ -9,6 +9,7 @@ import { CoverActions } from '@/components/CoverActions';
 import { IconButton } from '@/components/IconButton';
 import { SpectrumBars } from '@/components/SpectrumBars';
 import { spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { albumTrackNumber } from '@/lib/album';
 import { artistLine, formatTicks } from '@/lib/format';
 import { webItemProps } from '@/lib/web-items';
@@ -31,6 +32,7 @@ type Props = {
 
 export function TrackRow({ item, index, showCover = true, subtitle, onPress, onCoverPlay, onMore }: Props) {
   const c = useColors();
+  const t = useT();
   const userId = useAuth((s) => s.session?.userId);
   const downloaded = useDownloads((s) => {
     const record = s.items[item.id];
@@ -47,6 +49,7 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
   const liked = Boolean(item.userData?.isFavorite);
   const line = subtitle ?? [artistLine(item), item.album].filter(Boolean).join(' • ');
   const number = !showCover ? albumTrackNumber(item, index) : null;
+  const rowLabel = downloaded ? t('shared.row.downloaded', { title: item.name ?? '' }) : item.name;
 
   return (
     <Pressable
@@ -60,7 +63,7 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
           onPress={onPress}
           style={styles.indexWrap}
           accessibilityRole="button"
-          accessibilityLabel={downloaded ? `${item.name}, downloaded` : item.name}>
+          accessibilityLabel={rowLabel}>
           {active && playing ? (
             <SpectrumBars playing color={c.accent} height={14} />
           ) : (
@@ -73,7 +76,7 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
           <Pressable
             onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={downloaded ? `${item.name}, downloaded` : item.name}>
+            accessibilityLabel={rowLabel}>
             <CoverArt item={item} size={48} rounded="square" />
           </Pressable>
           <CoverActions item={item} size={48} compact onPlay={onCoverPlay ?? onPress} />
@@ -83,7 +86,7 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
         onPress={onPress}
         style={({ pressed }) => [styles.main, pressed && { backgroundColor: c.surfaceHover }]}
         accessibilityRole="button"
-        accessibilityLabel={downloaded ? `${item.name}, downloaded` : item.name}>
+        accessibilityLabel={rowLabel}>
         <View style={styles.meta}>
           <Text style={[styles.title, { color: active ? c.accent : c.text }]} numberOfLines={1}>
             {item.name}
@@ -103,13 +106,13 @@ export function TrackRow({ item, index, showCover = true, subtitle, onPress, onC
           name={liked ? 'heart' : 'heart-outline'}
           size={18}
           color={liked ? c.accent : c.textSub}
-          accessibilityLabel={liked ? 'Unlike' : 'Like'}
+          accessibilityLabel={t(liked ? 'common.unlike' : 'common.like')}
           onPress={() => favorite.mutate({ item, favorite: !liked })}
         />
       </View>
       {onMore ? (
         <View style={web && !hover ? styles.hiddenAction : undefined}>
-          <IconButton name="ellipsis-horizontal" size={20} color={c.textSub} onPress={onMore} accessibilityLabel="More" />
+          <IconButton name="ellipsis-horizontal" size={20} color={c.textSub} onPress={onMore} accessibilityLabel={t('common.moreOptions')} />
         </View>
       ) : null}
     </Pressable>

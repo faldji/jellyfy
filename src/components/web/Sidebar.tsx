@@ -1,22 +1,21 @@
-import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { useRef, useState, type ComponentProps } from 'react';
+import { useRef, useState } from 'react';
 
 import { useAddToPlaylist, useItems } from '@/api/hooks';
 import { CoverArt } from '@/components/CoverArt';
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { IconBtn } from '@/components/web/ui';
+import { useT, type MessageKey } from '@/i18n';
 import { DRAG_ITEM_TYPE } from '@/lib/web-items';
 import { useUi } from '@/store/ui';
 import { SIDEBAR_RAIL, useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
-
-const NAV: { key: string; label: string; href: Href; on: IconName; off: IconName; match: (p: string) => boolean }[] = [
-  { key: 'home', label: 'Home', href: '/', on: 'home', off: 'home-outline', match: (p) => p === '/' || p === '' },
-  { key: 'search', label: 'Browse', href: '/search', on: 'compass', off: 'compass-outline', match: (p) => p.startsWith('/search') },
-  { key: 'library', label: 'Your Library', href: '/library', on: 'library', off: 'library-outline', match: (p) => p.startsWith('/library') },
-  { key: 'likes', label: 'Liked Songs', href: '/likes', on: 'heart', off: 'heart-outline', match: (p) => p.startsWith('/likes') },
+const NAV: { key: string; label: MessageKey; href: Href; on: GlyphName; off: GlyphName; match: (p: string) => boolean }[] = [
+  { key: 'home', label: 'common.home', href: '/', on: 'home', off: 'home-outline', match: (p) => p === '/' || p === '' },
+  { key: 'search', label: 'web.browse', href: '/search', on: 'compass', off: 'compass-outline', match: (p) => p.startsWith('/search') },
+  { key: 'library', label: 'common.library', href: '/library', on: 'library', off: 'library-outline', match: (p) => p.startsWith('/library') },
+  { key: 'likes', label: 'common.likedSongs', href: '/likes', on: 'heart', off: 'heart-outline', match: (p) => p.startsWith('/likes') },
 ];
 
 function NavRow({
@@ -26,7 +25,7 @@ function NavRow({
   collapsed,
   onPress,
 }: {
-  icon: IconName;
+  icon: GlyphName;
   label: string;
   active?: boolean;
   collapsed: boolean;
@@ -56,8 +55,8 @@ function NavRow({
         fontWeight: 600,
         fontFamily: 'inherit',
       }}>
-      <Ionicons name={icon} size={20} color={active ? c.text : c.textSub} />
-      {collapsed ? null : <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
+      <Glyph name={icon} size={20} color={active ? c.text : c.textSub} />
+      {collapsed ? null : <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
     </button>
   );
 }
@@ -115,6 +114,7 @@ function PlaylistRow({ id, name, item, collapsed, active }: { id: string; name: 
 
 export function Sidebar() {
   const c = useColors();
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const collapsed = useWebShell((s) => s.sidebarCollapsed);
@@ -136,7 +136,7 @@ export function Sidebar() {
     <div style={{ position: 'relative', width: outer, flexShrink: 0, display: 'flex', flexDirection: 'column', padding: '12px 8px', gap: 8, boxSizing: 'border-box', fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', padding: collapsed ? 0 : '0 8px', height: 36 }}>
         {collapsed ? null : <span style={{ color: c.text, fontSize: 20, fontWeight: 900, letterSpacing: -0.5 }}>Jellyfy</span>}
-        <IconBtn name={collapsed ? 'chevron-forward' : 'chevron-back'} label={collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'} box={32} onClick={toggle} />
+        <IconBtn name={collapsed ? 'chevron-forward' : 'chevron-back'} label={t('web.withShortcut', { label: t(collapsed ? 'web.sidebar.expand' : 'web.sidebar.collapse'), shortcut: '[' })} box={32} onClick={toggle} />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -146,7 +146,7 @@ export function Sidebar() {
             <NavRow
               key={n.key}
               icon={active ? n.on : n.off}
-              label={n.label}
+              label={t(n.label)}
               active={active}
               collapsed={collapsed}
               onPress={() => router.navigate(n.href)}
@@ -158,19 +158,19 @@ export function Sidebar() {
       <div style={{ height: 1, background: c.hairline, margin: '4px 6px' }} />
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', padding: collapsed ? 0 : '0 0 0 8px' }}>
-        {collapsed ? null : <span style={{ color: c.textMuted, fontSize: 12, fontWeight: 700, letterSpacing: 0.6 }}>PLAYLISTS</span>}
-        <IconBtn name="add" label="New playlist" box={32} onClick={openCreatePlaylist} />
+        {collapsed ? null : <span style={{ color: c.textMuted, fontSize: 12, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('common.playlists')}</span>}
+        <IconBtn name="add" label={t('common.newPlaylist')} box={32} onClick={openCreatePlaylist} />
       </div>
 
       <div className="jf-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {(playlists.data?.items ?? []).map((p) => (
-          <PlaylistRow key={p.id} id={p.id} name={p.name ?? 'Playlist'} item={p} collapsed={collapsed} active={pathname === `/playlist/${p.id}`} />
+          <PlaylistRow key={p.id} id={p.id} name={p.name ?? t('common.playlist')} item={p} collapsed={collapsed} active={pathname === `/playlist/${p.id}`} />
         ))}
       </div>
 
       <NavRow
         icon="settings-outline"
-        label="Settings"
+        label={t('common.settings')}
         active={pathname.startsWith('/settings')}
         collapsed={collapsed}
         onPress={() => router.navigate('/settings')}
@@ -179,7 +179,7 @@ export function Sidebar() {
       {collapsed ? null : (
         <div
           role="separator"
-          aria-label="Resize sidebar"
+          aria-label={t('web.sidebar.resize')}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = { x: e.clientX, w: width };

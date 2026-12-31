@@ -16,6 +16,7 @@ import Animated, {
 
 import { ProgressTrack } from "@/components/ProgressTrack";
 import { useSmoothProgress } from "@/hooks/use-smooth-progress";
+import { useT } from "@/i18n";
 import { hexAlpha } from "@/lib/color";
 import { formatDuration } from "@/lib/format";
 import { useColors } from "@/theme/useColors";
@@ -40,6 +41,7 @@ export function SeekBar({
   showTimes = true,
 }: Props) {
   const c = useColors();
+  const t = useT();
   const [width, setWidth] = useState(1);
   const [draggingJs, setDraggingJs] = useState(false);
   const dragging = useSharedValue(false);
@@ -114,7 +116,7 @@ export function SeekBar({
           style={[styles.hit, Platform.OS === "web" ? webNoTouch : null]}
           onLayout={onLayout}
           accessibilityRole="adjustable"
-          accessibilityLabel="Seek"
+          accessibilityLabel={t("shared.seek")}
         >
           <ProgressTrack
             progress={shown}

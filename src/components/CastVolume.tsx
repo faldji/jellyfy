@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LevelSlider } from '@/components/LevelSlider';
+import { useT } from '@/i18n';
 import { castControl } from '@/playback/cast';
 import { holdActive, type Hold } from '@/playback/cast-state';
 import { useColors } from '@/theme/useColors';
@@ -10,6 +11,7 @@ import { useColors } from '@/theme/useColors';
 /** Volume of the device being controlled. `volume` is null until it reports one. */
 export function CastVolume({ volume, muted }: { volume: number | null; muted: boolean }) {
   const c = useColors();
+  const t = useT();
   const [drag, setDrag] = useState<number | null>(null);
   const [hold, setHold] = useState<Hold | null>(null);
   const reported = muted ? 0 : volume;
@@ -24,7 +26,7 @@ export function CastVolume({ volume, muted }: { volume: number | null; muted: bo
           void castControl.setMuted(!silent);
         }}
         accessibilityRole="button"
-        accessibilityLabel={silent ? 'Unmute remote' : 'Mute remote'}
+        accessibilityLabel={t(silent ? 'shared.volume.deviceUnmute' : 'shared.volume.deviceMute')}
         hitSlop={8}
         style={styles.icon}>
         <Ionicons name={silent ? 'volume-mute' : 'volume-high'} size={20} color={c.accent} />
@@ -32,7 +34,7 @@ export function CastVolume({ volume, muted }: { volume: number | null; muted: bo
       <View style={styles.slider}>
         <LevelSlider
           value={shown}
-          accessibilityLabel="Remote volume"
+          accessibilityLabel={t('shared.volume.deviceLabel')}
           onChange={setDrag}
           onCommit={(value) => {
             setDrag(null);

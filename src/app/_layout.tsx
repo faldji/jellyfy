@@ -6,10 +6,12 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { queryClient } from '@/api/query';
 import { ToastHost } from '@/components/ToastHost';
+import { refreshSystemLocales, useLanguage } from '@/i18n';
 import { PlaybackHost } from '@/playback/PlaybackHost';
 import { useAuth } from '@/store/auth';
 import { useColors } from '@/theme/useColors';
@@ -20,7 +22,19 @@ export default function RootLayout() {
   const hydrate = useAuth((s) => s.hydrate);
   const hydrated = useAuth((s) => s.hydrated);
   const c = useColors();
+  const language = useLanguage();
 
+  useEffect(() => {
+    // Web only: screen readers and CJK font selection follow the page language.
+    if (typeof document !== 'undefined') document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshSystemLocales();
+    });
+    return () => sub.remove();
+  }, []);
   const navTheme = useMemo(() => {
     const base = c.isDark ? DarkTheme : DefaultTheme;
     return {

@@ -1,14 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import type { ComponentProps } from 'react';
 import { Pressable, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { useColors } from '@/theme/useColors';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
-
 type Props = {
-  name: IconName;
+  name: GlyphName;
   size?: number;
   color?: string;
   onPress?: () => void;
@@ -41,7 +38,7 @@ export function IconButton({
       }}
       hitSlop={hitSlop}
       style={({ pressed }) => [{ opacity: disabled ? 0.35 : pressed ? 0.55 : 1 }, style]}>
-      <Ionicons name={name} size={size} color={iconColor} />
+      <Glyph name={name} size={size} color={iconColor} />
     </Pressable>
   );
 }

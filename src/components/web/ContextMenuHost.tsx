@@ -1,6 +1,7 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { useTrackActions } from '@/components/useTrackActions';
 import { DRAG_ITEM_TYPE, registeredItem } from '@/lib/web-items';
 import { useColors } from '@/theme/useColors';
@@ -79,7 +80,7 @@ export function ContextMenuHost() {
     setMenu(null);
     close();
   };
-  const W = 232;
+  const W = 264;
   const H = actions.actions.length * 36 + 48;
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(menu.y, window.innerHeight - H - 8));
@@ -115,6 +116,7 @@ export function ContextMenuHost() {
           <MenuRow
             key={a.key}
             label={a.label}
+            icon={a.key === 'queue' ? 'playlist-music' : undefined}
             disabled={a.disabled}
             destructive={a.destructive}
             onPick={() => {
@@ -130,11 +132,13 @@ export function ContextMenuHost() {
 
 function MenuRow({
   label,
+  icon,
   onPick,
   disabled,
   destructive,
 }: {
   label: string;
+  icon?: GlyphName;
   onPick: () => void;
   disabled?: boolean;
   destructive?: boolean;
@@ -148,14 +152,19 @@ function MenuRow({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={() => !disabled && onPick()}
+      title={label}
       style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
         padding: '8px 10px',
         borderRadius: 6,
         cursor: disabled ? 'default' : 'pointer',
         background: hover && !disabled ? c.elevate : 'transparent',
         color: disabled ? c.textMuted : destructive ? c.danger : c.text,
       }}>
-      {label}
+      <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      {icon ? <Glyph name={icon} size={16} color={disabled ? c.textMuted : c.textSub} /> : null}
     </div>
   );
 }

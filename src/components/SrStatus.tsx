@@ -4,21 +4,23 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSrHealth } from '@/api/hooks';
 import { selectSrEnabled } from '@/api/sr';
 import { spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { useSettings } from '@/store/settings';
 import { useColors } from '@/theme/useColors';
 
 /** Whether the recommendation service answers. */
 export function SrStatus() {
   const c = useColors();
+  const t = useT();
   const srOn = useSettings(selectSrEnabled);
   const health = useSrHealth();
   if (!srOn) return null;
 
   const state = health.isLoading
-    ? { label: 'Checking…', color: c.textMuted }
+    ? { label: t('settings.sr.checking'), color: c.textMuted }
     : health.isError
-      ? { label: "Can't reach the recommendation service", color: c.danger }
-      : { label: 'Connected', color: c.accent };
+      ? { label: t('settings.sr.unreachable'), color: c.danger }
+      : { label: t('settings.sr.connected'), color: c.accent };
 
   return (
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.hairline }]}>

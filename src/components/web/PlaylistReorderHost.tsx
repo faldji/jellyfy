@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { jellyfinFetch } from '@/api/client';
 import { useItem, usePlaylistTrackPages } from '@/api/hooks';
 import { invalidateLibraryQueries } from '@/api/query-keys';
+import { translate } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
@@ -78,7 +79,10 @@ function Reorder({ id }: { id: string }) {
       e.preventDefault();
       jellyfinFetch(s.serverUrl, `/Playlists/${id}/Items/${entry}/Move/${to}`, { auth: s, method: 'POST' })
         .then(() => invalidateLibraryQueries(client))
-        .catch((error: Error) => toast(error.message));
+        .catch((error: unknown) => {
+          console.warn('Playlist reorder failed', error);
+          toast(translate('web.reorderFailed'));
+        });
     };
     const onEnd = () => {
       drag.current = null;

@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { radii, spacing } from '@/constants/theme';
+import { useT, type MessageKey } from '@/i18n';
 import { normalizeServerUrl } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
@@ -25,6 +26,7 @@ import { useColors } from '@/theme/useColors';
 
 export default function LoginScreen() {
   const c = useColors();
+  const t = useT();
   const session = useAuth((s) => s.session);
   const connect = useAuth((s) => s.connect);
   const login = useAuth((s) => s.login);
@@ -45,7 +47,7 @@ export default function LoginScreen() {
   const [showSr, setShowSr] = useState(savedSrEnabled || Boolean(savedSrUrl));
   const [serverName, setServerName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const formTop = useRef(0);
@@ -92,24 +94,21 @@ export default function LoginScreen() {
     }
   };
 
-  const loginErrorMessage = (err: unknown, serverUrl: string) => {
+  const loginErrorKey = (err: unknown): MessageKey => {
     if (err instanceof ApiError || (err && typeof err === 'object' && 'status' in err && typeof (err as ApiError).status === 'number')) {
-      const status = (err as ApiError).status;
-      if (status === 401) return 'Wrong username or password.';
-      return `Could not sign in (${status}) at ${serverUrl}.`;
+      return (err as ApiError).status === 401 ? 'login.wrongCredentials' : 'errors.signIn';
     }
     if (err instanceof Error && err.message.includes('access token')) {
-      return 'This address did not look like a Jellyfin server.';
+      return 'login.notJellyfin';
     }
-    const detail = err instanceof Error && err.message ? err.message : 'network error';
-    return `Could not reach ${serverUrl}. ${detail}`;
+    return 'errors.unreachableServer';
   };
 
   const onConnect = async () => {
     setError(null);
     const url = normalizeServerUrl(server);
     if (!url) {
-      setError('Enter your Jellyfin server address.');
+      setError('errors.serverAddressEmpty');
       return;
     }
     setBusy(true);
@@ -119,11 +118,8 @@ export default function LoginScreen() {
       setServerName(info.serverName);
       rememberLogin(url, username.trim());
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? `Could not reach server (${err.status}). Check the URL and that the server allows this device.`
-          : 'Could not reach the server. Include http:// or https:// if needed.'
-      );
+      console.warn('Could not reach server', err);
+      setError('errors.unreachableServer');
     } finally {
       setBusy(false);
     }
@@ -133,11 +129,11 @@ export default function LoginScreen() {
     setError(null);
     const serverUrl = normalizeServerUrl(server);
     if (!serverUrl) {
-      setError('Enter your Jellyfin server address.');
+      setError('errors.serverAddressEmpty');
       return;
     }
     if (!username.trim() || !password) {
-      setError('Enter your username and password.');
+      setError('login.missingCredentials');
       return;
     }
     setBusy(true);
@@ -145,7 +141,8 @@ export default function LoginScreen() {
       await login({ serverUrl, username: username.trim(), password });
       rememberLogin(serverUrl, username.trim());
     } catch (err) {
-      setError(loginErrorMessage(err, serverUrl));
+      console.warn('Sign-in failed', err);
+      setError(loginErrorKey(err));
       setBusy(false);
       return;
     }
@@ -170,7 +167,7 @@ export default function LoginScreen() {
               accessibilityIgnoresInvertColors
             />
             <Text style={[styles.mark, { color: c.text }]}>Jellyfy</Text>
-            <Text style={[styles.tag, { color: c.textSub }]}>Music from your Jellyfin server</Text>
+            <Text style={[styles.tag, { color: c.textSub }]}>{t('login.tagline')}</Text>
           </View>
 
           <View
@@ -178,7 +175,7 @@ export default function LoginScreen() {
             onLayout={(event) => {
               formTop.current = event.nativeEvent.layout.y;
             }}>
-            <Text style={[styles.label, { color: c.text }]}>Server</Text>
+            <Text style={[styles.label, { color: c.text }]}>{t('login.server')}</Text>
             <TextInput
               value={server}
               onChangeText={setServer}
@@ -200,14 +197,14 @@ export default function LoginScreen() {
             />
 
             {serverName ? (
-              <Text style={[styles.serverOk, { color: c.accent }]}>Connected to {serverName}</Text>
+              <Text style={[styles.serverOk, { color: c.accent }]}>{t('login.connected', { server: serverName })}</Text>
             ) : (
               <Pressable style={[styles.secondary, { borderColor: c.textMuted }]} onPress={() => void onConnect()} disabled={busy}>
-                {busy && !serverName ? <ActivityIndicator color={c.text} /> : <Text style={[styles.secondaryText, { color: c.text }]}>Find server</Text>}
+                {busy && !serverName ? <ActivityIndicator color={c.text} /> : <Text style={[styles.secondaryText, { color: c.text }]}>{t('login.findServer')}</Text>}
               </Pressable>
             )}
 
-            <Text style={[styles.label, { color: c.text }]}>Username</Text>
+            <Text style={[styles.label, { color: c.text }]}>{t('login.username')}</Text>
             <TextInput
               value={username}
               onChangeText={setUsername}
@@ -216,7 +213,7 @@ export default function LoginScreen() {
               autoComplete="username"
               textContentType="username"
               importantForAutofill="yes"
-              placeholder="Username"
+              placeholder={t('login.username')}
               placeholderTextColor={c.textMuted}
               style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
               editable={!busy}
@@ -226,7 +223,7 @@ export default function LoginScreen() {
               }}
             />
 
-            <Text style={[styles.label, { color: c.text }]}>Password</Text>
+            <Text style={[styles.label, { color: c.text }]}>{t('login.password')}</Text>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -236,7 +233,7 @@ export default function LoginScreen() {
               textContentType="password"
               importantForAutofill="yes"
               secureTextEntry
-              placeholder="Password"
+              placeholder={t('login.password')}
               placeholderTextColor={c.textMuted}
               style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
               editable={!busy}
@@ -247,19 +244,19 @@ export default function LoginScreen() {
               onSubmitEditing={() => void onLogin()}
             />
 
-            {error ? <Text style={[styles.error, { color: c.danger }]}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: c.danger }]}>{t(error)}</Text> : null}
 
             <Pressable style={[styles.primary, { backgroundColor: c.accent }]} onPress={() => void onLogin()} disabled={busy}>
               {busy ? (
                 <ActivityIndicator color={c.onAccent} />
               ) : (
-                <Text style={[styles.primaryText, { color: c.onAccent }]}>Log in</Text>
+                <Text style={[styles.primaryText, { color: c.onAccent }]}>{t('login.submit')}</Text>
               )}
             </Pressable>
 
             <Pressable onPress={() => setShowSr((value) => !value)} style={styles.srDisclosure} disabled={busy}>
               <Text style={[styles.srDisclosureText, { color: c.textSub }]}>
-                {showSr ? 'Hide Smart Recommendations' : 'Optional: Smart Recommendations'}
+                {showSr ? t('login.srHide') : t('login.srShow')}
               </Text>
             </Pressable>
 
@@ -276,6 +273,7 @@ export default function LoginScreen() {
                   inputMode="url"
                   keyboardType="url"
                   placeholder="https://sr.example.com"
+                  accessibilityLabel={t('login.srAddress')}
                   placeholderTextColor={c.textMuted}
                   style={[styles.input, { backgroundColor: c.elevate, color: c.text }]}
                   editable={!busy}
@@ -296,11 +294,9 @@ export default function LoginScreen() {
                       { borderColor: srOn ? c.accent : c.textMuted, backgroundColor: srOn ? c.accent : 'transparent' },
                     ]}
                   />
-                  <Text style={[styles.srToggleText, { color: c.text }]}>Use Smart Recommendations</Text>
+                  <Text style={[styles.srToggleText, { color: c.text }]}>{t('login.srUse')}</Text>
                 </Pressable>
-                <Text style={[styles.srHint, { color: c.textMuted }]}>
-                  Separate service from Jellyfin. You can also set this later in Settings. Leave empty to use Jellyfin only.
-                </Text>
+                <Text style={[styles.srHint, { color: c.textMuted }]}>{t('login.srHint')}</Text>
               </>
             ) : null}
           </View>
@@ -318,7 +314,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', marginBottom: 32, gap: 8 },
   logo: { width: 88, height: 88, borderRadius: 22, marginBottom: 8 },
   mark: { fontSize: 48, fontWeight: '900', letterSpacing: -1.5 },
-  tag: { fontSize: 16 },
+  tag: { fontSize: 16, textAlign: 'center' },
   form: { gap: 10 },
   label: { fontWeight: '700', marginTop: 8 },
   input: {
@@ -333,20 +329,20 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     marginTop: 16,
   },
-  primaryText: { fontWeight: '900', fontSize: 16 },
+  primaryText: { fontWeight: '900', fontSize: 16, textAlign: 'center', paddingHorizontal: 16 },
   secondary: {
     borderWidth: 1,
     borderRadius: radii.pill,
     alignItems: 'center',
     paddingVertical: 12,
   },
-  secondaryText: { fontWeight: '800' },
+  secondaryText: { fontWeight: '800', textAlign: 'center', paddingHorizontal: 16 },
   serverOk: { fontWeight: '700' },
   error: { marginTop: 8, lineHeight: 18 },
   srDisclosure: { alignItems: 'center', paddingVertical: 14 },
-  srDisclosureText: { fontWeight: '700', fontSize: 13 },
+  srDisclosureText: { fontWeight: '700', fontSize: 13, textAlign: 'center' },
   srToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  srToggleText: { fontWeight: '700', fontSize: 15 },
+  srToggleText: { fontWeight: '700', fontSize: 15, flexShrink: 1 },
   srHint: { fontSize: 12, lineHeight: 16 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2 },
 });

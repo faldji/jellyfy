@@ -1,3 +1,4 @@
+import { useT } from '@/i18n';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
 
@@ -7,6 +8,7 @@ import { WebSlider } from '@/components/web/WebSlider';
 /** Mute toggle with a slider that expands on hover/focus. Wheel adjusts by 5%; level persists. */
 export function VolumeControl({ expandWidth = 104 }: { expandWidth?: number }) {
   const c = useColors();
+  const t = useT();
   const volume = useWebShell((s) => s.volume);
   const muted = useWebShell((s) => s.muted);
   const setLevel = useWebShell((s) => s.setVolumeLevel);
@@ -17,7 +19,7 @@ export function VolumeControl({ expandWidth = 104 }: { expandWidth?: number }) {
   return (
     <div
       className="jf-vol"
-      title={`Volume ${Math.round(level * 100)}%`}
+      title={t('web.volumePercent', { percent: Math.round(level * 100) })}
       onWheel={(e) => setLevel((muted ? 0 : volume) + (e.deltaY < 0 ? 0.05 : -0.05))}
       onKeyDown={(e) => {
         if (e.key === 'ArrowUp') {
@@ -33,11 +35,11 @@ export function VolumeControl({ expandWidth = 104 }: { expandWidth?: number }) {
       style={{ display: 'flex', alignItems: 'center' }}>
       <style>{`.jf-vol-slider{width:0;opacity:0;overflow:hidden;transition:width .18s ease,opacity .18s ease;display:flex;align-items:center}
 .jf-vol:hover .jf-vol-slider,.jf-vol:focus-within .jf-vol-slider,.jf-vol-slider.drag{width:${expandWidth}px;opacity:1;margin:0 8px 0 2px}`}</style>
-      <IconBtn name={icon} label={muted ? 'Unmute (M)' : 'Mute (M)'} onClick={toggleMute} />
+      <IconBtn name={icon} label={t('web.withShortcut', { label: t(muted ? 'web.unmute' : 'web.mute'), shortcut: 'M' })} onClick={toggleMute} />
       <div className="jf-vol-slider" style={{ height: 36 }}>
         <div style={{ width: expandWidth, display: 'flex' }}>
           <WebSlider
-            label="Volume"
+            label={t('web.volume')}
             value={level}
             max={1}
             onChange={setLevel}

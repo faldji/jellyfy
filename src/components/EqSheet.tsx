@@ -7,12 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '@/components/IconButton';
 import { spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
+import { useT, type MessageKey } from '@/i18n';
 import {
   EQ_FREQUENCIES,
   EQ_GAIN_MAX,
   EQ_GAIN_MIN,
   EQ_PRESETS,
-  EQ_PRESET_LABELS,
   bandsForPreset,
   clampGain,
   formatEqFrequency,
@@ -27,6 +27,15 @@ import { useColors } from '@/theme/useColors';
 
 const NAMED = Object.keys(EQ_PRESETS) as NamedEqPreset[];
 const TRACK = 132;
+const PRESET_KEYS: Record<EqPresetId, MessageKey> = {
+  flat: 'shared.eq.flat',
+  bass: 'shared.eq.bass',
+  treble: 'shared.eq.treble',
+  vocal: 'shared.eq.vocal',
+  rock: 'shared.eq.rock',
+  classical: 'shared.eq.classical',
+  custom: 'shared.eq.custom',
+};
 
 type Props = {
   open: boolean;
@@ -47,6 +56,7 @@ function BandFader({
   onCommit: (gain: number) => void;
 }) {
   const c = useColors();
+  const t = useT();
   const heightRef = useRef(TRACK);
   const onChangeRef = useRef(onChange);
   const onCommitRef = useRef(onCommit);
@@ -98,7 +108,7 @@ function BandFader({
           style={[styles.faderHit, Platform.OS === 'web' ? webNoTouch : null]}
           onLayout={onLayout}
           accessibilityRole="adjustable"
-          accessibilityLabel={`${formatEqFrequency(hz)} hertz`}
+          accessibilityLabel={t('shared.eq.band', { frequency: formatEqFrequency(hz) })}
           accessibilityValue={{ min: EQ_GAIN_MIN, max: EQ_GAIN_MAX, now: clampGain(value) }}
           accessibilityState={{ disabled }}>
           <View style={[styles.faderTrack, { backgroundColor: c.hairline }]} />
@@ -119,6 +129,7 @@ function BandFader({
 
 export function EqSheet({ open, onClose }: Props) {
   const c = useColors();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const supported = playbackEqSupported(Platform.OS);
   const enabled = useSettings((state) => state.eqEnabled);
@@ -127,7 +138,7 @@ export function EqSheet({ open, onClose }: Props) {
   const [draft, setDraft] = useState<number[] | null>(null);
   const bands = draft ?? savedBands;
   const shownPreset: EqPresetId = draft ? 'custom' : preset;
-  const presetLabel = EQ_PRESET_LABELS[shownPreset];
+  const presetLabel = t(PRESET_KEYS[shownPreset]);
   const hearing = supported && (enabled || draft != null);
   const { gesture, style, backdropStyle, dismiss } = useSwipeDownClose(onClose, { active: open, animateIn: true });
 
@@ -182,28 +193,28 @@ export function EqSheet({ open, onClose }: Props) {
               <View>
                 <SheetGrabber color={c.textMuted} />
                 <View style={styles.nav}>
-                  <IconButton name="chevron-down" accessibilityLabel="Close equalizer" onPress={dismiss} />
-                  <Text style={[styles.title, { color: c.text }]}>Equalizer</Text>
+                  <IconButton name="chevron-down" accessibilityLabel={t('shared.eq.close')} onPress={dismiss} />
+                  <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
+                    {t('shared.eq.title')}
+                  </Text>
                   <View style={{ width: 24 }} />
                 </View>
               </View>
             </GestureDetector>
             <Text style={[styles.note, { color: c.textSub }]}>
-              {supported
-                ? 'Boost or cut each band by up to 12 dB. This is playback tone, not the phone volume buttons.'
-                : 'This iPhone player has volume only. An equalizer needs the Android or browser player.'}
+              {t(supported ? 'shared.eq.note' : 'shared.eq.unsupported')}
             </Text>
             <View style={styles.toggleRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: c.text }]}>Equalizer</Text>
-                <Text style={[styles.hint, { color: c.textMuted }]}>{hearing ? presetLabel : 'Off'}</Text>
+                <Text style={[styles.rowTitle, { color: c.text }]}>{t('shared.eq.title')}</Text>
+                <Text style={[styles.hint, { color: c.textMuted }]}>{hearing ? presetLabel : t('shared.eq.off')}</Text>
               </View>
               <Pressable
                 disabled={!supported}
                 onPress={toggle}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: hearing, disabled: !supported }}
-                accessibilityLabel="Equalizer"
+                accessibilityLabel={t('shared.eq.title')}
                 style={[
                   styles.toggle,
                   {
@@ -213,7 +224,7 @@ export function EqSheet({ open, onClose }: Props) {
                   },
                 ]}>
                 <Text style={[styles.toggleText, { color: hearing ? c.onAccent : c.text }]}>
-                  {hearing ? 'On' : 'Off'}
+                  {t(hearing ? 'shared.eq.on' : 'shared.eq.off')}
                 </Text>
               </Pressable>
             </View>
@@ -231,7 +242,7 @@ export function EqSheet({ open, onClose }: Props) {
                     onPress={() => selectPreset(id)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active, disabled: !supported }}
-                    accessibilityLabel={EQ_PRESET_LABELS[id]}
+                    accessibilityLabel={t(PRESET_KEYS[id])}
                     style={[
                       styles.chip,
                       {
@@ -240,14 +251,14 @@ export function EqSheet({ open, onClose }: Props) {
                         opacity: supported ? 1 : 0.45,
                       },
                     ]}>
-                    <Text style={[styles.chipText, { color: active ? c.onAccent : c.text }]}>{EQ_PRESET_LABELS[id]}</Text>
+                    <Text style={[styles.chipText, { color: active ? c.onAccent : c.text }]}>{t(PRESET_KEYS[id])}</Text>
                   </Pressable>
                 );
               })}
               {shownPreset === 'custom' ? (
                 <View style={[styles.chip, { borderColor: hearing ? c.accent : c.hairline }]}>
                   <Text style={[styles.chipText, { color: hearing ? c.accent : c.textSub }]}>
-                    {EQ_PRESET_LABELS.custom}
+                    {t(PRESET_KEYS.custom)}
                   </Text>
                 </View>
               ) : null}
@@ -282,7 +293,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
   },
-  title: { fontSize: 16, fontWeight: '800' },
+  title: { fontSize: 16, fontWeight: '800', flexShrink: 1, textAlign: 'center' },
   note: { fontSize: 13, lineHeight: 18, paddingHorizontal: spacing.xl, marginTop: 8 },
   toggleRow: {
     flexDirection: 'row',

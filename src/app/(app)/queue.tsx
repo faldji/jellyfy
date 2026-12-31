@@ -11,6 +11,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
 import { useCastMirror } from '@/hooks/use-cast-mirror';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
+import { useT } from '@/i18n';
 import { closeOverlay } from '@/lib/navigation';
 import type { BaseItem } from '@/api/types';
 import { usePlayer } from '@/store/player';
@@ -21,6 +22,7 @@ export default function QueueScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const localQueue = usePlayer((s) => s.queue);
   const localIndex = usePlayer((s) => s.index);
   const localCurrent = usePlayer((s) => s.current);
@@ -49,8 +51,8 @@ export default function QueueScreen() {
         <View>
           <SheetGrabber color={c.textMuted} />
           <View style={styles.nav}>
-            <IconButton name="chevron-down" accessibilityLabel="Close" onPress={dismiss} />
-            <Text style={[styles.title, { color: c.text }]}>Queue</Text>
+            <IconButton name="chevron-down" accessibilityLabel={t('common.close')} onPress={dismiss} />
+            <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{t('common.queue')}</Text>
             <View style={{ width: 24 }} />
           </View>
         </View>
@@ -61,16 +63,16 @@ export default function QueueScreen() {
         keyboardShouldPersistTaps="handled">
         {!current ? (
           <EmptyState
-            title="Nothing in the queue"
-            subtitle="Play an album, playlist, or song and it will show up here."
+            title={t('player.queueEmptyTitle')}
+            subtitle={t('player.queueEmptyHint')}
           />
         ) : (
           <>
             <Text style={[styles.label, { color: playing ? c.accent : c.text }]}>
-              Now playing{playing ? '' : ' (paused)'}
+              {playing ? t('player.nowPlaying') : t('player.nowPlayingPaused')}
             </Text>
             <TrackRow item={current} onPress={() => void skipTo(index)} />
-            <Text style={[styles.label, { color: c.text }]}>Next up</Text>
+            <Text style={[styles.label, { color: c.text }]}>{t('common.queue')}</Text>
             {nextUp.map((item, i) => {
               const realIndex = index + 1 + i;
               return (
@@ -83,7 +85,7 @@ export default function QueueScreen() {
                       name="ellipsis-horizontal"
                       size={20}
                       color={c.textSub}
-                      accessibilityLabel="Queue item options"
+                      accessibilityLabel={t('player.songOptions', { song: item.name ?? '' })}
                       onPress={() => setMenu({ item, realIndex })}
                     />
                   )}
@@ -91,7 +93,7 @@ export default function QueueScreen() {
               );
             })}
             {nextUp.length === 0 ? (
-              <Text style={[styles.empty, { color: c.textSub }]}>The queue ends here.</Text>
+              <Text style={[styles.empty, { color: c.textSub }]}>{t('player.queueEnd')}</Text>
             ) : null}
           </>
         )}
@@ -106,17 +108,17 @@ export default function QueueScreen() {
             ? [
                 {
                   key: 'up',
-                  label: 'Move up',
+                  label: t('player.moveUp'),
                   disabled: menu.realIndex <= index + 1,
                   onPress: () => move(menu.realIndex, menu.realIndex - 1),
                 },
                 {
                   key: 'down',
-                  label: 'Move down',
+                  label: t('player.moveDown'),
                   disabled: menu.realIndex >= queue.length - 1,
                   onPress: () => move(menu.realIndex, menu.realIndex + 1),
                 },
-                { key: 'remove', label: 'Remove from queue', destructive: true, onPress: () => removeAt(menu.realIndex) },
+                { key: 'remove', label: t('player.removeFromQueue'), destructive: true, onPress: () => removeAt(menu.realIndex) },
               ]
             : []
         }
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: 8,
   },
-  title: { fontWeight: '800', fontSize: 16 },
+  title: { fontWeight: '800', fontSize: 16, flexShrink: 1, textAlign: 'center' },
   label: {
     fontWeight: '800',
     fontSize: 18,

@@ -20,16 +20,6 @@ export const EQ_PRESETS: Record<NamedEqPreset, readonly number[]> = {
   classical: [3, 2, 1, 0, 0, 0, 0, 1, 2, 3],
 };
 
-export const EQ_PRESET_LABELS: Record<EqPresetId, string> = {
-  flat: 'Flat',
-  bass: 'Bass',
-  treble: 'Treble',
-  vocal: 'Vocal',
-  rock: 'Rock',
-  classical: 'Classical',
-  custom: 'Custom',
-};
-
 export type PlaybackTone = {
   enabled: boolean;
   bands: number[];

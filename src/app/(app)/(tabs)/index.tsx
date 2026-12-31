@@ -19,6 +19,7 @@ import { CARD_SIZE, radii, spacing } from '@/constants/theme';
 import { albumsFromAudio, artistsFromAudio, mergeItemsById } from '@/lib/derive-media';
 import { normId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
+import { useT, type MessageKey } from '@/i18n';
 import { greetingForNow } from '@/lib/format';
 import { hrefForItem } from '@/lib/navigation';
 import { canSeeAll, takeRail } from '@/lib/rail';
@@ -36,6 +37,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const c = useColors();
+  const t = useT();
   const [filter, setFilter] = useState<HomeFilter>('all');
   const parentId = useMusicParent();
   const recents = useRecents((s) => s.items);
@@ -185,11 +187,11 @@ export default function HomeScreen() {
     recommended.isRefetching;
   const loadingHero = likedSongs.isLoading || likedAlbums.isLoading;
 
-  const chips: { key: HomeFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'albums', label: 'Albums' },
-    { key: 'artists', label: 'Artists' },
-    { key: 'playlists', label: 'Playlists' },
+  const chips: { key: HomeFilter; label: MessageKey }[] = [
+    { key: 'all', label: 'home.filterAll' },
+    { key: 'albums', label: 'common.albums' },
+    { key: 'artists', label: 'common.artists' },
+    { key: 'playlists', label: 'common.playlists' },
   ];
 
   const loadFailed = likedSongs.isError && likedAlbums.isError && latestAlbums.isError;
@@ -244,22 +246,22 @@ export default function HomeScreen() {
               ]}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}>
-              <Text style={[styles.filterText, { color: on ? c.onAccent : c.text }]}>{chip.label}</Text>
+              <Text style={[styles.filterText, { color: on ? c.onAccent : c.text }]}>{t(chip.label)}</Text>
             </Pressable>
           );
         })}
       </ScrollView>
 
       {filter === 'all' ? (
-        <Text style={[styles.hello, { color: c.text }]}>{greetingForNow()}</Text>
+        <Text style={[styles.hello, { color: c.text }]}>{t(greetingForNow())}</Text>
       ) : null}
 
       {loadFailed ? (
         <EmptyState
           icon="cloud-offline-outline"
-          title="Couldn’t reach your server"
-          subtitle="Check your connection, then try again."
-          actionLabel="Try again"
+          title={t('home.unreachableTitle')}
+          subtitle={t('home.unreachableHint')}
+          actionLabel={t('common.retry')}
           onAction={() => {
             void likedSongs.refetch();
             void likedAlbums.refetch();
@@ -269,7 +271,7 @@ export default function HomeScreen() {
       ) : null}
 
       {showEmpty ? (
-        <EmptyState icon="musical-notes-outline" title="Nothing to show yet" subtitle="Add music on your Jellyfin server, then pull to refresh." />
+        <EmptyState icon="musical-notes-outline" title={t('home.emptyTitle')} subtitle={t('home.emptyHint')} />
       ) : null}
 
       {loadingHero ? (
@@ -312,7 +314,7 @@ export default function HomeScreen() {
           if (!shown.length) return null;
           return (
             <View key={section.id} onLayout={(event) => setRecY(event.nativeEvent.layout.y)}>
-              <Section title={HOME_SECTION_META.recommendedForYou.label}>
+              <Section title={t(HOME_SECTION_META.recommendedForYou.label)}>
                 {rail(shown, 148, recOnScreen ? reportRecommended : undefined)}
               </Section>
             </View>
@@ -325,7 +327,7 @@ export default function HomeScreen() {
           return (
             <Section
               key={section.id}
-              title={HOME_SECTION_META.albumsYouLike.label}
+              title={t(HOME_SECTION_META.albumsYouLike.label)}
               onSeeAll={
                 canSeeAll(likedAlbumList.length, shown.length) ? () => openLibrary('albums', true) : undefined
               }>
@@ -341,7 +343,7 @@ export default function HomeScreen() {
           return (
             <Section
               key={section.id}
-              title={HOME_SECTION_META.recentlyAdded.label}
+              title={t(HOME_SECTION_META.recentlyAdded.label)}
               onSeeAll={canSeeAll(all.length, shown.length) ? () => openLibrary('albums') : undefined}>
               {rail(shown, 168)}
             </Section>
@@ -353,11 +355,11 @@ export default function HomeScreen() {
           return (
             <Section
               key={section.id}
-              title={HOME_SECTION_META.recents.label}>
+              title={t(HOME_SECTION_META.recents.label)}>
               <HorizontalRail>
                 <View style={{ width: 148 }}>
                   <View>
-                    <Pressable onPress={() => router.push('/likes')} accessibilityRole="button" accessibilityLabel="Liked Songs">
+                    <Pressable onPress={() => router.push('/likes')} accessibilityRole="button" accessibilityLabel={t('common.likedSongs')}>
                       <LikedCover size={148} />
                     </Pressable>
                     <View style={styles.coverOverlay}>
@@ -369,15 +371,15 @@ export default function HomeScreen() {
                       />
                     </View>
                   </View>
-                  <Pressable onPress={() => router.push('/likes')} accessibilityRole="button" accessibilityLabel="Liked Songs">
+                  <Pressable onPress={() => router.push('/likes')} accessibilityRole="button" accessibilityLabel={t('common.likedSongs')}>
                     <Text
                       style={[
                         styles.cardTitle,
                         { color: likesPlayback.playing ? c.accent : c.text },
                       ]}>
-                      Liked Songs
+                      {t('common.likedSongs')}
                     </Text>
-                    <Text style={[styles.cardSub, { color: c.textSub }]}>Playlist</Text>
+                    <Text style={[styles.cardSub, { color: c.textSub }]}>{t('common.playlist')}</Text>
                   </Pressable>
                 </View>
                 {markLiked(recentCards as BaseItem[]).map((item) => (
@@ -409,8 +411,8 @@ export default function HomeScreen() {
                   style={styles.moreLikeMain}
                   onPress={() => router.push({ pathname: '/artist/[id]', params: { id: seedArtist.id } })}>
                   <CoverArt item={seedArtist} size={52} rounded="circle" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.moreKicker, { color: c.textMuted }]}>More like</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.moreKicker, { color: c.textMuted }]}>{t('home.moreLike')}</Text>
                     <Text style={[styles.moreName, { color: c.text }]}>{seedArtist.name}</Text>
                   </View>
                 </Pressable>
@@ -418,8 +420,8 @@ export default function HomeScreen() {
                   <Pressable
                     onPress={() => router.push({ pathname: '/artist/[id]', params: { id: seedArtist.id } })}
                     accessibilityRole="button"
-                    accessibilityLabel="Show all">
-                    <Text style={[styles.seeAll, { color: c.accent }]}>Show all</Text>
+                    accessibilityLabel={t('common.showAll')}>
+                    <Text style={[styles.seeAll, { color: c.accent }]}>{t('common.showAll')}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -434,7 +436,7 @@ export default function HomeScreen() {
           return (
             <Section
               key={section.id}
-              title={HOME_SECTION_META.favoriteArtists.label}
+              title={t(HOME_SECTION_META.favoriteArtists.label)}
               onSeeAll={
                 canSeeAll(followedArtists.length, shown.length) ? () => openLibrary('artists', true) : undefined
               }>
@@ -450,7 +452,7 @@ export default function HomeScreen() {
           return (
             <Section
               key={section.id}
-              title={HOME_SECTION_META.playlists.label}
+              title={t(HOME_SECTION_META.playlists.label)}
               onSeeAll={canSeeAll(all.length, shown.length) ? () => openLibrary('playlists') : undefined}>
               {rail(shown)}
             </Section>

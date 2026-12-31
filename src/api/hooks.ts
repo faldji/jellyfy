@@ -23,8 +23,10 @@ import {
 } from '@/api/sr';
 import { mergeSrSearch } from '@/api/sr-attribution';
 import type { BaseItem, ItemQuery, QueryResult } from '@/api/types';
+import { translate, type MessageKey } from '@/i18n';
 import { rankFansAlsoLike } from '@/lib/fans-also-like';
 import { normId, sameId } from '@/lib/ids';
+import { logger } from '@/lib/logger';
 import { withTimeout } from '@/lib/transport-busy';
 import { useAuth } from '@/store/auth';
 import { useLibrary } from '@/store/library';
@@ -32,6 +34,12 @@ import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
+
+/** The server's own wording goes to the log; the listener gets a plain notice. */
+function reportFailure(error: Error) {
+  logger.warn('Library change failed', { message: error.message });
+  useToast.getState().show(translate('errors.generic'));
+}
 
 export function useApi() {
   const session = useAuth((s) => s.session);
@@ -357,9 +365,9 @@ export function useRemoveFromPlaylist() {
     },
     onSuccess: () => {
       invalidateLibraryQueries(client);
-      toast('Removed from playlist');
+      toast(translate('errors.removedFromPlaylist'));
     },
-    onError: (error: Error) => toast(error.message),
+    onError: reportFailure,
   });
 }
 
@@ -421,7 +429,7 @@ export function useFavoriteMutation() {
     onError: (error: Error, _vars, ctx) => {
       ctx?.snapshots.forEach(([key, data]) => client.setQueryData(key, data));
       if (ctx?.previousRecents) useRecents.setState({ items: ctx.previousRecents });
-      toast(error.message);
+      reportFailure(error);
     },
     onSuccess: ({ item, favorite }) => {
       usePlayer.getState().updateItem({
@@ -429,19 +437,19 @@ export function useFavoriteMutation() {
         userData: { ...(item.userData ?? { key: item.id }), isFavorite: favorite },
       });
       invalidateAfterFavorite(client);
-      const liked =
+      const liked: MessageKey =
         item.type === 'MusicArtist'
           ? favorite
-            ? 'Following'
-            : 'Unfollowed'
+            ? 'errors.following'
+            : 'errors.unfollowed'
           : item.type === 'MusicAlbum'
             ? favorite
-              ? 'Liked album'
-              : 'Removed album like'
+              ? 'errors.albumLiked'
+              : 'errors.albumUnliked'
             : favorite
-              ? 'Added to Liked Songs'
-              : 'Removed from Liked Songs';
-      toast(liked);
+              ? 'errors.songLiked'
+              : 'errors.songUnliked';
+      toast(translate(liked));
       if (item.type === 'Audio') {
         postSrEventSafe({ eventType: favorite ? 'FAVORITE' : 'UNFAVORITE', item });
       }
@@ -460,9 +468,9 @@ export function useCreatePlaylist() {
     },
     onSuccess: () => {
       invalidateLibraryQueries(client);
-      toast('Playlist created');
+      toast(translate('errors.playlistCreated'));
     },
-    onError: (error: Error) => toast(error.message),
+    onError: reportFailure,
   });
 }
 
@@ -478,9 +486,9 @@ export function useRenamePlaylist() {
     },
     onSuccess: () => {
       void client.invalidateQueries();
-      toast('Playlist renamed');
+      toast(translate('errors.playlistRenamed'));
     },
-    onError: (error: Error) => toast(error.message),
+    onError: reportFailure,
   });
 }
 
@@ -496,9 +504,9 @@ export function useDeletePlaylist() {
     },
     onSuccess: () => {
       void client.invalidateQueries();
-      toast('Playlist deleted');
+      toast(translate('errors.playlistDeleted'));
     },
-    onError: (error: Error) => toast(error.message),
+    onError: reportFailure,
   });
 }
 
@@ -513,9 +521,9 @@ export function useAddToPlaylist() {
     },
     onSuccess: () => {
       void client.invalidateQueries();
-      toast('Added to playlist');
+      toast(translate('errors.addedToPlaylist'));
     },
-    onError: (error: Error) => toast(error.message),
+    onError: reportFailure,
   });
 }
 

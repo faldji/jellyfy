@@ -99,7 +99,7 @@ describe('playing something while casting', () => {
 
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.playItems).not.toHaveBeenCalled();
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining("Can't reach Web"));
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('reach Web'));
     expect(useCast.getState().target?.id).toBe('web');
   });
 });

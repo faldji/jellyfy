@@ -1,14 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { spacing } from '@/constants/theme';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
   title: string;
   subtitle?: string;
-  icon?: ComponentProps<typeof Ionicons>['name'];
+  icon?: GlyphName;
   actionLabel?: string;
   onAction?: () => void;
 };
@@ -19,7 +18,7 @@ export function EmptyState({ title, subtitle, icon, actionLabel, onAction }: Pro
     <View style={styles.wrap}>
       {icon ? (
         <View style={[styles.badge, { backgroundColor: c.elevate }]}>
-          <Ionicons name={icon} size={30} color={c.textSub} />
+          <Glyph name={icon} size={30} color={c.textSub} />
         </View>
       ) : null}
       <Text style={[styles.title, { color: c.text }]}>{title}</Text>
@@ -44,7 +43,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  actionText: { fontWeight: '700', fontSize: 14 },
+  actionText: { fontWeight: '700', fontSize: 14, textAlign: 'center' },
   wrap: {
     paddingHorizontal: spacing.xl,
     paddingVertical: 48,

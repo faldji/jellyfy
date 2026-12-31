@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCreatePlaylist } from '@/api/hooks';
 import { radii, spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
+import { translate, useT } from '@/i18n';
 import { useUi } from '@/store/ui';
 import { useColors } from '@/theme/useColors';
 
@@ -32,6 +33,7 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const create = useCreatePlaylist();
   const [name, setName] = useState('');
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
@@ -61,22 +63,22 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Text style={[styles.heading, { color: c.text }]}>Give your playlist a name</Text>
+        <Text style={[styles.heading, { color: c.text }]}>{t('shared.createPlaylist.heading')}</Text>
         <TextInput
           value={name}
           onChangeText={setName}
           autoFocus
-          placeholder="My playlist"
+          placeholder={t('shared.createPlaylist.defaultName')}
           placeholderTextColor={c.textMuted}
           style={[styles.input, { color: c.text, borderBottomColor: c.text }]}
         />
         <View style={styles.actions}>
           <Pressable onPress={dismiss} style={[styles.cancel, { borderColor: c.textMuted }]}>
-            <Text style={[styles.cancelText, { color: c.text }]}>Cancel</Text>
+            <Text style={[styles.cancelText, { color: c.text }]}>{t('common.cancel')}</Text>
           </Pressable>
           <Pressable
             onPress={() => {
-              const trimmed = name.trim() || 'My playlist';
+              const trimmed = name.trim() || translate('shared.createPlaylist.defaultName');
               create.mutate(
                 { name: trimmed },
                 {
@@ -88,7 +90,7 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
               );
             }}
             style={[styles.create, { backgroundColor: c.accent }]}>
-            <Text style={[styles.createText, { color: c.onAccent }]}>Create</Text>
+            <Text style={[styles.createText, { color: c.onAccent }]}>{t('common.create')}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -131,7 +133,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 28 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 28 },
   cancel: {
     paddingHorizontal: 28,
     paddingVertical: 12,

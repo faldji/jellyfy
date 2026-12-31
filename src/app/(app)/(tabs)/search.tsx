@@ -33,26 +33,27 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { radii, spacing } from '@/constants/theme';
 import { useDebounced } from '@/hooks/use-debounce';
+import { useT, type MessageKey } from '@/i18n';
 import { hrefForItem } from '@/lib/navigation';
 import { useLibrary, type LibraryTab } from '@/store/library';
 import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
 import { useColors } from '@/theme/useColors';
 
-const FILTERS: { key: 'all' | BaseItemKind; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'Audio', label: 'Songs' },
-  { key: 'MusicArtist', label: 'Artists' },
-  { key: 'MusicAlbum', label: 'Albums' },
-  { key: 'Playlist', label: 'Playlists' },
-  { key: 'MusicGenre', label: 'Genres' },
+const FILTERS: { key: 'all' | BaseItemKind; label: MessageKey }[] = [
+  { key: 'all', label: 'search.filterAll' },
+  { key: 'Audio', label: 'common.songs' },
+  { key: 'MusicArtist', label: 'common.artists' },
+  { key: 'MusicAlbum', label: 'common.albums' },
+  { key: 'Playlist', label: 'common.playlists' },
+  { key: 'MusicGenre', label: 'search.genres' },
 ];
 
-const TILES: { label: string; href: Href; tab?: LibraryTab; color: string }[] = [
-  { label: 'Music', href: '/(app)/(tabs)/library', tab: 'all', color: '#E13300' },
-  { label: 'Playlists', href: '/(app)/(tabs)/library', tab: 'playlists', color: '#1E7A5A' },
-  { label: 'Liked Songs', href: '/likes', color: '#5038A0' },
-  { label: 'Downloads', href: '/downloads', color: '#0D73EC' },
+const TILES: { label: MessageKey; href: Href; tab?: LibraryTab; color: string }[] = [
+  { label: 'search.tileMusic', href: '/(app)/(tabs)/library', tab: 'all', color: '#E13300' },
+  { label: 'common.playlists', href: '/(app)/(tabs)/library', tab: 'playlists', color: '#1E7A5A' },
+  { label: 'common.likedSongs', href: '/likes', color: '#5038A0' },
+  { label: 'common.downloads', href: '/downloads', color: '#0D73EC' },
 ];
 
 function rankMatch(items: BaseItem[], q: string): BaseItem | undefined {
@@ -70,6 +71,7 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const c = useColors();
+  const t = useT();
   const [term, setTerm] = useState('');
   const q = useDebounced(term.trim(), 280);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key'] | 'all'>('all');
@@ -256,18 +258,18 @@ export default function SearchScreen() {
       {!enabled ? (
         <View style={styles.header}>
           <UserAvatar onPress={() => router.push('/settings')} />
-          <Text style={[styles.title, { color: c.text }]}>Search</Text>
+          <Text style={[styles.title, { color: c.text }]}>{t('common.search')}</Text>
         </View>
       ) : null}
 
       <View style={styles.searchRow}>
         {enabled ? (
-          <IconButton name="chevron-back" accessibilityLabel="Back" onPress={closeSearch} />
+          <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={closeSearch} />
         ) : null}
         <SearchField
           value={term}
           onChangeText={setTerm}
-          placeholder="What do you want to listen to?"
+          placeholder={t('search.placeholder')}
           style={styles.searchFlex}
           onSubmit={() => touchQuery(term)}
         />
@@ -294,7 +296,7 @@ export default function SearchScreen() {
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}>
-                <Text style={{ color: active ? c.onAccent : c.text, fontWeight: '700', fontSize: 13 }}>{item.label}</Text>
+                <Text style={{ color: active ? c.onAccent : c.text, fontWeight: '700', fontSize: 13 }}>{t(item.label)}</Text>
               </Pressable>
             );
           })}
@@ -305,19 +307,19 @@ export default function SearchScreen() {
         <ScrollView contentContainerStyle={{ paddingBottom: bottomPad }} keyboardShouldPersistTaps="handled">
           {queries.length ? (
             <View style={{ marginBottom: 8 }}>
-              <Text style={[styles.sectionLabel, { color: c.text }]}>Recent searches</Text>
+              <Text style={[styles.sectionLabel, { color: c.text }]}>{t('search.recent')}</Text>
               {queries.map((entry) => (
                 <Pressable
                   key={entry}
                   style={styles.recentRow}
                   onPress={() => setTerm(entry)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Search ${entry}`}>
+                  accessibilityLabel={t('search.searchFor', { query: entry })}>
                   <Ionicons name="time-outline" size={20} color={c.textSub} />
                   <Text style={[styles.recentText, { color: c.text }]} numberOfLines={1}>
                     {entry}
                   </Text>
-                  <Pressable onPress={() => removeQuery(entry)} hitSlop={10} accessibilityLabel="Remove">
+                  <Pressable onPress={() => removeQuery(entry)} hitSlop={10} accessibilityLabel={t('common.remove')}>
                     <Ionicons name="close" size={18} color={c.textMuted} />
                   </Pressable>
                 </Pressable>
@@ -325,7 +327,7 @@ export default function SearchScreen() {
             </View>
           ) : null}
 
-          <Text style={[styles.sectionLabel, { color: c.text }]}>Browse all</Text>
+          <Text style={[styles.sectionLabel, { color: c.text }]}>{t('search.browseAll')}</Text>
           <View style={styles.tileGrid}>
             {TILES.map((tile, index) => (
               <Pressable
@@ -335,7 +337,7 @@ export default function SearchScreen() {
                   if (tile.tab) useLibrary.getState().setTab(tile.tab);
                   router.push(tile.href);
                 }}>
-                <Text style={styles.tileLabel}>{tile.label}</Text>
+                <Text style={styles.tileLabel} numberOfLines={2}>{t(tile.label)}</Text>
                 {discover.data?.[index] ? (
                   <View style={styles.tileArt}>
                     <CoverArt item={discover.data[index]} size={72} rounded="square" />
@@ -346,7 +348,7 @@ export default function SearchScreen() {
           </View>
 
           {browseGenres.data?.items?.length ? (
-            <Section title="Genres">
+            <Section title={t('search.genres')}>
               <HorizontalRail>
                 {browseGenres.data.items.map((item) => (
                   <MediaCard key={item.id} item={item} onPress={() => router.push(hrefForItem(item))} />
@@ -356,7 +358,7 @@ export default function SearchScreen() {
           ) : null}
 
           {discover.data?.length ? (
-            <Section title="Discover something new">
+            <Section title={t('search.discover')}>
               <HorizontalRail>
                 {discover.data.map((item) => (
                   <MediaCard key={item.id} item={item} onPress={() => router.push(hrefForItem(item))} />
@@ -383,7 +385,7 @@ export default function SearchScreen() {
               ))}
             </View>
           ) : !hasTop ? (
-            <EmptyState icon="search-outline" title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
+            <EmptyState icon="search-outline" title={t('search.noResults', { query: q })} subtitle={t('search.noResultsHint')} />
           ) : (
             <>
               {featured ? (
@@ -396,7 +398,7 @@ export default function SearchScreen() {
 
               {strongArtist && featured ? (
                 <View style={{ marginTop: 12, marginBottom: 8 }}>
-                  <Text style={[styles.featuring, { color: c.text }]}>Featuring {featured.name}</Text>
+                  <Text style={[styles.featuring, { color: c.text }]}>{t('search.featuring', { name: featured.name ?? '' })}</Text>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -406,10 +408,12 @@ export default function SearchScreen() {
                         <Pressable
                           onPress={() => router.push({ pathname: '/radio/[id]', params: { id: featured.id } })}
                           accessibilityRole="button"
-                          accessibilityLabel={`${featured.name} Radio`}>
+                          accessibilityLabel={t('search.artistRadio', { name: featured.name ?? '' })}>
                           <CoverArt item={featured} size={160} />
                           <View style={[styles.featBadge, { backgroundColor: c.accent }]}>
-                            <Text style={[styles.featBadgeText, { color: c.onAccent }]}>RADIO</Text>
+                            <Text style={[styles.featBadgeText, { color: c.onAccent }]} numberOfLines={1}>
+                              {t('search.radioBadge')}
+                            </Text>
                           </View>
                         </Pressable>
                         <View style={styles.coverOverlay}>
@@ -438,11 +442,11 @@ export default function SearchScreen() {
                       <Pressable
                         onPress={() => router.push({ pathname: '/radio/[id]', params: { id: featured.id } })}
                         accessibilityRole="button"
-                        accessibilityLabel={`${featured.name} Radio`}>
+                        accessibilityLabel={t('search.artistRadio', { name: featured.name ?? '' })}>
                         <Text style={[styles.featName, { color: c.text }]} numberOfLines={1}>
-                          {featured.name} Radio
+                          {t('search.artistRadio', { name: featured.name ?? '' })}
                         </Text>
-                        <Text style={[styles.featSub, { color: c.textSub }]}>Radio</Text>
+                        <Text style={[styles.featSub, { color: c.textSub }]}>{t('search.radio')}</Text>
                       </Pressable>
                     </View>
                     <View style={styles.featCard}>
@@ -454,12 +458,11 @@ export default function SearchScreen() {
                             else router.push({ pathname: '/artist/[id]', params: { id: featured.id } });
                           }}
                           accessibilityRole="button"
-                          accessibilityLabel={`This Is ${featured.name}`}>
+                          accessibilityLabel={t('search.thisIs', { name: featured.name ?? '' })}>
                           <CoverArt item={thisIsTracks[0] ?? featured} size={160} />
                           <View style={[styles.featWash, { backgroundColor: c.accent }]} />
                           <Text style={styles.featThisIs} numberOfLines={2}>
-                            This Is{'\n'}
-                            {featured.name}
+                            {t('search.thisIsCover', { name: featured.name ?? '' })}
                           </Text>
                         </Pressable>
                         <View style={styles.coverOverlay}>
@@ -485,11 +488,11 @@ export default function SearchScreen() {
                           else router.push({ pathname: '/artist/[id]', params: { id: featured.id } });
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`This Is ${featured.name}`}>
+                        accessibilityLabel={t('search.thisIs', { name: featured.name ?? '' })}>
                         <Text style={[styles.featName, { color: c.text }]} numberOfLines={1}>
-                          This Is {featured.name}
+                          {t('search.thisIs', { name: featured.name ?? '' })}
                         </Text>
-                        <Text style={[styles.featSub, { color: c.textSub }]}>Popular mix</Text>
+                        <Text style={[styles.featSub, { color: c.textSub }]}>{t('search.popularMix')}</Text>
                       </Pressable>
                     </View>
                   </ScrollView>
@@ -509,8 +512,8 @@ export default function SearchScreen() {
                   onPress={() => setFilter('Audio')}
                   style={styles.showAll}
                   accessibilityRole="button"
-                  accessibilityLabel="Show all songs">
-                  <Text style={[styles.showAllText, { color: c.accent }]}>Show all songs</Text>
+                  accessibilityLabel={t('search.showAllSongs')}>
+                  <Text style={[styles.showAllText, { color: c.accent }]}>{t('search.showAllSongs')}</Text>
                 </Pressable>
               ) : null}
             </>
@@ -536,13 +539,13 @@ export default function SearchScreen() {
             ) : paged.isError ? (
               <EmptyState
                 icon="cloud-offline-outline"
-                title="Search failed"
-                subtitle="Check your connection and try again."
-                actionLabel="Try again"
+                title={t('search.failed')}
+                subtitle={t('search.failedHint')}
+                actionLabel={t('common.retry')}
                 onAction={() => void paged.refetch()}
               />
             ) : (
-              <EmptyState icon="search-outline" title={`No results for “${q}”`} subtitle="Try another spelling or filter." />
+              <EmptyState icon="search-outline" title={t('search.noResults', { query: q })} subtitle={t('search.noResultsHint')} />
             )
           }
           ListFooterComponent={
@@ -575,7 +578,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: 12,
   },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, flexShrink: 1 },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',

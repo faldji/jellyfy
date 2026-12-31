@@ -29,6 +29,7 @@ import { useFavoriteMutation } from '@/api/hooks';
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { CastVolume } from '@/components/CastVolume';
 import { CoverArt } from '@/components/CoverArt';
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { IconButton } from '@/components/IconButton';
 import { PlaybackToneControls } from '@/components/PlaybackTone';
 import { LyricsCard } from '@/components/LyricsCard';
@@ -39,6 +40,7 @@ import { radii, spacing } from '@/constants/theme';
 import { useCastMirror, useTransportShuffle } from '@/hooks/use-cast-mirror';
 import { canShuffle } from '@/playback/cast-state';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
+import { useT, type MessageKey, type Translate } from '@/i18n';
 import { resolveDeviceName } from '@/lib/device';
 import { artistLine, primaryArtistName } from '@/lib/format';
 import { isTransportBusy } from '@/lib/transport-busy';
@@ -54,83 +56,63 @@ import { useSettings } from '@/store/settings';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
 
-const QUALITY_LABEL: Record<string, string> = {
-  original: 'Original',
-  high: 'High',
-  normal: 'Normal',
-  low: 'Low',
+const QUALITY_LABEL: Record<string, MessageKey> = {
+  original: 'player.quality.original',
+  high: 'player.quality.high',
+  normal: 'player.quality.normal',
+  low: 'player.quality.low',
 };
 
 function playingFrom(
   contextId: string | null,
-  current: BaseItem
-): { kicker: string; label: string; href?: Href } {
-  if (contextId === 'likes') {
-    return { kicker: 'Playing from', label: 'Liked Songs', href: '/(app)/(tabs)/likes' };
-  }
-  if (contextId === 'downloads') {
-    return { kicker: 'Playing from', label: 'Downloads', href: '/downloads' };
-  }
-  if (contextId === 'library') {
-    return { kicker: 'Playing from', label: 'Your Library', href: '/(app)/(tabs)/library' };
-  }
-  if (contextId === 'recommended') {
-    return { kicker: 'Playing from', label: 'Recommended for you', href: '/(app)/(tabs)' };
-  }
-  if (contextId === 'search') {
-    return { kicker: 'Playing from', label: 'Search', href: '/(app)/(tabs)/search' };
-  }
+  current: BaseItem,
+  t: Translate
+): { kicker: string; label: string; spoken: string; href?: Href } {
+  const from = (label: string, href: Href) => ({
+    kicker: t('player.playingFrom'),
+    label,
+    spoken: t('player.playingFromSource', { source: label }),
+    href,
+  });
+  const now = (label: string, href?: Href) => ({
+    kicker: t('player.nowPlaying'),
+    label,
+    spoken: t('player.nowPlayingSource', { source: label }),
+    href,
+  });
+  if (contextId === 'likes') return from(t('common.likedSongs'), '/(app)/(tabs)/likes');
+  if (contextId === 'downloads') return from(t('common.downloads'), '/downloads');
+  if (contextId === 'library') return from(t('common.library'), '/(app)/(tabs)/library');
+  if (contextId === 'recommended') return from(t('player.recommended'), '/(app)/(tabs)');
+  if (contextId === 'search') return from(t('common.search'), '/(app)/(tabs)/search');
   if (contextId?.startsWith('radio:')) {
     const id = contextId.slice(6);
-    return {
-      kicker: 'Playing from',
-      label: 'Radio',
-      href: { pathname: '/radio/[id]', params: { id } },
-    };
+    return from(t('player.radio'), { pathname: '/radio/[id]', params: { id } });
   }
   if (contextId?.startsWith('mix:')) {
     const id = contextId.slice(4);
-    return {
-      kicker: 'Playing from',
-      label: 'Mix',
-      href: { pathname: '/artist/[id]', params: { id } },
-    };
+    return from(t('player.mix'), { pathname: '/artist/[id]', params: { id } });
   }
   if (contextId && current.albumId && contextId === current.albumId) {
-    return {
-      kicker: 'Playing from',
-      label: current.album ?? 'Album',
-      href: { pathname: '/album/[id]', params: { id: current.albumId } },
-    };
+    return from(current.album ?? t('common.album'), { pathname: '/album/[id]', params: { id: current.albumId } });
   }
   if (contextId && contextId !== current.id) {
     const artistMatch =
       current.artistItems?.some((entry) => entry.id === contextId) ||
       current.albumArtists?.some((entry) => entry.id === contextId);
     if (artistMatch) {
-      return {
-        kicker: 'Playing from',
-        label: current.albumArtist ?? current.artists?.[0] ?? 'Artist',
-        href: { pathname: '/artist/[id]', params: { id: contextId } },
-      };
+      return from(current.albumArtist ?? current.artists?.[0] ?? t('common.artist'), {
+        pathname: '/artist/[id]',
+        params: { id: contextId },
+      });
     }
-    return {
-      kicker: 'Playing from',
-      label: 'Playlist',
-      href: { pathname: '/playlist/[id]', params: { id: contextId } },
-    };
+    return from(t('common.playlist'), { pathname: '/playlist/[id]', params: { id: contextId } });
   }
   if (current.albumId) {
-    return {
-      kicker: 'Now playing',
-      label: current.album ?? 'Queue',
-      href: { pathname: '/album/[id]', params: { id: current.albumId } },
-    };
+    return now(current.album ?? t('common.queue'), { pathname: '/album/[id]', params: { id: current.albumId } });
   }
-  return { kicker: 'Now playing', label: 'Queue' };
+  return now(t('common.queue'));
 }
-
-const HERE = Platform.OS === 'web' ? 'This device' : 'This phone';
 
 function bumpSkip() {
   if (Platform.OS === 'web') return;
@@ -142,6 +124,7 @@ export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const c = useColors();
+  const t = useT();
   const cast = useCastMirror();
   const localCurrent = usePlayer((s) => s.current);
   const queue = usePlayer((s) => s.queue);
@@ -214,16 +197,16 @@ export default function PlayerScreen() {
     if (!session) return;
     void findArtistByName(createApi(session), artistName).then((id) => {
       if (id) router.push({ pathname: '/artist/[id]', params: { id } });
-      else useToast.getState().show('Could not open this artist.');
+      else useToast.getState().show(t('player.artistUnavailable'));
     });
   };
-  const source = current ? playingFrom(contextId, current) : null;
+  const source = current ? playingFrom(contextId, current, t) : null;
   const device = resolveDeviceName();
   const castUnreachable = useCast((s) => s.unreachable);
   const outputLabel = castTarget
     ? castUnreachable
-      ? `Can't reach ${castTarget.label}`
-      : `Playing on ${castTarget.label}`
+      ? t('player.cantReach', { device: castTarget.label })
+      : t('player.playingOn', { device: castTarget.label })
     : device;
 
   useEffect(() => {
@@ -243,26 +226,27 @@ export default function PlayerScreen() {
 
   const deviceActions = useMemo(() => {
     if (deviceTargets == null) {
-      return [{ key: 'loading', label: 'Looking for devices…', disabled: true, onPress: () => undefined }];
+      return [{ key: 'loading', label: t('player.findingDevices'), disabled: true, onPress: () => undefined }];
     }
     const rows: SheetAction[] = [
       {
         key: 'here',
-        label: castTarget ? `${HERE} · take playback back` : HERE,
+        label: castTarget ? t('player.takeBack') : t('common.thisDevice'),
         onPress: () => {
           if (castTarget) void returnToThisDevice();
         },
       },
     ];
     if (deviceTargets.length === 0) {
-      rows.push({ key: 'empty', label: 'No other devices', disabled: true, onPress: () => undefined });
+      rows.push({ key: 'empty', label: t('player.noDevices'), disabled: true, onPress: () => undefined });
     }
     for (const target of deviceTargets) {
       const name = sessionDeviceLabel(target);
       const track = target.nowPlayingItem?.name;
+      const row = track ? `${name} · ${track}` : name;
       rows.push({
         key: target.id ?? name,
-        label: (track ? `${name} · ${track}` : name) + (castTarget?.id === target.id ? ' · playing' : ''),
+        label: castTarget?.id === target.id ? t('player.devicePlaying', { device: row }) : row,
         onPress: () => {
           if (sendingDevice.current) return;
           sendingDevice.current = true;
@@ -274,7 +258,7 @@ export default function PlayerScreen() {
       });
     }
     return rows;
-  }, [deviceTargets, castTarget]);
+  }, [deviceTargets, castTarget, t]);
   const artSize = Math.round(Math.min(width - 64, Math.max(196, height * 0.34), 328));
   const wash = current ? colorFromId(current.id) : c.bg;
 
@@ -378,19 +362,19 @@ export default function PlayerScreen() {
           <View>
             <SheetGrabber color={c.textMuted} />
             <View style={styles.topBar}>
-              <IconButton name="chevron-down" accessibilityLabel="Close" onPress={dismiss} />
+              <IconButton name="chevron-down" accessibilityLabel={t('common.close')} onPress={dismiss} />
               <View style={{ width: 24 }} />
             </View>
           </View>
         </GestureDetector>
-        <Text style={[styles.emptyTitle, { color: c.text }]}>Nothing is playing</Text>
-        <Text style={[styles.emptySub, { color: c.textSub }]}>Play a song from your library.</Text>
+        <Text style={[styles.emptyTitle, { color: c.text }]}>{t('player.nothingPlaying')}</Text>
+        <Text style={[styles.emptySub, { color: c.textSub }]}>{t('player.nothingPlayingHint')}</Text>
         <Pressable
           onPress={dismiss}
           style={[styles.emptyBtn, { backgroundColor: c.accent }]}
           accessibilityRole="button"
-          accessibilityLabel="Close">
-          <Text style={[styles.emptyBtnText, { color: c.onAccent }]}>Back</Text>
+          accessibilityLabel={t('common.back')}>
+          <Text style={[styles.emptyBtnText, { color: c.onAccent }]}>{t('common.back')}</Text>
         </Pressable>
       </SheetSurface>
       </View>
@@ -399,7 +383,9 @@ export default function PlayerScreen() {
 
   const prevItem = prevIndex != null ? queue[prevIndex] : null;
   const nextItem = nextIndex != null ? queue[nextIndex] : null;
-  const repeatLabel = repeat === 'one' ? 'Repeat one' : repeat === 'all' ? 'Repeat all' : 'Repeat off';
+  const repeatLabel = t(
+    repeat === 'one' ? 'common.repeatOne' : repeat === 'all' ? 'player.repeatAll' : 'player.repeatOff'
+  );
 
   return (
     <View style={styles.overlay}>
@@ -412,22 +398,25 @@ export default function PlayerScreen() {
         <View style={styles.stage}>
           <SheetGrabber color={c.textMuted} />
           <View style={styles.topBar}>
-            <IconButton name="chevron-down" accessibilityLabel="Close" onPress={dismiss} />
+            <IconButton name="chevron-down" accessibilityLabel={t('common.close')} onPress={dismiss} />
             <Pressable
               disabled={!source?.href}
               onPress={() => source?.href && router.push(source.href)}
               style={styles.nowWrap}
               accessibilityRole={source?.href ? 'button' : undefined}
-              accessibilityLabel={source ? `${source.kicker} ${source.label}` : 'Now playing'}>
-              <Text style={[styles.kicker, { color: c.textMuted }]}>{source?.kicker}</Text>
+              accessibilityLabel={source ? source.spoken : t('player.nowPlaying')}>
+              <Text style={[styles.kicker, { color: c.textMuted }]} numberOfLines={1}>
+                {source?.kicker}
+              </Text>
               <Text style={[styles.now, { color: c.text }]} numberOfLines={1}>
-                {source?.label}
-                {queue.length > 1 && index >= 0 ? ` · ${index + 1} of ${queue.length}` : ''}
+                {source && queue.length > 1 && index >= 0
+                  ? t('player.sourcePosition', { source: source.label, position: index + 1, total: queue.length })
+                  : source?.label}
               </Text>
             </Pressable>
             <IconButton
               name="ellipsis-horizontal"
-              accessibilityLabel="More"
+              accessibilityLabel={t('common.moreOptions')}
               onPress={() => actions.open(current)}
             />
           </View>
@@ -445,10 +434,10 @@ export default function PlayerScreen() {
                 pageW.value = Math.max(1, e.nativeEvent.layout.width);
               }}
               accessibilityRole="adjustable"
-              accessibilityLabel="Album art. Swipe for previous or next track"
+              accessibilityLabel={t('player.albumArt')}
               accessibilityActions={[
-                ...(canPrev ? [{ name: 'decrement' as const, label: 'Previous track' }] : []),
-                ...(canNext ? [{ name: 'increment' as const, label: 'Next track' }] : []),
+                ...(canPrev ? [{ name: 'decrement' as const, label: t('player.previousSong') }] : []),
+                ...(canNext ? [{ name: 'increment' as const, label: t('player.nextSong') }] : []),
               ]}
               onAccessibilityAction={(event) => {
                 if (event.nativeEvent.actionName === 'decrement') goPrevTrack();
@@ -471,7 +460,7 @@ export default function PlayerScreen() {
                 <Pressable
                   onPress={openArtist}
                   accessibilityRole="button"
-                  accessibilityLabel={`Open artist ${artistLine(current)}`}>
+                  accessibilityLabel={t('player.openArtist', { artist: artistLine(current) })}>
                   <Text style={[styles.artist, { color: c.textSub }]} numberOfLines={1}>
                     {artistLine(current)}
                   </Text>
@@ -486,7 +475,7 @@ export default function PlayerScreen() {
               name={liked ? 'heart' : 'heart-outline'}
               color={liked ? c.accent : c.text}
               size={26}
-              accessibilityLabel={liked ? 'Unlike' : 'Like'}
+              accessibilityLabel={liked ? t('common.unlike') : t('common.like')}
               onPress={() => favorite.mutate({ item: current, favorite: !liked })}
             />
           </View>
@@ -506,19 +495,19 @@ export default function PlayerScreen() {
         {error ? <Text style={[styles.status, { color: c.danger }]}>{error}</Text> : null}
         {preparing && !error ? (
           <Text style={[styles.status, { color: c.textSub }]}>
-            {cast ? `Connecting to ${cast.target.label}…` : 'Loading…'}
+            {cast ? t('player.connecting', { device: cast.target.label }) : t('common.loading')}
           </Text>
         ) : null}
         {cast?.idle || cast?.unreachable ? (
           <Text style={[styles.status, { color: cast.unreachable ? c.danger : c.textSub }]}>
-            {cast.unreachable ? `Lost connection to ${cast.target.label}` : `Nothing playing on ${cast.target.label}`}
+            {t(cast.unreachable ? 'errors.lostDevice' : 'player.nothingOn', { device: cast.target.label })}
           </Text>
         ) : null}
         {cast?.unreachable ? (
           <View style={styles.lostRow}>
             {[
-              { label: 'Retry', onPress: () => void castControl.retry() },
-              { label: HERE, onPress: () => void returnToThisDevice() },
+              { label: t('common.retry'), onPress: () => void castControl.retry() },
+              { label: t('common.thisDevice'), onPress: () => void returnToThisDevice() },
             ].map((action) => (
               <Pressable
                 key={action.label}
@@ -540,7 +529,7 @@ export default function PlayerScreen() {
             name="shuffle"
             color={shuffle ? c.accent : c.textSub}
             disabled={Boolean(cast) && !castShuffle}
-            accessibilityLabel={shuffle ? 'Shuffle on' : 'Shuffle off'}
+            accessibilityLabel={shuffle ? t('player.shuffleOn') : t('player.shuffleOff')}
             onPress={() => void toggleShuffle()}
           />
         </View>
@@ -550,7 +539,7 @@ export default function PlayerScreen() {
             size={34}
             disabled={locked}
             color={locked ? c.textMuted : c.text}
-            accessibilityLabel="Previous"
+            accessibilityLabel={t('common.previous')}
             onPress={() => void previous()}
           />
         </View>
@@ -564,7 +553,7 @@ export default function PlayerScreen() {
               { backgroundColor: c.text, opacity: cast?.idle ? 0.6 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
             ]}
             accessibilityRole="button"
-            accessibilityLabel={preparing ? 'Cancel' : playing ? 'Pause' : 'Play'}>
+            accessibilityLabel={t(preparing ? 'common.cancel' : playing ? 'common.pause' : 'common.play')}>
             {isTransportBusy({ preparing, buffering, playing, extending }) ? (
               <ActivityIndicator color={c.bg} />
             ) : (
@@ -583,15 +572,16 @@ export default function PlayerScreen() {
             size={34}
             color={canNext ? c.text : c.textMuted}
             disabled={!canNext}
-            accessibilityLabel="Next"
+            accessibilityLabel={t('common.next')}
             onPress={goNextTrack}
           />
         </View>
         <View style={styles.slot}>
-          <IconButton
-            name="list"
+          <GlyphButton
+            name="playlist-music"
+            size={24}
             color={c.text}
-            accessibilityLabel="Queue"
+            accessibilityLabel={t('common.queue')}
             onPress={() => router.push('/queue')}
           />
         </View>
@@ -603,34 +593,28 @@ export default function PlayerScreen() {
             onPress={() => cyclePlaybackSpeed()}
             disabled={Boolean(cast)}
             accessibilityRole="button"
-            accessibilityLabel={`Playback speed ${playbackSpeed}×`}
+            accessibilityLabel={t('player.speed', { speed: playbackSpeed })}
             style={[styles.speed, cast ? styles.unavailable : null]}>
             <Text style={[styles.speedText, { color: playbackSpeed === 1 ? c.textSub : c.accent }]}>{playbackSpeed}×</Text>
           </Pressable>
-          <View>
-            <IconButton
-              name="repeat"
-              size={22}
-              color={repeat === 'off' ? c.textSub : c.accent}
-              disabled={Boolean(cast)}
-              accessibilityLabel={repeatLabel}
-              onPress={cycleRepeat}
-            />
-            {repeat === 'one' ? <Text style={[styles.one, { color: c.accent }]}>1</Text> : null}
-          </View>
-          <IconButton
-            name="chatbubble-ellipses-outline"
-            size={22}
+          <GlyphButton
+            name={repeat === 'one' ? 'repeat-once' : 'repeat'}
+            color={repeat === 'off' ? c.textSub : c.accent}
+            disabled={Boolean(cast)}
+            accessibilityLabel={repeatLabel}
+            onPress={cycleRepeat}
+          />
+          <GlyphButton
+            name="microphone-variant"
             color={lyricsOpen ? c.accent : c.textSub}
-            accessibilityLabel={lyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
+            accessibilityLabel={lyricsOpen ? t('player.hideLyrics') : t('player.showLyrics')}
             onPress={() => setLyricsOpen((open) => !open)}
           />
           {remoteControlEnabled ? (
-            <IconButton
-              name="tv-outline"
-              size={22}
+            <GlyphButton
+              name="monitor-speaker"
               color={c.textSub}
-              accessibilityLabel="Play on another device"
+              accessibilityLabel={t('common.connectDevice')}
               onPress={() => setDevicesOpen(true)}
             />
           ) : null}
@@ -643,12 +627,12 @@ export default function PlayerScreen() {
         onPress={() => (castTarget && remoteControlEnabled ? setDevicesOpen(true) : router.push('/settings'))}
         style={[styles.deviceChip, { backgroundColor: c.elevate }]}
         accessibilityRole="button"
-        accessibilityLabel={castTarget ? outputLabel : `Playing on ${device}`}>
+        accessibilityLabel={castTarget ? outputLabel : t('player.playingOn', { device })}>
         <SpectrumBars playing={playing && !preparing && !error} color={playing ? c.accent : c.textMuted} height={14} />
         <Text style={[styles.deviceName, { color: castTarget ? c.accent : c.text }]} numberOfLines={1}>
           {outputLabel}
           <Text style={[styles.deviceSub, { color: c.textMuted }]}>
-            {`  ·  ${QUALITY_LABEL[quality] ?? quality}`}
+            {`  ·  ${QUALITY_LABEL[quality] ? t(QUALITY_LABEL[quality]) : quality}`}
           </Text>
         </Text>
       </Pressable>
@@ -668,12 +652,44 @@ export default function PlayerScreen() {
       />
       <ActionSheet
         visible={remoteControlEnabled && devicesOpen}
-        title="Play on"
+        title={t('player.playOn')}
         actions={deviceActions}
         onClose={() => setDevicesOpen(false)}
       />
     </SheetSurface>
     </View>
+  );
+}
+
+/** IconButton for the glyphs that are not in Ionicons. */
+function GlyphButton({
+  name,
+  size = 22,
+  color,
+  disabled,
+  accessibilityLabel,
+  onPress,
+}: {
+  name: GlyphName;
+  size?: number;
+  color: string;
+  disabled?: boolean;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={() => {
+        void Haptics.selectionAsync().catch(() => undefined);
+        onPress();
+      }}
+      hitSlop={10}
+      style={({ pressed }) => ({ opacity: disabled ? 0.35 : pressed ? 0.55 : 1 })}>
+      <Glyph name={name} size={size} color={color} />
+    </Pressable>
   );
 }
 
@@ -714,7 +730,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
   },
-  nowWrap: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
+  nowWrap: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 8 },
   kicker: {
     fontSize: 10,
     fontWeight: '800',
@@ -753,7 +769,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   artist: { fontSize: 15, marginTop: 4 },
   status: { fontSize: 12, marginTop: 4 },
-  lostRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  lostRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   lostBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: 6 },
   lostBtnText: { fontSize: 13, fontWeight: '600' },
   controls: {
@@ -783,7 +799,6 @@ const styles = StyleSheet.create({
     }),
   },
   playNudge: { marginLeft: 3 },
-  one: { position: 'absolute', right: -2, top: -4, fontSize: 10, fontWeight: '900' },
   secondary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -813,8 +828,8 @@ const styles = StyleSheet.create({
   deviceSub: { fontSize: 12, fontWeight: '600' },
   speed: { minWidth: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
   speedText: { fontSize: 13, fontWeight: '800' },
-  emptyTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 64 },
-  emptySub: { fontSize: 15, textAlign: 'center', marginTop: 8 },
+  emptyTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 64, paddingHorizontal: spacing.lg },
+  emptySub: { fontSize: 15, textAlign: 'center', marginTop: 8, paddingHorizontal: spacing.lg },
   emptyBtn: {
     alignSelf: 'center',
     marginTop: 24,

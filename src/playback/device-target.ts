@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import type { SessionInfo } from '@/api/types';
 
 /** Same hyphen and case folding as `sameId`. Kept here so this module does not load expo-crypto. */
@@ -18,7 +19,7 @@ export type PlayOnQuery = {
 };
 
 export function sessionDeviceLabel(entry: Pick<SessionInfo, 'deviceName' | 'client'>): string {
-  return entry.deviceName?.trim() || entry.client?.trim() || 'another device';
+  return entry.deviceName?.trim() || entry.client?.trim() || translate('errors.anotherDevice');
 }
 
 function checkedInAt(entry: SessionInfo): number {

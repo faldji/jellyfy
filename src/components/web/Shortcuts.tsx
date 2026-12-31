@@ -1,26 +1,27 @@
 import { useEffect } from 'react';
 
 import { useFavoriteMutation } from '@/api/hooks';
+import { useT, type MessageKey } from '@/i18n';
 import { isBrowserFullscreen } from '@/lib/browser-fullscreen';
 import { usePlayer } from '@/store/player';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
 
-export const SHORTCUTS: { keys: string; label: string }[] = [
-  { keys: 'Space', label: 'Play / pause' },
-  { keys: '← / →', label: 'Seek 5 seconds' },
-  { keys: 'Shift + ← / →', label: 'Previous / next track' },
-  { keys: '/  or  Ctrl K', label: 'Search' },
-  { keys: 'Q', label: 'Toggle queue' },
-  { keys: 'F', label: 'Toggle browser full screen' },
-  { keys: '↑ / ↓', label: 'Volume' },
-  { keys: 'M', label: 'Mute' },
-  { keys: 'S', label: 'Shuffle' },
-  { keys: 'R', label: 'Repeat' },
-  { keys: 'L', label: 'Like current song' },
-  { keys: '[', label: 'Collapse sidebar' },
-  { keys: '?', label: 'Show shortcuts' },
-  { keys: 'Esc', label: 'Close overlay' },
+export const SHORTCUTS: { keys: string; keysLabel?: MessageKey; label: MessageKey }[] = [
+  { keys: 'Space', keysLabel: 'web.keys.space', label: 'web.shortcuts.playPause' },
+  { keys: '← / →', label: 'web.shortcuts.seek' },
+  { keys: 'Shift + ← / →', keysLabel: 'web.keys.shiftArrows', label: 'web.shortcuts.previousNext' },
+  { keys: '/  or  Ctrl K', keysLabel: 'web.keys.search', label: 'common.search' },
+  { keys: 'Q', label: 'web.shortcuts.queue' },
+  { keys: 'F', label: 'web.shortcuts.fullScreen' },
+  { keys: '↑ / ↓', label: 'web.volume' },
+  { keys: 'M', label: 'web.shortcuts.mute' },
+  { keys: 'S', label: 'common.shuffle' },
+  { keys: 'R', label: 'common.repeat' },
+  { keys: 'L', label: 'web.shortcuts.like' },
+  { keys: '[', label: 'web.sidebar.collapse' },
+  { keys: '?', label: 'web.shortcuts.help' },
+  { keys: 'Esc', label: 'web.shortcuts.close' },
 ];
 
 function typing(target: EventTarget | null): boolean {
@@ -120,6 +121,7 @@ export function useWebShortcuts() {
 
 export function ShortcutsHelp() {
   const c = useColors();
+  const t = useT();
   const open = useWebShell((s) => s.shortcutsOpen);
   const setOpen = useWebShell((s) => s.setShortcutsOpen);
   if (!open) return null;
@@ -130,11 +132,11 @@ export function ShortcutsHelp() {
       <div
         onMouseDown={(e) => e.stopPropagation()}
         style={{ width: 420, maxWidth: 'calc(100vw - 32px)', background: c.bg, border: `1px solid ${c.hairline}`, borderRadius: 14, padding: 20, color: c.text, font: '14px system-ui, sans-serif' }}>
-        <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 12 }}>Keyboard shortcuts</div>
+        <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 12 }}>{t('web.shortcuts.title')}</div>
         {SHORTCUTS.map((s) => (
-          <div key={s.keys} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
-            <span style={{ color: c.textSub }}>{s.label}</span>
-            <span style={{ fontFamily: 'ui-monospace, monospace', background: c.elevate, borderRadius: 4, padding: '1px 8px', fontSize: 12 }}>{s.keys}</span>
+          <div key={s.keys} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '6px 0' }}>
+            <span style={{ color: c.textSub, minWidth: 0 }}>{t(s.label)}</span>
+            <span style={{ flexShrink: 0, whiteSpace: 'pre', fontFamily: 'ui-monospace, monospace', background: c.elevate, borderRadius: 4, padding: '1px 8px', fontSize: 12 }}>{s.keysLabel ? t(s.keysLabel) : s.keys}</span>
           </div>
         ))}
       </div>

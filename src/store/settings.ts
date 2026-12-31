@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { StreamQuality } from '@/api/types';
+import { isLanguage, type LanguageSetting } from '@/i18n/languages';
 import {
   bandsForPreset,
   clampVolume,
@@ -17,6 +18,7 @@ import type { AccentId, ThemeId } from '@/theme/palettes';
 
 type SettingsState = {
   quality: StreamQuality;
+  language: LanguageSetting;
   themeId: ThemeId;
   accentId: AccentId;
   playAllLimit: PlayAllLimit;
@@ -36,6 +38,7 @@ type SettingsState = {
   eqBands: number[];
   setQuality: (quality: StreamQuality) => void;
   setThemeId: (themeId: ThemeId) => void;
+  setLanguage: (language: LanguageSetting) => void;
   setAccentId: (accentId: AccentId) => void;
   setPlayAllLimit: (playAllLimit: PlayAllLimit) => void;
   rememberLogin: (serverUrl: string, username: string) => void;
@@ -55,6 +58,7 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       quality: 'original',
+      language: 'system',
       themeId: 'system',
       accentId: 'theme',
       playAllLimit: DEFAULT_PLAY_ALL_LIMIT,
@@ -70,6 +74,7 @@ export const useSettings = create<SettingsState>()(
       eqBands: flatBands(),
       setQuality: (quality) => set({ quality }),
       setThemeId: (themeId) => set({ themeId }),
+      setLanguage: (language) => set({ language }),
       setAccentId: (accentId) => set({ accentId }),
       setPlayAllLimit: (playAllLimit) => set({ playAllLimit }),
       rememberLogin: (serverUrl, username) => set({ lastServerUrl: serverUrl, lastUsername: username }),
@@ -109,6 +114,7 @@ export const useSettings = create<SettingsState>()(
       partialize: (state) => ({
         quality: state.quality,
         themeId: state.themeId,
+        language: state.language,
         accentId: state.accentId,
         playAllLimit: state.playAllLimit,
         lastServerUrl: state.lastServerUrl,
@@ -130,6 +136,7 @@ export const useSettings = create<SettingsState>()(
         return {
           ...current,
           ...saved,
+          language: isLanguage(saved.language) ? saved.language : 'system',
           srEnabled: Boolean(saved.srEnabled),
           srBaseUrl: typeof saved.srBaseUrl === 'string' ? saved.srBaseUrl : current.srBaseUrl,
           remoteControlEnabled: Boolean(saved.remoteControlEnabled),

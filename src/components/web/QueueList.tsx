@@ -5,6 +5,7 @@ import type { BaseItem } from '@/api/types';
 import { CoverArt } from '@/components/CoverArt';
 import { IconBtn } from '@/components/web/ui';
 import { useCastMirror } from '@/hooks/use-cast-mirror';
+import { useT } from '@/i18n';
 import { artistLine, formatTicks } from '@/lib/format';
 import { DRAG_ITEM_TYPE, domItemProps, registeredItem } from '@/lib/web-items';
 import { usePlayer } from '@/store/player';
@@ -19,6 +20,7 @@ export const QUEUE_ROW_HEIGHT = 56;
  */
 export function QueueList() {
   const c = useColors();
+  const t = useT();
   const localQueue = usePlayer((s) => s.queue);
   const localIndex = usePlayer((s) => s.index);
   const localCurrent = usePlayer((s) => s.current);
@@ -72,7 +74,7 @@ export function QueueList() {
       }}>
       {current ? (
         <>
-          <div style={section}>Now playing</div>
+          <div style={section}>{t('web.nowPlaying')}</div>
           <Row
             item={current}
             active
@@ -81,25 +83,25 @@ export function QueueList() {
           />
         </>
       ) : (
-        <div style={{ color: c.textSub, padding: 16, fontSize: 14 }}>Nothing is queued.</div>
+        <div style={{ color: c.textSub, padding: 16, fontSize: 14 }}>{t('web.queue.empty')}</div>
       )}
 
       {upcoming.length ? (
         <div style={section}>
-          <span>Next up · {upcoming.length}</span>
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('web.queue.upcoming', { count: upcoming.length })}</span>
           {cast ? null : (
           <button
             type="button"
             className="jf-link jf-focus"
             onClick={clear}
-            title="Remove all upcoming songs"
-            style={{ color: c.textSub, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-            Clear queue
+            title={t('web.queue.clearHint')}
+            style={{ flexShrink: 0, marginLeft: 8, color: c.textSub, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            {t('web.queue.clear')}
           </button>
           )}
         </div>
       ) : current ? (
-        <div style={{ color: c.textMuted, fontSize: 13, padding: '12px 8px' }}>Nothing up next. Add songs from any list.</div>
+        <div style={{ color: c.textMuted, fontSize: 13, padding: '12px 8px' }}>{t('web.queue.nothingMore')}</div>
       ) : null}
 
       {upcoming.map(({ item, i }, n) => (
@@ -163,6 +165,7 @@ function Row({
   onRemove?: () => void;
 }) {
   const c = useColors();
+  const t = useT();
   const upcoming = !active;
   const editable = Boolean(onRemove);
   return (
@@ -171,7 +174,7 @@ function Row({
       className="jf-row jf-focus"
       role="button"
       tabIndex={0}
-      title={upcoming ? 'Play this song' : playing ? 'Pause' : 'Play'}
+      title={t(upcoming ? 'web.queue.playSong' : playing ? 'common.pause' : 'common.play')}
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter') onClick();
@@ -190,7 +193,7 @@ function Row({
       <div style={{ width: 16, flexShrink: 0, display: 'flex', justifyContent: 'center', opacity: upcoming ? undefined : 1 }}>
         {upcoming ? (
           editable ? (
-            <span className="jf-row-actions" style={{ display: 'flex', cursor: 'grab' }} title="Drag to reorder">
+            <span className="jf-row-actions" style={{ display: 'flex', cursor: 'grab' }} title={t('web.queue.drag')}>
               <Ionicons name="reorder-two" size={16} color={c.textMuted} />
             </span>
           ) : null
@@ -215,9 +218,9 @@ function Row({
       <div style={{ display: 'flex', width: 96, justifyContent: 'flex-end', flexShrink: 0 }}>
         {editable ? (
           <span className="jf-row-actions" style={{ display: 'flex' }}>
-            <IconBtn name="chevron-up" label="Move up" size={16} box={28} disabled={!onUp} onClick={() => onUp?.()} />
-            <IconBtn name="chevron-down" label="Move down" size={16} box={28} disabled={!onDown} onClick={() => onDown?.()} />
-            <IconBtn name="trash-outline" label="Remove from queue" size={16} box={28} onClick={() => onRemove?.()} />
+            <IconBtn name="chevron-up" label={t('web.queue.moveUp')} size={16} box={28} disabled={!onUp} onClick={() => onUp?.()} />
+            <IconBtn name="chevron-down" label={t('web.queue.moveDown')} size={16} box={28} disabled={!onDown} onClick={() => onDown?.()} />
+            <IconBtn name="trash-outline" label={t('web.queue.remove')} size={16} box={28} onClick={() => onRemove?.()} />
           </span>
         ) : null}
       </div>

@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radii, spacing } from '@/constants/theme';
+import { translate, useT } from '@/i18n';
 import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
 import { useToast } from '@/store/toast';
@@ -17,6 +18,7 @@ export function CreateSheet() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
 
   const go = (href: Href) => {
     close();
@@ -32,15 +34,15 @@ export function CreateSheet() {
       presentationStyle="overFullScreen"
       statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: c.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Dismiss" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
         <View style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + 16 }]}>
           <Pressable style={styles.row} onPress={openCreatePlaylist}>
             <View style={[styles.icon, { backgroundColor: c.accent }]}>
               <Ionicons name="musical-notes-outline" size={22} color={c.onAccent} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: c.text }]}>Playlist</Text>
-              <Text style={[styles.sub, { color: c.textSub }]}>Create a playlist with songs from your library</Text>
+              <Text style={[styles.title, { color: c.text }]}>{t('common.playlist')}</Text>
+              <Text style={[styles.sub, { color: c.textSub }]}>{t('shared.create.playlistHint')}</Text>
             </View>
           </Pressable>
           <Pressable
@@ -49,7 +51,7 @@ export function CreateSheet() {
               const seed = usePlayer.getState().current ?? useRecents.getState().items[0];
               if (!seed) {
                 close();
-                useToast.getState().show('Play a song first to start radio');
+                useToast.getState().show(translate('shared.create.radioNeedsSong'));
                 return;
               }
               go({ pathname: '/radio/[id]', params: { id: seed.id } });
@@ -58,8 +60,8 @@ export function CreateSheet() {
               <Ionicons name="radio-outline" size={22} color={c.onAccent} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: c.text }]}>Radio</Text>
-              <Text style={[styles.sub, { color: c.textSub }]}>A station based on what you are playing</Text>
+              <Text style={[styles.title, { color: c.text }]}>{t('shared.create.radio')}</Text>
+              <Text style={[styles.sub, { color: c.textSub }]}>{t('shared.create.radioHint')}</Text>
             </View>
           </Pressable>
         </View>

@@ -23,11 +23,11 @@ export function formatTicks(ticks?: number | null): string {
   return formatDuration(ticksToSeconds(ticks));
 }
 
-export function greetingForNow(date = new Date()): string {
+export function greetingForNow(date = new Date()) {
   const h = date.getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return 'home.goodMorning' as const;
+  if (h < 18) return 'home.goodAfternoon' as const;
+  return 'home.goodEvening' as const;
 }
 
 export function artistLine(item: {
@@ -59,10 +59,6 @@ export function yearOf(item: { productionYear?: number | null; premiereDate?: st
   if (item.productionYear) return String(item.productionYear);
   if (item.premiereDate) return item.premiereDate.slice(0, 4);
   return '';
-}
-
-export function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 export function normalizeServerUrl(input: string | null | undefined): string {

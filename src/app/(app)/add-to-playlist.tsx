@@ -23,6 +23,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
 import { useDebounced } from '@/hooks/use-debounce';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
+import { useT } from '@/i18n';
 import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay } from '@/lib/navigation';
 import { usePlayer } from '@/store/player';
@@ -33,6 +34,7 @@ export default function AddToPlaylistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const parentId = useMusicParent();
   const add = useAddToPlaylist();
   const create = useCreatePlaylist();
@@ -79,11 +81,11 @@ export default function AddToPlaylistScreen() {
         <View style={styles.nav}>
           <IconButton
             name={playlistId ? 'chevron-back' : 'close'}
-            accessibilityLabel={playlistId ? 'Back' : 'Close'}
+            accessibilityLabel={playlistId ? t('common.back') : t('common.close')}
             onPress={dismiss}
           />
-          <Text style={[styles.title, { color: c.text }]}>
-            {playlistId ? 'Add to this playlist' : 'Add to playlist'}
+          <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
+            {playlistId ? t('detail.addToThisPlaylist') : t('common.addToPlaylist')}
           </Text>
           <View style={{ width: 24 }} />
         </View>
@@ -105,7 +107,7 @@ export default function AddToPlaylistScreen() {
             <SearchField
               value={term}
               onChangeText={setTerm}
-              placeholder="What would you like to add?"
+              placeholder={t('detail.searchToAdd')}
               variant="surface"
             />
           </View>
@@ -119,7 +121,10 @@ export default function AddToPlaylistScreen() {
             {songs.isLoading ? (
               <ActivityIndicator color={c.text} style={{ marginTop: 32 }} />
             ) : items.length === 0 ? (
-              <EmptyState title={q ? `No songs for “${q}”` : 'No songs'} subtitle="Try another search." />
+              <EmptyState
+                title={q ? t('detail.noSongsFor', { term: q }) : t('detail.noSongs')}
+                subtitle={t('detail.tryAnotherSearch')}
+              />
             ) : (
               items.map((item, index) => (
                 <View key={`${item.id}-${index}`} style={styles.suggestRow}>
@@ -132,7 +137,7 @@ export default function AddToPlaylistScreen() {
                   </View>
                   <IconButton
                     name="add-circle-outline"
-                    accessibilityLabel="Add"
+                    accessibilityLabel={t('detail.add')}
                     onPress={() => add.mutate({ playlistId, ids: [item.id] })}
                   />
                 </View>
@@ -154,12 +159,12 @@ export default function AddToPlaylistScreen() {
       <Pressable
         style={styles.row}
         onPress={() => {
-          create.mutate({ name: 'New playlist', ids: trackIds }, { onSuccess: dismiss });
+          create.mutate({ name: t('common.newPlaylist'), ids: trackIds }, { onSuccess: dismiss });
         }}>
         <View style={[styles.new, { backgroundColor: c.elevate }]}>
           <Text style={[styles.plus, { color: c.text }]}>+</Text>
         </View>
-        <Text style={[styles.name, { color: c.text }]}>New playlist</Text>
+        <Text style={[styles.name, { color: c.text }]}>{t('common.newPlaylist')}</Text>
       </Pressable>
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
@@ -198,7 +203,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: 12,
   },
-  title: { fontWeight: '800', fontSize: 16 },
+  title: { fontWeight: '800', fontSize: 16, flexShrink: 1, textAlign: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -208,6 +213,6 @@ const styles = StyleSheet.create({
   },
   new: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   plus: { fontSize: 28, fontWeight: '300' },
-  name: { fontSize: 16, fontWeight: '600' },
+  name: { fontSize: 16, fontWeight: '600', flexShrink: 1 },
   suggestRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
 });

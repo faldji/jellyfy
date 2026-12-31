@@ -14,7 +14,8 @@ import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { spacing } from '@/constants/theme';
 import { groupAlbumDiscs } from '@/lib/album';
-import { artistLine, formatTicks, plural, yearOf } from '@/lib/format';
+import { useT } from '@/i18n';
+import { artistLine, formatTicks, yearOf } from '@/lib/format';
 import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay } from '@/lib/navigation';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
@@ -28,6 +29,7 @@ export default function AlbumScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const album = useItem(id);
   const tracks = useAlbumTrackPages(id);
   const playItems = usePlayer((s) => s.playItems);
@@ -43,7 +45,7 @@ export default function AlbumScreen() {
   const artistId = album.data?.albumArtists?.[0]?.id ?? album.data?.artistItems?.[0]?.id;
   const meta = [
     yearOf(album.data ?? {}),
-    songCount ? plural(songCount, 'song') : null,
+    songCount ? t('common.songCount', { count: songCount }) : null,
     album.data?.runTimeTicks || album.data?.cumulativeRunTimeTicks
       ? formatTicks(album.data.cumulativeRunTimeTicks ?? album.data.runTimeTicks)
       : null,
@@ -61,14 +63,14 @@ export default function AlbumScreen() {
         if (nearListEnd(event) && tracks.hasNextPage && !tracks.isFetchingNextPage) void tracks.fetchNextPage();
       }}>
       <View style={styles.nav}>
-        <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
+        <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={() => closeOverlay(router)} />
       </View>
 
       <View style={styles.artWrap}>
         <CoverArt item={album.data} size={220} />
       </View>
 
-      <Text style={[styles.title, { color: c.text }]}>{album.data?.name ?? (album.isLoading ? '' : 'Album')}</Text>
+      <Text style={[styles.title, { color: c.text }]}>{album.data?.name ?? (album.isLoading ? '' : t('common.album'))}</Text>
 
       {artistId ? (
         <Pressable
@@ -89,7 +91,7 @@ export default function AlbumScreen() {
         <IconButton
           name={album.data?.userData?.isFavorite ? 'heart' : 'heart-outline'}
           color={album.data?.userData?.isFavorite ? c.accent : c.textSub}
-          accessibilityLabel="Like album"
+          accessibilityLabel={t('detail.likeAlbum')}
           onPress={() =>
             album.data && favorite.mutate({ item: album.data, favorite: !album.data.userData?.isFavorite })
           }
@@ -97,14 +99,14 @@ export default function AlbumScreen() {
         <IconButton
           name="ellipsis-horizontal"
           color={c.textSub}
-          accessibilityLabel="More"
+          accessibilityLabel={t('common.moreOptions')}
           onPress={() => album.data && actions.open(album.data)}
         />
         <View style={{ flex: 1 }} />
         <RadioPill id={id} />
         <CircleAction
           name="shuffle"
-          label="Shuffle album"
+          label={t('detail.shuffleAlbum')}
           onPress={() => {
             if (collection.preparing) return;
             if (!tracks.hasNextPage && items.length) {
@@ -123,7 +125,7 @@ export default function AlbumScreen() {
             if (album.data) void playItem(album.data, { contextId: id });
           }}
           style={[styles.play, { backgroundColor: c.accent }]}
-          accessibilityLabel={collection.busy ? 'Loading' : collection.playing ? 'Pause' : 'Play'}>
+          accessibilityLabel={t(collection.busy ? 'common.loading' : collection.playing ? 'common.pause' : 'common.play')}>
           {collection.busy ? (
             <ActivityIndicator color={c.onAccent} />
           ) : (
@@ -135,7 +137,7 @@ export default function AlbumScreen() {
       {discs.map((group) => (
         <View key={group.disc}>
           {multiDisc ? (
-            <Text style={[styles.disc, { color: c.textMuted }]}>Disc {group.disc}</Text>
+            <Text style={[styles.disc, { color: c.textMuted }]}>{t('detail.disc', { disc: group.disc })}</Text>
           ) : null}
           {group.tracks.map((item, index) => (
             <TrackRow
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginTop: 10,
   },
-  artistName: { fontWeight: '700', fontSize: 14 },
+  artistName: { fontWeight: '700', fontSize: 14, flexShrink: 1 },
   meta: { paddingHorizontal: spacing.lg, marginTop: 6, fontSize: 13 },
   disc: {
     paddingHorizontal: spacing.lg,

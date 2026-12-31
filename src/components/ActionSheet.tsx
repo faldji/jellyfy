@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radii, spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { useColors } from '@/theme/useColors';
 
 export type SheetAction = {
@@ -36,6 +37,7 @@ export function ActionSheetHost() {
   const [sheet, setSheet] = useState<Presented | null>(current);
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
 
   useEffect(() => {
     listeners.add(setSheet);
@@ -55,7 +57,7 @@ export function ActionSheetHost() {
       presentationStyle="overFullScreen"
       statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: c.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Dismiss" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
         <View style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + spacing.md }]}>
           {sheet?.title ? <Text style={[styles.title, { color: c.text }]}>{sheet.title}</Text> : null}
           {sheet?.subtitle ? <Text style={[styles.sub, { color: c.textSub }]}>{sheet.subtitle}</Text> : null}
@@ -80,7 +82,7 @@ export function ActionSheetHost() {
             </Pressable>
           ))}
           <Pressable onPress={close} style={[styles.cancel, { backgroundColor: c.elevate }]}>
-            <Text style={[styles.cancelText, { color: c.text }]}>Cancel</Text>
+            <Text style={[styles.cancelText, { color: c.text }]}>{t('common.cancel')}</Text>
           </Pressable>
         </View>
       </View>

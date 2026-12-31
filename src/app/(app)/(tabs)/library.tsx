@@ -28,8 +28,8 @@ import { useTrackActions } from '@/components/useTrackActions';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { radii, spacing } from '@/constants/theme';
+import { useT, type MessageKey } from '@/i18n';
 import { hrefForItem } from '@/lib/navigation';
-import { plural } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
 import { type LibrarySort, type LibraryTab, useLibrary } from '@/store/library';
@@ -37,18 +37,18 @@ import { usePlayer } from '@/store/player';
 import { useUi } from '@/store/ui';
 import { useColors } from '@/theme/useColors';
 
-const TABS: { key: LibraryTab; label: string }[] = [
-  { key: 'playlists', label: 'Playlists' },
-  { key: 'albums', label: 'Albums' },
-  { key: 'artists', label: 'Artists' },
-  { key: 'tracks', label: 'Tracks' },
+const TABS: { key: LibraryTab; label: MessageKey }[] = [
+  { key: 'playlists', label: 'common.playlists' },
+  { key: 'albums', label: 'common.albums' },
+  { key: 'artists', label: 'common.artists' },
+  { key: 'tracks', label: 'common.songs' },
 ];
 
-const SORTS: { key: LibrarySort; label: string; hint: string }[] = [
-  { key: 'recents', label: 'Recents', hint: 'Last played' },
-  { key: 'added', label: 'Recently added', hint: 'Date added to the library' },
-  { key: 'alpha', label: 'Alphabetical', hint: 'A to Z' },
-  { key: 'artist', label: 'Artist', hint: 'Album artist, then title' },
+const SORTS: { key: LibrarySort; label: MessageKey }[] = [
+  { key: 'recents', label: 'library.sortRecent' },
+  { key: 'added', label: 'library.sortAdded' },
+  { key: 'alpha', label: 'library.sortAlpha' },
+  { key: 'artist', label: 'common.artist' },
 ];
 
 const GRID_GAP = 12;
@@ -75,6 +75,7 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const c = useColors();
+  const t = useT();
   const { width } = useWindowDimensions();
   const parentId = useMusicParent();
   const userName = useAuth((s) => s.session?.userName);
@@ -125,7 +126,7 @@ export default function LibraryScreen() {
   );
   const total = query.data?.pages[0]?.totalRecordCount;
   const showPins = (tab === 'all' || tab === 'playlists') && !likedOnly && !grid;
-  const sortLabel = SORTS.find((entry) => entry.key === sort)?.label ?? 'Recents';
+  const sortLabel = t(SORTS.find((entry) => entry.key === sort)?.label ?? 'library.sortRecent');
   const availableSorts = tab === 'artists' || tab === 'playlists' ? SORTS.filter((entry) => entry.key !== 'artist') : SORTS;
 
   useEffect(() => {
@@ -147,8 +148,10 @@ export default function LibraryScreen() {
           <Pressable style={styles.pinRow} onPress={() => router.push('/likes')}>
             <LikedCover size={64} />
             <View style={styles.pinMeta}>
-              <Text style={[styles.pinName, { color: c.text }]}>Liked Songs</Text>
-              <Text style={[styles.pinSub, { color: c.textSub }]}>Playlist • {userName ?? 'you'}</Text>
+              <Text style={[styles.pinName, { color: c.text }]}>{t('common.likedSongs')}</Text>
+              <Text style={[styles.pinSub, { color: c.textSub }]}>
+                {userName ? t('library.playlistByName', { name: userName }) : t('library.playlistByYou')}
+              </Text>
             </View>
           </Pressable>
           <Pressable style={styles.pinRow} onPress={() => router.push('/downloads')}>
@@ -156,9 +159,11 @@ export default function LibraryScreen() {
               <Ionicons name="arrow-down" size={22} color={c.onAccent} />
             </View>
             <View style={styles.pinMeta}>
-              <Text style={[styles.pinName, { color: c.text }]}>Downloads</Text>
+              <Text style={[styles.pinName, { color: c.text }]}>{t('common.downloads')}</Text>
               <Text style={[styles.pinSub, { color: c.textSub }]}>
-                {activeDownloads > 0 ? `Downloading ${plural(activeDownloads, 'song')}` : plural(downloadCount, 'track')}
+                {activeDownloads > 0
+                  ? t('library.downloadingCount', { count: activeDownloads })
+                  : t('common.songCount', { count: downloadCount })}
               </Text>
             </View>
           </Pressable>
@@ -170,17 +175,19 @@ export default function LibraryScreen() {
           onPress={() => setSortOpen(true)}
           style={styles.sortBtn}
           accessibilityRole="button"
-          accessibilityLabel={`Sort: ${sortLabel}`}>
+          accessibilityLabel={t('library.sortButton', { sort: sortLabel })}>
           <Ionicons name="swap-vertical" size={16} color={c.text} />
-          <Text style={[styles.sortLabel, { color: c.text }]}>{sortLabel}</Text>
+          <Text style={[styles.sortLabel, { color: c.text }]} numberOfLines={1}>{sortLabel}</Text>
         </Pressable>
         <View style={styles.sortRight}>
           {typeof total === 'number' ? (
-            <Text style={[styles.count, { color: c.textMuted }]}>{plural(total, tab === 'tracks' ? 'song' : 'item')}</Text>
+            <Text style={[styles.count, { color: c.textMuted }]}>
+              {t(tab === 'tracks' ? 'common.songCount' : 'common.itemCount', { count: total })}
+            </Text>
           ) : null}
           <IconButton
             name={grid ? 'list' : 'grid-outline'}
-            accessibilityLabel={grid ? 'List view' : 'Grid view'}
+            accessibilityLabel={grid ? t('library.listView') : t('library.gridView')}
             onPress={() => setLayout(grid ? 'list' : 'grid')}
           />
         </View>
@@ -191,16 +198,16 @@ export default function LibraryScreen() {
   const empty = query.isError ? (
     <EmptyState
       icon="cloud-offline-outline"
-      title="Couldn’t load your library"
-      subtitle="Check your connection to the server."
-      actionLabel="Try again"
+      title={t('library.loadFailed')}
+      subtitle={t('library.loadFailedHint')}
+      actionLabel={t('common.retry')}
       onAction={() => void query.refetch()}
     />
   ) : !query.isLoading && items.length === 0 ? (
       <EmptyState
         icon={likedOnly ? 'heart-outline' : 'library-outline'}
-        title="Nothing here yet"
-        subtitle={likedOnly ? 'Like something to see it here.' : 'Add music in Jellyfin, then pull to refresh.'}
+        title={t('library.emptyTitle')}
+        subtitle={likedOnly ? t('library.emptyLikedHint') : t('library.emptyHint')}
       />
     ) : undefined;
 
@@ -209,11 +216,11 @@ export default function LibraryScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <UserAvatar onPress={() => router.push('/settings')} />
-          <Text style={[styles.title, { color: c.text }]}>Your Library</Text>
+          <Text style={[styles.title, { color: c.text }]}>{t('common.library')}</Text>
         </View>
         <View style={styles.headerActions}>
-          <IconButton name="search" accessibilityLabel="Search" onPress={() => router.push('/(app)/(tabs)/search')} />
-          <IconButton name="add" accessibilityLabel="Create" onPress={openCreate} />
+          <IconButton name="search" accessibilityLabel={t('common.search')} onPress={() => router.push('/(app)/(tabs)/search')} />
+          <IconButton name="add" accessibilityLabel={t('common.create')} onPress={openCreate} />
         </View>
       </View>
 
@@ -238,7 +245,7 @@ export default function LibraryScreen() {
                   },
                 ]}>
                 {active ? <Ionicons name="close" size={14} color={c.bg} /> : null}
-                <Text style={[styles.chipText, { color: active ? c.bg : c.text }]}>{item.label}</Text>
+                <Text style={[styles.chipText, { color: active ? c.bg : c.text }]}>{t(item.label)}</Text>
               </Pressable>
             );
           }}
@@ -253,7 +260,7 @@ export default function LibraryScreen() {
                 },
               ]}>
               <Ionicons name={likedOnly ? 'heart' : 'heart-outline'} size={13} color={likedOnly ? c.onAccent : c.text} />
-              <Text style={[styles.chipText, { color: likedOnly ? c.onAccent : c.text }]}>Liked</Text>
+              <Text style={[styles.chipText, { color: likedOnly ? c.onAccent : c.text }]}>{t('library.likedFilter')}</Text>
             </Pressable>
           }
         />
@@ -295,14 +302,14 @@ export default function LibraryScreen() {
                   {item.name}
                 </Text>
                 <Text style={[styles.tileSub, { color: c.textSub }]} numberOfLines={2}>
-                  {librarySubtitle(item, userName)}
+                  {librarySubtitle(item, userName, t)}
                 </Text>
               </Pressable>
             </View>
           ) : (
             <LibraryRow
               item={item}
-              subtitle={librarySubtitle(item, userName)}
+              subtitle={librarySubtitle(item, userName, t)}
               onPress={() => openItem(item, index)}
               onMore={item.type === 'Audio' ? () => actions.open(item) : undefined}
             />
@@ -330,7 +337,7 @@ export default function LibraryScreen() {
           query.isFetchingNextPage ? (
             <ActivityIndicator color={c.text} style={{ marginVertical: 20 }} />
           ) : items.length > 0 && !query.hasNextPage ? (
-            <Text style={[styles.end, { color: c.textMuted }]}>You’re all caught up</Text>
+            <Text style={[styles.end, { color: c.textMuted }]}>{t('library.end')}</Text>
           ) : (
             <View style={{ height: 12 }} />
           )
@@ -358,10 +365,10 @@ export default function LibraryScreen() {
       />
       <ActionSheet
         visible={sortOpen}
-        title="Sort by"
+        title={t('library.sortBy')}
         actions={availableSorts.map((entry) => ({
           key: entry.key,
-          label: sort === entry.key ? `✓  ${entry.label}` : entry.label,
+          label: sort === entry.key ? `✓  ${t(entry.label)}` : t(entry.label),
           onPress: () => setSort(entry.key),
         }))}
         onClose={() => setSortOpen(false)}
@@ -378,9 +385,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
   headerActions: { flexDirection: 'row', gap: 4 },
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, flexShrink: 1 },
   chipWrap: { marginTop: 4, flexGrow: 0, flexShrink: 0 },
   chipList: { flexGrow: 0 },
   list: { flex: 1 },
@@ -405,8 +412,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 6,
   },
-  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
-  sortLabel: { fontWeight: '800', fontSize: 14 },
+  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, flexShrink: 1, minWidth: 0 },
+  sortLabel: { fontWeight: '800', fontSize: 14, flexShrink: 1 },
   sortRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   count: { fontSize: 12, fontWeight: '600' },
   pinRow: {

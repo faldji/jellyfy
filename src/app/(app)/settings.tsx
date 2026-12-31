@@ -16,6 +16,7 @@ import { PLAY_ALL_LIMITS } from '@/lib/play-all';
 import { SrStatus } from '@/components/SrStatus';
 import { StatusBarCover } from '@/components/StatusBarCover';
 import { radii, spacing } from '@/constants/theme';
+import { LANGUAGES, useT, type MessageKey } from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
@@ -23,15 +24,18 @@ import { useSettings } from '@/store/settings';
 import { ACCENT_SWATCHES, previewColors, THEME_META, type AccentId } from '@/theme/palettes';
 import { useColors } from '@/theme/useColors';
 
-const QUALITIES: { key: StreamQuality; label: string; hint: string }[] = [
-  { key: 'original', label: 'Original', hint: 'Best available · MP3 in the browser' },
-  { key: 'high', label: 'High', hint: '320 kbps' },
-  { key: 'normal', label: 'Normal', hint: '192 kbps' },
-  { key: 'low', label: 'Low', hint: '96 kbps' },
+const QUALITIES: { key: StreamQuality; label: MessageKey; hint: MessageKey | null; kbps?: number }[] = [
+  { key: 'original', label: 'settings.quality.original', hint: 'settings.quality.originalHint' },
+  { key: 'high', label: 'settings.quality.high', hint: null, kbps: 320 },
+  { key: 'normal', label: 'settings.quality.normal', hint: null, kbps: 192 },
+  { key: 'low', label: 'settings.quality.low', hint: null, kbps: 96 },
 ];
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const t = useT();
+  const language = useSettings((s) => s.language);
+  const setLanguage = useSettings((s) => s.setLanguage);
   const insets = useSafeAreaInsets();
   const c = useColors();
   const session = useAuth((s) => s.session);
@@ -60,12 +64,12 @@ export default function SettingsScreen() {
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}>
       <View style={styles.nav}>
-        <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
-        <Text style={[styles.title, { color: c.text }]}>Settings</Text>
+        <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={() => closeOverlay(router)} />
+        <Text style={[styles.title, { color: c.text }]}>{t('settings.title')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <Text style={[styles.section, { color: c.textSub }]}>Account</Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.account')}</Text>
       <GlassSurface style={[styles.card, { borderColor: c.hairline }]}>
         <Text style={[styles.rowTitle, { color: c.text }]}>{session?.userName}</Text>
         <Text style={[styles.hint, { color: c.textSub }]}>{session?.serverName}</Text>
@@ -73,8 +77,31 @@ export default function SettingsScreen() {
         <Text style={[styles.hint, { color: c.textSub }]}>{resolveDeviceName()}</Text>
       </GlassSurface>
 
-      <Text style={[styles.section, { color: c.textSub }]}>Theme</Text>
-      <Text style={[styles.blurb, { color: c.textMuted }]}>Choose how the app looks.</Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.language')}</Text>
+      <View style={styles.languageRow}>
+        {[{ id: 'system' as const, name: t('settings.languageSystem') }, ...LANGUAGES].map((item) => {
+          const active = language === item.id;
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() => setLanguage(item.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={[
+                styles.languageChip,
+                { backgroundColor: active ? c.accent : c.elevate, borderColor: active ? c.accent : c.hairline },
+              ]}>
+              <Text style={[styles.languageName, { color: active ? c.onAccent : c.text }]}>{item.name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {language === 'system' ? (
+        <Text style={[styles.blurb, styles.languageHint, { color: c.textMuted }]}>{t('settings.languageSystemHint')}</Text>
+      ) : null}
+
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.theme')}</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.themeBlurb')}</Text>
       <View style={styles.themeGrid}>
         {THEME_META.map((item) => {
           const preview = previewColors(item.id);
@@ -95,16 +122,16 @@ export default function SettingsScreen() {
                 <View style={[styles.dot, { backgroundColor: preview.elevate }]} />
                 <View style={[styles.dot, { backgroundColor: preview.text }]} />
               </View>
-              <Text style={[styles.themeName, { color: preview.text }]}>{item.label}</Text>
+              <Text style={[styles.themeName, { color: preview.text }]}>{t(item.label)}</Text>
               <Text style={[styles.themeHint, { color: preview.textMuted }]} numberOfLines={2}>
-                {item.hint}
+                {t(item.hint)}
               </Text>
             </Pressable>
           );
         })}
       </View>
 
-      <Text style={[styles.section, { color: c.textSub }]}>Accent color</Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.accentColor')}</Text>
       <View style={styles.accentRow}>
         {ACCENT_SWATCHES.map((item) => {
           const hex = item.id === 'theme' ? c.accent : item.hex;
@@ -113,7 +140,7 @@ export default function SettingsScreen() {
             <Pressable
               key={item.id}
               onPress={() => setAccentId(item.id as AccentId)}
-              accessibilityLabel={item.label}
+              accessibilityLabel={t(item.label)}
               style={[
                 styles.accentDot,
                 {
@@ -127,21 +154,21 @@ export default function SettingsScreen() {
         })}
       </View>
 
-      <Text style={[styles.section, { color: c.textSub }]}>Smart Recommendations</Text>
-      <Text style={[styles.blurb, { color: c.textMuted }]}>
-        Optional plugin. When off, Jellyfy uses Jellyfin only. The service URL is separate from your Jellyfin address.
-      </Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.sr.title')}</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.sr.blurb')}</Text>
       <Pressable
         style={[styles.option, { borderBottomColor: c.hairline }]}
         onPress={() => setSrEnabled(!srEnabled)}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.rowTitle, { color: c.text }]}>Use Smart Recommendations</Text>
+          <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.sr.use')}</Text>
           <Text style={[styles.hint, { color: c.textSub }]}>
-            {srEnabled && !normalizeServerUrl(srBaseUrl)
-              ? 'Add a service URL below to turn this on'
-              : srEnabled
-                ? 'Radio, Home recommendations, and listening events'
-                : 'Disabled'}
+            {t(
+              srEnabled && !normalizeServerUrl(srBaseUrl)
+                ? 'settings.sr.needsAddress'
+                : srEnabled
+                  ? 'settings.sr.on'
+                  : 'settings.off',
+            )}
           </Text>
         </View>
         <View
@@ -158,23 +185,22 @@ export default function SettingsScreen() {
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
+        accessibilityLabel={t('settings.sr.address')}
         placeholder="https://sr.example.com"
         placeholderTextColor={c.textMuted}
         style={[styles.urlInput, { backgroundColor: c.elevate, color: c.text }]}
       />
       <SrStatus />
 
-      <Text style={[styles.section, { color: c.textSub }]}>Play on another device</Text>
-      <Text style={[styles.blurb, { color: c.textMuted }]}>
-        Send the queue to another Jellyfin client, and let other clients control this one. Off asks the server nothing.
-      </Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.remote.title')}</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.remote.blurb')}</Text>
       <Pressable
         style={[styles.option, { borderBottomColor: c.hairline }]}
         onPress={() => setRemoteControlEnabled(!remoteControlEnabled)}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.rowTitle, { color: c.text }]}>Play on another device</Text>
+          <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.remote.title')}</Text>
           <Text style={[styles.hint, { color: c.textSub }]}>
-            {remoteControlEnabled ? 'Controllable from other devices' : 'Disabled'}
+            {t(remoteControlEnabled ? 'settings.remote.on' : 'settings.off')}
           </Text>
         </View>
         <View
@@ -188,13 +214,11 @@ export default function SettingsScreen() {
         />
       </Pressable>
 
-      <Text style={[styles.section, { color: c.textSub }]}>Home</Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.homeTitle')}</Text>
       <HomeLayoutEditor />
 
-      <Text style={[styles.section, { color: c.textSub }]}>Play all limit</Text>
-      <Text style={[styles.blurb, { color: c.textMuted }]}>
-        How many songs to queue when you play an album, artist, or playlist.
-      </Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.playAll.title')}</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.playAll.blurb')}</Text>
       {PLAY_ALL_LIMITS.map((item) => {
         const active = playAllLimit === item.key;
         return (
@@ -203,8 +227,10 @@ export default function SettingsScreen() {
             style={[styles.option, { borderBottomColor: c.hairline }]}
             onPress={() => setPlayAllLimit(item.key)}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: c.text }]}>{item.label}</Text>
-              <Text style={[styles.hint, { color: c.textSub }]}>{item.hint}</Text>
+              <Text style={[styles.rowTitle, { color: c.text }]}>
+                {item.key ? t('settings.playAll.limit', { count: item.key }) : t('settings.playAll.noLimit')}
+              </Text>
+              <Text style={[styles.hint, { color: c.textSub }]}>{t(item.hint)}</Text>
             </View>
             <View
               style={[
@@ -216,23 +242,21 @@ export default function SettingsScreen() {
         );
       })}
 
-      <Text style={[styles.section, { color: c.textSub }]}>Equalizer</Text>
-      <Text style={[styles.blurb, { color: c.textMuted }]}>
-        Playback tone for this device. It is separate from the phone volume buttons.
-      </Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.equalizer')}</Text>
+      <Text style={[styles.blurb, { color: c.textMuted }]}>{t('settings.equalizerBlurb')}</Text>
       <Pressable
         style={[styles.option, { borderBottomColor: c.hairline }]}
         onPress={() => setEqOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel="Equalizer">
+        accessibilityLabel={t('settings.equalizer')}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.rowTitle, { color: c.text }]}>Equalizer</Text>
-          <Text style={[styles.hint, { color: c.textSub }]}>{eqEnabled ? 'On' : 'Off'}</Text>
+          <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.equalizer')}</Text>
+          <Text style={[styles.hint, { color: c.textSub }]}>{t(eqEnabled ? 'settings.on' : 'settings.off')}</Text>
         </View>
       </Pressable>
       <EqSheet open={eqOpen} onClose={() => setEqOpen(false)} />
 
-      <Text style={[styles.section, { color: c.textSub }]}>Streaming quality</Text>
+      <Text style={[styles.section, { color: c.textSub }]}>{t('settings.quality.title')}</Text>
       {QUALITIES.map((item) => {
         const active = quality === item.key;
         return (
@@ -245,8 +269,10 @@ export default function SettingsScreen() {
               void usePlayer.getState().reloadCurrent();
             }}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: c.text }]}>{item.label}</Text>
-              <Text style={[styles.hint, { color: c.textSub }]}>{item.hint}</Text>
+              <Text style={[styles.rowTitle, { color: c.text }]}>{t(item.label)}</Text>
+              <Text style={[styles.hint, { color: c.textSub }]}>
+                {item.hint ? t(item.hint) : `${item.kbps} kbps`}
+              </Text>
             </View>
             <View
               style={[
@@ -259,7 +285,7 @@ export default function SettingsScreen() {
       })}
 
       <Pressable style={[styles.option, { borderBottomColor: c.hairline }]} onPress={() => useRecents.getState().clear()}>
-        <Text style={[styles.rowTitle, { color: c.text }]}>Clear recently played</Text>
+        <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.clearRecents')}</Text>
       </Pressable>
 
       <Pressable
@@ -267,7 +293,7 @@ export default function SettingsScreen() {
         onPress={() => {
           void logout().then(() => router.replace('/login'));
         }}>
-        <Text style={[styles.rowTitle, { color: c.danger }]}>Log out</Text>
+        <Text style={[styles.rowTitle, { color: c.danger }]}>{t('settings.logOut')}</Text>
       </Pressable>
     </ScrollView>
     <StatusBarCover />
@@ -334,6 +360,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   accentT: { color: '#fff', fontWeight: '900', fontSize: 12 },
+  languageRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: spacing.lg },
+  languageChip: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 8 },
+  languageName: { fontSize: 14, fontWeight: '600' },
+  languageHint: { marginTop: 10, marginBottom: 0 },
   option: {
     marginHorizontal: spacing.lg,
     paddingVertical: 14,

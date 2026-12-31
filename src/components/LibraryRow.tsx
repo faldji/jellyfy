@@ -6,20 +6,23 @@ import { CoverArt } from '@/components/CoverArt';
 import { CoverActions, isItemActive } from '@/components/CoverActions';
 import { IconButton } from '@/components/IconButton';
 import { spacing } from '@/constants/theme';
+import { translate, useT, type Translate } from '@/i18n';
 import { artistLine } from '@/lib/format';
 import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { usePlayer } from '@/store/player';
 import { useColors } from '@/theme/useColors';
 
-export function librarySubtitle(item: BaseItem, userName?: string | null): string {
-  if (item.type === 'MusicArtist') return 'Artist';
-  if (item.type === 'Playlist') return `Playlist • ${userName ?? 'you'}`;
+export function librarySubtitle(item: BaseItem, userName?: string | null, t: Translate = translate): string {
+  if (item.type === 'MusicArtist') return t('common.artist');
+  if (item.type === 'Playlist') {
+    return userName != null ? t('shared.row.playlistBy', { owner: userName }) : t('shared.row.playlistByYou');
+  }
   if (item.type === 'MusicAlbum') {
     const artist = artistLine(item);
-    return artist ? `Album • ${artist}` : 'Album';
+    return artist ? t('shared.row.albumBy', { artist }) : t('common.album');
   }
   const artist = artistLine(item);
-  return artist ? `Song • ${artist}` : 'Song';
+  return artist ? t('shared.row.songBy', { artist }) : t('common.song');
 }
 
 type Props = {
@@ -31,6 +34,7 @@ type Props = {
 
 export function LibraryRow({ item, subtitle, onPress, onMore }: Props) {
   const c = useColors();
+  const t = useT();
   const current = usePlayer((s) => s.current);
   const playing = useTransportPlaying();
   const contextId = usePlayer((s) => s.contextId);
@@ -62,8 +66,7 @@ export function LibraryRow({ item, subtitle, onPress, onMore }: Props) {
             {item.name}
           </Text>
           <Text style={[styles.sub, { color: active && playing ? c.accent : c.textSub }]} numberOfLines={1}>
-            {active && playing ? 'Playing • ' : ''}
-            {subtitle}
+            {active && playing ? t('shared.row.playing', { details: subtitle ?? '' }) : subtitle}
           </Text>
         </View>
       </Pressable>
@@ -71,11 +74,11 @@ export function LibraryRow({ item, subtitle, onPress, onMore }: Props) {
         name={liked ? 'heart' : 'heart-outline'}
         size={18}
         color={liked ? c.accent : c.textSub}
-        accessibilityLabel={liked ? 'Unlike' : 'Like'}
+        accessibilityLabel={t(liked ? 'common.unlike' : 'common.like')}
         onPress={() => favorite.mutate({ item, favorite: !liked })}
       />
       {onMore ? (
-        <IconButton name="ellipsis-horizontal" size={20} color={c.textSub} onPress={onMore} accessibilityLabel="More" />
+        <IconButton name="ellipsis-horizontal" size={20} color={c.textSub} onPress={onMore} accessibilityLabel={t('common.moreOptions')} />
       ) : null}
     </View>
   );

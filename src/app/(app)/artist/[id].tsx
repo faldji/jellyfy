@@ -32,13 +32,14 @@ import { usePlayer } from '@/store/player';
 import { useToast } from '@/store/toast';
 import { useColors } from '@/theme/useColors';
 import { StatusBarCover } from '@/components/StatusBarCover';
-import { plural } from '@/lib/format';
+import { useT } from '@/i18n';
 
 export default function ArtistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const session = useAuth((s) => s.session);
   const parentId = useMusicParent();
   const artist = useItem(id);
@@ -132,7 +133,7 @@ export default function ArtistScreen() {
           />
         ) : null}
         <View style={[styles.heroNav, { paddingTop: insets.top + 8 }]}>
-          <Pressable onPress={() => closeOverlay(router)} style={styles.back} accessibilityLabel="Back">
+          <Pressable onPress={() => closeOverlay(router)} style={styles.back} accessibilityLabel={t('common.back')}>
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
         </View>
@@ -141,10 +142,10 @@ export default function ArtistScreen() {
 
       <Text style={[styles.listeners, { color: c.textMuted }]}>
         {albumTotal
-          ? plural(albumTotal, 'album')
+          ? t('common.albumCount', { count: albumTotal })
           : artist.data?.songCount
-            ? plural(artist.data.songCount, 'song')
-            : 'Artist'}
+            ? t('common.songCount', { count: artist.data.songCount })
+            : t('common.artist')}
       </Text>
 
       <View style={styles.actions}>
@@ -154,8 +155,8 @@ export default function ArtistScreen() {
             styles.follow,
             { borderColor: following ? c.accent : c.text, backgroundColor: following ? c.accent : 'transparent' },
           ]}>
-          <Text style={{ color: following ? c.onAccent : c.text, fontWeight: '700' }}>
-            {following ? 'Following' : 'Follow'}
+          <Text style={{ color: following ? c.onAccent : c.text, fontWeight: '700' }} numberOfLines={1}>
+            {following ? t('detail.following') : t('detail.follow')}
           </Text>
         </Pressable>
         <RadioPill id={id} />
@@ -163,14 +164,14 @@ export default function ArtistScreen() {
           <IconButton
             name="download-outline"
             color={c.textSub}
-            accessibilityLabel="Download songs"
+            accessibilityLabel={t('detail.downloadSongs')}
             onPress={() => watchDownload(useDownloads.getState().downloadCollection(artist.data!), toast)}
           />
         )}
         <View style={{ flex: 1 }} />
         <CircleAction
           name="shuffle"
-          label="Shuffle"
+          label={t('common.shuffle')}
           onPress={() => {
             if (collection.preparing) return;
             if (artist.data) void playItem(artist.data, { shuffle: true, contextId: id });
@@ -185,7 +186,7 @@ export default function ArtistScreen() {
             if (artist.data) void playItem(artist.data, { contextId: id });
           }}
           style={[styles.play, { backgroundColor: c.accent }]}
-          accessibilityLabel={collection.busy ? 'Loading' : collection.playing ? 'Pause' : 'Play'}>
+          accessibilityLabel={t(collection.busy ? 'common.loading' : collection.playing ? 'common.pause' : 'common.play')}>
           {collection.busy ? (
             <ActivityIndicator color={c.onAccent} />
           ) : (
@@ -195,7 +196,7 @@ export default function ArtistScreen() {
       </View>
 
       {songs.length ? (
-        <Section title="Popular">
+        <Section title={t('detail.popular')}>
           {songs.map((item, index) => (
             <TrackRow
               key={item.id}
@@ -214,7 +215,7 @@ export default function ArtistScreen() {
 
       {visibleAlbums.length ? (
         <Section
-          title="Albums"
+          title={t('common.albums')}
           onSeeAll={
             moreAlbums && !showAllAlbums
               ? () => {
@@ -229,7 +230,11 @@ export default function ArtistScreen() {
             <LibraryRow
               key={item.id}
               item={item}
-              subtitle={`Album${item.productionYear ? ` • ${item.productionYear}` : ''}`}
+              subtitle={
+                item.productionYear
+                  ? t('detail.albumWithYear', { year: String(item.productionYear) })
+                  : t('common.album')
+              }
               onPress={() => router.push(hrefForItem(item))}
             />
           ))}
@@ -240,7 +245,7 @@ export default function ArtistScreen() {
       ) : null}
 
       {featured.length ? (
-        <Section title="Appears on">
+        <Section title={t('detail.appearsOn')}>
           <HorizontalRail>
             {featured.map((item) => (
               <MediaCard key={item.id} item={item} onPress={() => router.push(hrefForItem(item))} />
@@ -250,13 +255,13 @@ export default function ArtistScreen() {
       ) : null}
 
       {artist.data?.overview ? (
-        <Section title="About">
+        <Section title={t('detail.about')}>
           <Text style={{ color: c.textSub, paddingHorizontal: 16, lineHeight: 20 }}>{artist.data.overview}</Text>
         </Section>
       ) : null}
 
       {fansAlsoLike.data?.length ? (
-        <Section title="Fans also like">
+        <Section title={t('detail.fansAlsoLike')}>
           <HorizontalRail>
             {fansAlsoLike.data.map((item) => (
               <MediaCard key={item.id} item={item} onPress={() => router.push(hrefForItem(item))} />
@@ -307,6 +312,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 8,
+    flexShrink: 1,
   },
   play: {
     width: 52,

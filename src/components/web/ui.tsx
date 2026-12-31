@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { useColors } from '@/theme/useColors';
 
-export type IconName = ComponentProps<typeof Ionicons>['name'];
+export type IconName = GlyphName;
 
 /** One shared stylesheet so every desktop control gets the same hover, focus and reveal behavior. */
 export function WebStyles() {
@@ -46,11 +46,10 @@ type BtnProps = {
   filled?: boolean;
   style?: CSSProperties;
   className?: string;
-  badge?: string;
 };
 
 /** Round icon button with a native tooltip and a visible keyboard focus ring. */
-export function IconBtn({ name, label, onClick, active, disabled, size = 20, box = 36, filled, style, className, badge, iconColor }: BtnProps) {
+export function IconBtn({ name, label, onClick, active, disabled, size = 20, box = 36, filled, style, className, iconColor }: BtnProps) {
   const c = useColors();
   return (
     <button
@@ -71,10 +70,7 @@ export function IconBtn({ name, label, onClick, active, disabled, size = 20, box
         ...(filled ? { background: c.text } : null),
         ...style,
       }}>
-      <Ionicons name={name} size={size} color={iconColor ?? (filled ? c.bg : active ? c.accent : c.textSub)} />
-      {badge ? (
-        <span style={{ position: 'absolute', top: 3, right: 3, fontSize: 9, fontWeight: 800, color: c.accent }}>{badge}</span>
-      ) : null}
+      <Glyph name={name} size={size} color={iconColor ?? (filled ? c.bg : active ? c.accent : c.textSub)} />
     </button>
   );
 }

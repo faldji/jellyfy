@@ -8,6 +8,7 @@ import type { BaseItem, LyricDto } from '@/api/types';
 import { IconButton } from '@/components/IconButton';
 import { spacing } from '@/constants/theme';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
+import { useT } from '@/i18n';
 import { colorFromId } from '@/lib/hash-color';
 import { usePlayer } from '@/store/player';
 
@@ -50,6 +51,7 @@ type Props = {
 };
 
 export function LyricsCard({ open, onClose, remote }: Props) {
+  const t = useT();
   const localCurrent = usePlayer((s) => s.current);
   const localPosition = usePlayer((s) => s.position);
   const current = remote ? remote.item : localCurrent;
@@ -143,7 +145,7 @@ export function LyricsCard({ open, onClose, remote }: Props) {
             <View>
               <SheetGrabber color="rgba(255,255,255,0.7)" />
               <View style={styles.sheetNav}>
-                <IconButton name="chevron-down" color="#fff" accessibilityLabel="Close lyrics" onPress={dismiss} />
+                <IconButton name="chevron-down" color="#fff" accessibilityLabel={t('shared.lyrics.close')} onPress={dismiss} />
                 <Text style={styles.sheetTitle} numberOfLines={1}>
                   {current.name}
                 </Text>
@@ -154,11 +156,11 @@ export function LyricsCard({ open, onClose, remote }: Props) {
           {loading ? (
             <View style={styles.center}>
               <ActivityIndicator color="#fff" />
-              <Text style={styles.message}>Loading lyrics…</Text>
+              <Text style={styles.message}>{t('shared.lyrics.loading')}</Text>
             </View>
           ) : empty ? (
             <View style={styles.center}>
-              <Text style={styles.message}>No lyrics for this track</Text>
+              <Text style={styles.message}>{t('shared.lyrics.none')}</Text>
             </View>
           ) : (
             <ScrollView
@@ -180,7 +182,7 @@ export function LyricsCard({ open, onClose, remote }: Props) {
             </ScrollView>
           )}
           {!loading && !empty ? (
-            <Text style={styles.hint}>{synced ? 'Synced lyrics' : 'Lyrics'}</Text>
+            <Text style={styles.hint}>{t(synced ? 'shared.lyrics.synced' : 'common.lyrics')}</Text>
           ) : null}
         </SheetSurface>
       </GestureHandlerRootView>

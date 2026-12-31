@@ -1,4 +1,5 @@
 import type { BaseItem } from '@/api/types';
+import { currentLanguage, formatNumber, translate, type MessageKey } from '@/i18n';
 import { isAudio } from '@/lib/media';
 
 const AUDIO_EXTENSIONS = new Set([
@@ -22,12 +23,13 @@ const EXTENSION_ALIAS: Record<string, string> = {
   mp4a: 'm4a',
 };
 
-const SAFE_DOWNLOAD_ERRORS = new Set([
-  'Downloads are available in the iOS and Android apps.',
-  'Not signed in.',
-  'This item cannot be downloaded.',
-  'Nothing to download.',
-  'Could not download.',
+/** Errors the download code throws itself; anything else gets the general message. */
+const SAFE_DOWNLOAD_ERRORS = new Map<string, MessageKey>([
+  ['Downloads are available in the iOS and Android apps.', 'errors.downloadsUnavailable'],
+  ['Not signed in.', 'errors.notSignedIn'],
+  ['This item cannot be downloaded.', 'errors.cannotDownload'],
+  ['Nothing to download.', 'errors.nothingToDownload'],
+  ['Could not download.', 'errors.download'],
 ]);
 
 export type DownloadBatch = {
@@ -68,22 +70,22 @@ export function downloadFileName(id: string, extension: string): string {
 
 export function downloadErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
-  if (SAFE_DOWNLOAD_ERRORS.has(message)) return message;
-  return 'Could not download.';
+  return translate(SAFE_DOWNLOAD_ERRORS.get(message) ?? 'errors.download');
 }
 
 export function downloadBatchMessage(batch: DownloadBatch): string {
-  if ((batch.cancelled ?? 0) > 0 && batch.saved === 0 && batch.failed === 0) return 'Download cancelled.';
-  if (batch.saved === 0 && batch.failed === 0 && batch.skipped === 0) return 'Nothing to download.';
-  if (batch.saved === 0 && batch.failed === 0) return 'Already downloaded';
-  if (batch.saved === 0) return 'Could not download.';
-  const saved = batch.saved === 1 ? 'Downloaded' : `Downloaded ${batch.saved} songs`;
+  if ((batch.cancelled ?? 0) > 0 && batch.saved === 0 && batch.failed === 0) return translate('errors.downloadCancelled');
+  if (batch.saved === 0 && batch.failed === 0 && batch.skipped === 0) return translate('errors.nothingToDownload');
+  if (batch.saved === 0 && batch.failed === 0) return translate('errors.alreadyDownloaded');
+  if (batch.saved === 0) return translate('errors.download');
+  const saved =
+    batch.saved === 1 ? translate('errors.downloaded') : translate('errors.downloadedCount', { count: batch.saved });
   if (batch.failed === 0) return saved;
-  return `${saved}. ${batch.failed} failed.`;
+  return translate('errors.downloadPartial', { saved, failed: batch.failed });
 }
 
 export function watchDownload(work: Promise<DownloadBatch>, toast: (message: string) => void) {
-  toast('Downloading…');
+  toast(translate('errors.downloading'));
   void work
     .then((batch) => {
       const message = downloadBatchMessage(batch);
@@ -143,6 +145,8 @@ export function formatBytes(bytes?: number | null): string {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '';
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  const giga = bytes >= 1024 * 1024 * 1024;
+  const value = bytes / (giga ? 1024 * 1024 * 1024 : 1024 * 1024);
+  const text = formatNumber(currentLanguage(), value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${text} ${giga ? 'GB' : 'MB'}`;
 }

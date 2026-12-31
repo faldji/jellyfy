@@ -2,6 +2,7 @@ import { createApi, type Session } from '@/api/jellyfin';
 import { isSrEnabled, srClientSessionId } from '@/api/sr';
 import type { BaseItem, RepeatMode, SessionInfo } from '@/api/types';
 import { APP_NAME } from '@/constants/app';
+import { translate } from '@/i18n';
 import { secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
@@ -180,11 +181,9 @@ export async function adoptFromRemote(
     }
   }
 
-  useToast.getState().show(`Continuing from ${sessionDeviceLabel(remote)}`);
+  useToast.getState().show(translate('errors.continuingFrom', { device: sessionDeviceLabel(remote) }));
   return true;
 }
-
-const FAILED = 'Could not play on that device.';
 
 /** One session list for the device sheet. Empty when signed out or the request fails. */
 export async function loadTargetSessions(): Promise<SessionInfo[]> {
@@ -213,19 +212,19 @@ export async function sendQueueToSession(target: SessionInfo): Promise<void> {
     resolvePlayAllLimit(useSettings.getState().playAllLimit),
   );
   if (!session || !target.id || !query) {
-    useToast.getState().show(FAILED);
+    useToast.getState().show(translate('errors.castFailed'));
     return;
   }
   const handoff = outgoingHandoff(snap.queue, query.itemIds, query.startIndex, state);
   try {
     await playOnTarget(session, target.id, target.client, query, handoff);
   } catch {
-    useToast.getState().show(FAILED);
+    useToast.getState().show(translate('errors.castFailed'));
     return;
   }
   playback.releaseForCast();
   useCast.getState().begin({ id: target.id, label, client: target.client, queue: query.itemIds, handoff });
-  useToast.getState().show(`Playing on ${label}`);
+  useToast.getState().show(translate('errors.playingOn', { device: label }));
 }
 
 function outgoingHandoff(
@@ -287,7 +286,7 @@ export async function playQueueRowOnTarget(index: number): Promise<void> {
   try {
     await playOnTarget(session, target.id, target.client, query, handoff);
   } catch {
-    useToast.getState().show(FAILED);
+    useToast.getState().show(translate('errors.castFailed'));
     return;
   }
   if (useCast.getState().target?.id === target.id) {

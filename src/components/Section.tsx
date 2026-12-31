@@ -15,6 +15,7 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { visibleRange } from '@/lib/rail';
 import { useColors } from '@/theme/useColors';
 
@@ -26,13 +27,14 @@ type Props = {
 
 export function Section({ title, onSeeAll, children }: Props) {
   const c = useColors();
+  const t = useT();
   return (
     <View style={styles.section}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: c.text }]}>{title}</Text>
         {onSeeAll ? (
-          <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button" accessibilityLabel="Show all">
-            <Text style={[styles.seeAll, { color: c.accent }]}>Show all</Text>
+          <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('common.showAll')}>
+            <Text style={[styles.seeAll, { color: c.accent }]}>{t('common.showAll')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -60,6 +62,7 @@ export function HorizontalRail({
   onVisible?: (from: number, to: number) => void;
 }) {
   const c = useColors();
+  const t = useT();
   const { width: windowW } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [offset, setOffset] = useState(0);
@@ -114,7 +117,7 @@ export function HorizontalRail({
         <Pressable
           onPress={() => scrollBy(-1)}
           accessibilityRole="button"
-          accessibilityLabel="Previous"
+          accessibilityLabel={t('common.previous')}
           style={[styles.arrow, styles.arrowLeft, { backgroundColor: c.elevate, borderColor: c.hairline }]}>
           <Ionicons name="chevron-back" size={20} color={c.text} />
         </Pressable>
@@ -123,7 +126,7 @@ export function HorizontalRail({
         <Pressable
           onPress={() => scrollBy(1)}
           accessibilityRole="button"
-          accessibilityLabel="Next"
+          accessibilityLabel={t('common.next')}
           style={[styles.arrow, styles.arrowRight, { backgroundColor: c.elevate, borderColor: c.hairline }]}>
           <Ionicons name="chevron-forward" size={20} color={c.text} />
         </Pressable>

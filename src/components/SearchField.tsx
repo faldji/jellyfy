@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useT } from '@/i18n';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
@@ -23,6 +24,7 @@ export function SearchField({
   onSubmit,
 }: Props) {
   const c = useColors();
+  const t = useT();
   const inverse = variant === 'inverse';
   const bg = inverse ? c.elevate : c.glass;
   const fg = c.text;
@@ -51,7 +53,7 @@ export function SearchField({
           onPress={() => onChangeText('')}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Clear search">
+          accessibilityLabel={t('shared.search.clear')}>
           <Ionicons name="close" size={18} color={muted} />
         </Pressable>
       ) : null}

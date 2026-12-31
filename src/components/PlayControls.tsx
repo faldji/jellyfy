@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { CircleAction } from '@/components/CircleAction';
 import { RadioPill } from '@/components/RadioPill';
+import { useT } from '@/i18n';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
@@ -26,6 +27,7 @@ export function GreenPlayButton({
   busy?: boolean;
 }) {
   const c = useColors();
+  const t = useT();
   return (
     <Pressable
       onPress={() => {
@@ -33,7 +35,7 @@ export function GreenPlayButton({
         onPlay();
       }}
       accessibilityRole="button"
-      accessibilityLabel={busy ? 'Loading' : playing ? 'Pause' : 'Play'}
+      accessibilityLabel={t(busy ? 'common.loading' : playing ? 'common.pause' : 'common.play')}
       style={({ pressed }) => [styles.play, { backgroundColor: c.accent }, pressed && { transform: [{ scale: 0.96 }] }]}>
       {busy ? (
         <ActivityIndicator color={c.onAccent} />
@@ -45,12 +47,13 @@ export function GreenPlayButton({
 }
 
 export function CollectionActions({ onPlay, onShuffle, playing, busy, radioId, leading }: Props) {
+  const t = useT();
   return (
     <View style={styles.row}>
       {leading}
       <View style={{ flex: 1 }} />
       {radioId ? <RadioPill id={radioId} /> : null}
-      {onShuffle ? <CircleAction name="shuffle" label="Shuffle" onPress={onShuffle} /> : null}
+      {onShuffle ? <CircleAction name="shuffle" label={t('common.shuffle')} onPress={onShuffle} /> : null}
       <GreenPlayButton onPlay={onPlay} playing={playing} busy={busy} />
     </View>
   );

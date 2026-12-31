@@ -1,3 +1,5 @@
+import type { MessageKey } from '@/i18n';
+
 export type ThemeId = 'system' | 'light' | 'dark' | 'dracula' | 'nightowl' | 'volcano' | 'oceanic';
 
 export type AccentId = 'theme' | 'lime' | 'teal' | 'cyan' | 'pink' | 'purple' | 'orange' | 'blue' | 'yellow';
@@ -165,26 +167,27 @@ const oceanic: Palette = {
   isDark: true,
 };
 
-export const THEME_META: { id: ThemeId; label: string; hint: string }[] = [
-  { id: 'system', label: 'System', hint: 'Match the device' },
-  { id: 'light', label: 'Light', hint: 'Frosted white' },
-  { id: 'dark', label: 'Dark', hint: 'Smoked glass' },
-  { id: 'dracula', label: 'Dracula', hint: 'Purple frost' },
-  { id: 'nightowl', label: 'Night Owl', hint: 'Cool blue glass' },
-  { id: 'volcano', label: 'Volcano', hint: 'Warm ember glass' },
-  { id: 'oceanic', label: 'Oceanic', hint: 'Teal frost' },
+/** `label` and `hint` are message keys (see @/i18n). */
+export const THEME_META: { id: ThemeId; label: MessageKey; hint: MessageKey }[] = [
+  { id: 'system', label: 'settings.theme.system', hint: 'settings.theme.systemHint' },
+  { id: 'light', label: 'settings.theme.light', hint: 'settings.theme.lightHint' },
+  { id: 'dark', label: 'settings.theme.dark', hint: 'settings.theme.darkHint' },
+  { id: 'dracula', label: 'settings.theme.dracula', hint: 'settings.theme.draculaHint' },
+  { id: 'nightowl', label: 'settings.theme.nightowl', hint: 'settings.theme.nightowlHint' },
+  { id: 'volcano', label: 'settings.theme.volcano', hint: 'settings.theme.volcanoHint' },
+  { id: 'oceanic', label: 'settings.theme.oceanic', hint: 'settings.theme.oceanicHint' },
 ];
 
-export const ACCENT_SWATCHES: { id: AccentId; label: string; hex: string }[] = [
-  { id: 'theme', label: 'Theme', hex: '' },
-  { id: 'lime', label: 'Lime', hex: '#1ED760' },
-  { id: 'teal', label: 'Teal', hex: '#009688' },
-  { id: 'cyan', label: 'Cyan', hex: '#8BE9FD' },
-  { id: 'blue', label: 'Blue', hex: '#82AAFF' },
-  { id: 'purple', label: 'Purple', hex: '#BD93F9' },
-  { id: 'pink', label: 'Pink', hex: '#FF79C6' },
-  { id: 'orange', label: 'Orange', hex: '#FF6E40' },
-  { id: 'yellow', label: 'Yellow', hex: '#FFCB6B' },
+export const ACCENT_SWATCHES: { id: AccentId; label: MessageKey; hex: string }[] = [
+  { id: 'theme', label: 'settings.accent.theme', hex: '' },
+  { id: 'lime', label: 'settings.accent.lime', hex: '#1ED760' },
+  { id: 'teal', label: 'settings.accent.teal', hex: '#009688' },
+  { id: 'cyan', label: 'settings.accent.cyan', hex: '#8BE9FD' },
+  { id: 'blue', label: 'settings.accent.blue', hex: '#82AAFF' },
+  { id: 'purple', label: 'settings.accent.purple', hex: '#BD93F9' },
+  { id: 'pink', label: 'settings.accent.pink', hex: '#FF79C6' },
+  { id: 'orange', label: 'settings.accent.orange', hex: '#FF6E40' },
+  { id: 'yellow', label: 'settings.accent.yellow', hex: '#FFCB6B' },
 ];
 
 function mix(hex: string, amount: number): string {

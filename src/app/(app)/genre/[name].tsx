@@ -9,6 +9,7 @@ import { IconButton } from '@/components/IconButton';
 import { MediaCard } from '@/components/MediaCard';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay, hrefForItem } from '@/lib/navigation';
 import { useColors } from '@/theme/useColors';
@@ -19,6 +20,7 @@ export default function GenreScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const parentId = useMusicParent();
   const bottomPad = useNowPlayingPadding();
   const genre = useItem(name);
@@ -45,8 +47,10 @@ export default function GenreScreen() {
         if (nearListEnd(event) && albums.hasNextPage && !albums.isFetchingNextPage) void albums.fetchNextPage();
       }}>
       <View style={styles.nav}>
-        <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
-        <Text style={[styles.title, { color: c.text }]}>{title || genre.data?.name || 'Genre'}</Text>
+        <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={() => closeOverlay(router)} />
+        <Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
+          {title || genre.data?.name || t('detail.genre')}
+        </Text>
       </View>
       <View style={styles.grid}>
         {items.map((item, index) => (
@@ -65,7 +69,7 @@ export default function GenreScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.lg, marginBottom: 16 },
-  title: { fontSize: 28, fontWeight: '800' },
+  title: { fontSize: 28, fontWeight: '800', flexShrink: 1 },
   grid: {
     paddingHorizontal: spacing.lg,
     flexDirection: 'row',

@@ -1,12 +1,14 @@
 import { QueueList } from '@/components/web/QueueList';
 import { IconBtn } from '@/components/web/ui';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
 
 /** Right-hand overlay with the queue. No persistent right panel; click outside or Esc closes it. */
 export function QueueDrawer() {
   const c = useColors();
+  const t = useT();
   const open = useWebShell((s) => s.queueOpen);
   const setOpen = useWebShell((s) => s.setQueueOpen);
   if (!open) return null;
@@ -32,8 +34,8 @@ export function QueueDrawer() {
           overflow: 'hidden',
         }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 12px 4px 20px' }}>
-          <span style={{ color: c.text, fontSize: 18, fontWeight: 800 }}>Queue</span>
-          <IconBtn name="close" label="Close (Esc)" onClick={() => setOpen(false)} />
+          <span style={{ color: c.text, fontSize: 18, fontWeight: 800, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('common.queue')}</span>
+          <IconBtn name="close" label={t('web.withShortcut', { label: t('common.close'), shortcut: 'Esc' })} onClick={() => setOpen(false)} />
         </div>
         <div className="jf-scroll" style={{ flex: 1, overflowY: 'auto', padding: '0 12px 16px' }}>
           <QueueList />

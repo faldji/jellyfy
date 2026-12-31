@@ -1,5 +1,7 @@
 import type { Href } from 'expo-router';
 
+import type { MessageKey } from '@/i18n';
+
 export const CHROME_HIDDEN = ['/player', '/queue', '/add-to-playlist', '/create-playlist'] as const;
 
 export function hideAppChrome(pathname: string): boolean {
@@ -11,14 +13,15 @@ export type AppTabKey = 'index' | 'search' | 'library' | 'queue';
 export const APP_TABS: {
   key: AppTabKey;
   href: Href;
-  label: string;
-  on: 'home' | 'search' | 'library' | 'list';
-  off: 'home-outline' | 'search-outline' | 'library-outline' | 'list-outline';
+  label: MessageKey;
+  /** Ionicons names; `queue` uses the MaterialCommunityIcons queue glyph. */
+  on: 'home' | 'search' | 'library' | 'playlist-music';
+  off: 'home-outline' | 'search-outline' | 'library-outline' | 'playlist-music';
 }[] = [
-  { key: 'index', href: '/', label: 'Home', on: 'home', off: 'home-outline' },
-  { key: 'search', href: '/search', label: 'Search', on: 'search', off: 'search-outline' },
-  { key: 'library', href: '/library', label: 'Your Library', on: 'library', off: 'library-outline' },
-  { key: 'queue', href: '/queue', label: 'Queue', on: 'list', off: 'list-outline' },
+  { key: 'index', href: '/', label: 'common.home', on: 'home', off: 'home-outline' },
+  { key: 'search', href: '/search', label: 'common.search', on: 'search', off: 'search-outline' },
+  { key: 'library', href: '/library', label: 'common.library', on: 'library', off: 'library-outline' },
+  { key: 'queue', href: '/queue', label: 'common.queue', on: 'playlist-music', off: 'playlist-music' },
 ];
 
 export function tabFromPathname(pathname: string): AppTabKey | null {

@@ -10,8 +10,8 @@ import { CollectionActions } from '@/components/PlayControls';
 import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
+import { useT } from '@/i18n';
 import { formatBytes, itemFromDownload } from '@/lib/download';
-import { plural } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
@@ -23,6 +23,7 @@ export default function DownloadsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const toast = useToast((s) => s.show);
   const ownerId = useAuth((s) => s.session?.userId);
   const records = useDownloads((s) => s.items);
@@ -34,7 +35,7 @@ export default function DownloadsScreen() {
     .filter((item) => !item.ownerId || !ownerId || item.ownerId === ownerId)
     .sort((a, b) => (b.downloadedAt ?? '').localeCompare(a.downloadedAt ?? ''));
   const totalBytes = items.reduce((sum, item) => sum + (item.bytes ?? 0), 0);
-  const summary = [items.length ? plural(items.length, 'song') : null, totalBytes ? formatBytes(totalBytes) : null]
+  const summary = [items.length ? t('common.songCount', { count: items.length }) : null, totalBytes ? formatBytes(totalBytes) : null]
     .filter(Boolean)
     .join(' • ');
   const playItems = usePlayer((s) => s.playItems);
@@ -46,9 +47,9 @@ export default function DownloadsScreen() {
     <>
     <ScrollView style={[styles.screen, { backgroundColor: c.bg }]} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bottomPad }}>
       <View style={styles.nav}>
-        <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
+        <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={() => closeOverlay(router)} />
       </View>
-      <Text style={[styles.title, { color: c.text }]}>Downloads</Text>
+      <Text style={[styles.title, { color: c.text }]}>{t('common.downloads')}</Text>
       {summary ? <Text style={[styles.meta, { color: c.textMuted }]}>{summary}</Text> : null}
       <CollectionActions
         playing={collection.playing}
@@ -59,16 +60,16 @@ export default function DownloadsScreen() {
       {pending.map((item) => (
         <View key={item.id} style={styles.pendingRow}>
           <Text style={[styles.pending, { color: c.textSub }]}>
-            {item.name} • {Math.round((progress[item.id] ?? 0) * 100)}%
+            {t('detail.downloadProgress', { name: item.name ?? '', percent: Math.round((progress[item.id] ?? 0) * 100) })}
           </Text>
           <IconButton
             name="close"
             size={18}
             color={c.textSub}
-            accessibilityLabel={`Cancel download of ${item.name}`}
+            accessibilityLabel={t('detail.cancelDownload', { name: item.name ?? '' })}
             onPress={() => {
               void useDownloads.getState().remove(item.id);
-              toast('Download cancelled.');
+              toast(t('detail.downloadCancelled'));
             }}
           />
         </View>
@@ -81,13 +82,13 @@ export default function DownloadsScreen() {
           <IconButton
             name="trash-outline"
             color={c.textSub}
-            accessibilityLabel="Remove download"
+            accessibilityLabel={t('detail.removeDownload')}
             onPress={() => void useDownloads.getState().remove(item.id)}
           />
         </View>
       ))}
       {asTracks.length === 0 && pending.length === 0 ? (
-        <EmptyState title="No downloads" subtitle="Download songs from the track menu for offline listening." />
+        <EmptyState title={t('detail.noDownloads')} subtitle={t('detail.noDownloadsHint')} />
       ) : null}
     </ScrollView>
     <StatusBarCover />

@@ -1,12 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { Glyph, type GlyphName } from '@/components/Glyph';
 import { useColors } from '@/theme/useColors';
 
 type Props = {
-  name: ComponentProps<typeof Ionicons>['name'];
+  name: GlyphName;
   label: string;
   onPress: () => void;
   active?: boolean;
@@ -29,7 +28,7 @@ export function CircleAction({ name, label, onPress, active, disabled }: Props) 
         styles.circle,
         { backgroundColor: pressed ? c.elevateHover : c.elevate, borderColor: c.hairline, opacity: disabled ? 0.4 : 1 },
       ]}>
-      <Ionicons name={name} size={20} color={active ? c.accent : c.text} />
+      <Glyph name={name} size={20} color={active ? c.accent : c.text} />
     </Pressable>
   );
 }

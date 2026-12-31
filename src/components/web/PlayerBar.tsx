@@ -9,6 +9,7 @@ import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
 import { WebMarquee } from '@/components/web/WebMarquee';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { artistLine } from '@/lib/format';
 import { usePlayer } from '@/store/player';
 import { useWebShell } from '@/store/web-shell';
@@ -17,6 +18,7 @@ import { useCast } from '@/store/cast';
 
 export function PlayerBar() {
   const c = useColors();
+  const t = useT();
   const router = useRouter();
   const current = usePlayer((s) => s.current);
   const error = usePlayer((s) => s.error);
@@ -57,8 +59,8 @@ export function PlayerBar() {
           type="button"
           className="jf-link jf-focus"
           onClick={() => shell().setNowPlayingOpen(true)}
-          title="Now playing"
-          aria-label="Open Now playing"
+          title={t('web.nowPlaying')}
+          aria-label={t('web.openNowPlaying')}
           style={{ lineHeight: 0, borderRadius: 6, flexShrink: 0 }}>
           <CoverArt item={current} size={56} rounded="album" />
         </button>
@@ -86,14 +88,14 @@ export function PlayerBar() {
         </div>
         <IconBtn
           name={liked ? 'heart' : 'heart-outline'}
-          label={liked ? 'Remove from Liked Songs (L)' : 'Add to Liked Songs (L)'}
+          label={t('web.withShortcut', { label: t(liked ? 'common.unlike' : 'web.addToLiked'), shortcut: 'L' })}
           active={liked}
           size={18}
           onClick={() => favorite.mutate({ item: current, favorite: !liked })}
         />
         <IconBtn
           name="add-circle-outline"
-          label="Add to playlist"
+          label={t('common.addToPlaylist')}
           size={20}
           onClick={() => router.push({ pathname: '/add-to-playlist', params: { ids: current.id } })}
         />
@@ -105,14 +107,14 @@ export function PlayerBar() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: 0 }}>
-        <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={lyricsOpen} onClick={toggleLyrics} />
-        <IconBtn name="list" label="Queue (Q)" active={queueOpen} onClick={toggleQueue} />
+        <IconBtn name="microphone-variant" label={t('common.lyrics')} active={lyricsOpen} onClick={toggleLyrics} />
+        <IconBtn name="playlist-music" label={t('web.withShortcut', { label: t('common.queue'), shortcut: 'Q' })} active={queueOpen} onClick={toggleQueue} />
         <CastPicker />
         <VolumeControl />
-        <IconBtn name="chevron-up" label="Now playing" onClick={() => shell().setNowPlayingOpen(true)} />
+        <IconBtn name="chevron-up" label={t('web.nowPlaying')} onClick={() => shell().setNowPlayingOpen(true)} />
         <IconBtn
           name={fs ? 'contract-outline' : 'expand-outline'}
-          label={fs ? 'Exit full screen (F)' : 'Full screen (F)'}
+          label={t('web.withShortcut', { label: t(fs ? 'web.exitFullScreen' : 'web.fullScreen'), shortcut: 'F' })}
           active={fs}
           onClick={() => shell().toggleNowPlayingFullscreen()}
         />

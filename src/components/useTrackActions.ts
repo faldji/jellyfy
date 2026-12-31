@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { useFavoriteMutation, useRemoveFromPlaylist } from '@/api/hooks';
 import type { BaseItem } from '@/api/types';
+import { translate, useT } from '@/i18n';
 import { downloadErrorMessage, isDownloadCancelled, watchDownload } from '@/lib/download';
 import { isAudio } from '@/lib/media';
 import type { SheetAction } from '@/components/ActionSheet';
@@ -13,6 +14,7 @@ import { useToast } from '@/store/toast';
 
 export function useTrackActions(options?: { playlistId?: string }) {
   const router = useRouter();
+  const t = useT();
   const [item, setItem] = useState<BaseItem | null>(null);
   const favorite = useFavoriteMutation();
   const removeFromPlaylist = useRemoveFromPlaylist();
@@ -32,45 +34,46 @@ export function useTrackActions(options?: { playlistId?: string }) {
 
     if (audio) {
       list.push(
-        { key: 'next', label: 'Play next', onPress: () => void playNext(item) },
-        { key: 'queue', label: 'Add to queue', onPress: () => enqueue(item) },
+        { key: 'next', label: t('common.playNext'), onPress: () => void playNext(item) },
+        { key: 'queue', label: t('common.addToQueue'), onPress: () => enqueue(item) },
         {
           key: 'playlist',
-          label: 'Add to playlist',
+          label: t('common.addToPlaylist'),
           onPress: () => router.push({ pathname: '/add-to-playlist', params: { ids: item.id } }),
         }
       );
     } else {
       list.push({
         key: 'play',
-        label: 'Play',
+        label: t('common.play'),
         onPress: () => void playItem(item),
       });
     }
 
     list.push({
       key: 'like',
-      label:
+      label: t(
         item.type === 'MusicArtist'
           ? liked
-            ? 'Unfollow'
-            : 'Follow'
+            ? 'shared.actions.unfollow'
+            : 'shared.actions.follow'
           : liked
-            ? 'Remove from Liked Songs'
-            : 'Add to Liked Songs',
+            ? 'common.unlike'
+            : 'shared.actions.addToLiked'
+      ),
       onPress: () => favorite.mutate({ item, favorite: !liked }),
     });
 
     list.push({
       key: 'radio',
-      label: 'Start radio',
+      label: t('common.startRadio'),
       onPress: () => router.push({ pathname: '/radio/[id]', params: { id: item.id } }),
     });
 
     if (audio && item.albumId) {
       list.push({
         key: 'album',
-        label: 'Go to album',
+        label: t('shared.actions.goToAlbum'),
         onPress: () => router.push({ pathname: '/album/[id]', params: { id: item.albumId! } }),
       });
     }
@@ -78,7 +81,7 @@ export function useTrackActions(options?: { playlistId?: string }) {
     if (artistId) {
       list.push({
         key: 'artist',
-        label: 'Go to artist',
+        label: t('shared.actions.goToArtist'),
         onPress: () => router.push({ pathname: '/artist/[id]', params: { id: artistId } }),
       });
     }
@@ -86,7 +89,7 @@ export function useTrackActions(options?: { playlistId?: string }) {
     if (audio && playlistId && item.playlistItemId) {
       list.push({
         key: 'remove-playlist',
-        label: 'Remove from this playlist',
+        label: t('shared.actions.removeFromPlaylist'),
         destructive: true,
         onPress: () =>
           removeFromPlaylist.mutate({ playlistId, entryIds: [item.playlistItemId!] }),
@@ -97,18 +100,20 @@ export function useTrackActions(options?: { playlistId?: string }) {
       if (audio) {
         list.push({
           key: 'download',
-          label: downloaded ? 'Remove download' : downloading ? 'Downloading…' : 'Download',
+          label: t(
+            downloaded ? 'shared.actions.removeDownload' : downloading ? 'shared.actions.downloading' : 'common.download'
+          ),
           disabled: downloading,
           destructive: downloaded,
           onPress: () => {
             if (downloaded) {
               void useDownloads.getState().remove(item.id);
-              toast('Removed download');
+              toast(translate('shared.actions.removedDownload'));
             } else {
               void useDownloads
                 .getState()
                 .download(item)
-                .then(() => toast('Downloaded'))
+                .then(() => toast(translate('shared.actions.downloaded')))
                 .catch((error: unknown) => {
                   if (isDownloadCancelled(error)) return;
                   toast(downloadErrorMessage(error));
@@ -117,8 +122,13 @@ export function useTrackActions(options?: { playlistId?: string }) {
           },
         });
       } else if (item.type === 'MusicAlbum' || item.type === 'Playlist' || item.type === 'MusicArtist') {
-        const label =
-          item.type === 'MusicAlbum' ? 'Download album' : item.type === 'Playlist' ? 'Download playlist' : 'Download songs';
+        const label = t(
+          item.type === 'MusicAlbum'
+            ? 'shared.actions.downloadAlbum'
+            : item.type === 'Playlist'
+              ? 'shared.actions.downloadPlaylist'
+              : 'shared.actions.downloadSongs'
+        );
         list.push({
           key: 'download',
           label,
@@ -138,6 +148,7 @@ export function useTrackActions(options?: { playlistId?: string }) {
     playlistId,
     removeFromPlaylist,
     router,
+    t,
     toast,
   ]);
 

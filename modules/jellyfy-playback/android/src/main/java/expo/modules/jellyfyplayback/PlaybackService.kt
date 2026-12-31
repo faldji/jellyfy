@@ -43,13 +43,12 @@ class PlaybackService : MediaSessionService() {
   private fun ensureForeground() {
     val channelId = "default_channel_id"
     if (Build.VERSION.SDK_INT >= 26) {
+      // Creating an existing channel only refreshes its name, which follows the system language.
       val manager = getSystemService(NotificationManager::class.java)
-      if (manager.getNotificationChannel(channelId) == null) {
-        val channel = NotificationChannel(channelId, "Playback", NotificationManager.IMPORTANCE_LOW)
-        channel.setShowBadge(false)
-        channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        manager.createNotificationChannel(channel)
-      }
+      val channel = NotificationChannel(channelId, getString(R.string.jellyfy_playback_channel), NotificationManager.IMPORTANCE_LOW)
+      channel.setShowBadge(false)
+      channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      manager.createNotificationChannel(channel)
     }
     val notification = if (Build.VERSION.SDK_INT >= 26) {
       Notification.Builder(this, channelId)

@@ -5,6 +5,8 @@ import { notifyUnauthorized, authorizationHeader } from '@/api/client';
 import { imageUrl, streamUrl, type Session } from '@/api/jellyfin';
 import { adoptSrSession, postSrEventSafe } from '@/api/sr';
 import type { BaseItem } from '@/api/types';
+import { translate } from '@/i18n';
+import { playbackErrorText } from '@/i18n/playback-error';
 import { artistLine, ticksToSeconds } from '@/lib/format';
 import { createPlaySessionId } from '@/lib/ids';
 import { logger } from '@/lib/logger';
@@ -81,11 +83,6 @@ function sameIds(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
-function safeMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : '';
-  if (!message || /https?:|api_key|authorization/i.test(message)) return 'Playback command failed';
-  return message;
-}
 
 /**
  * Android playback client. Media3 owns the playlist, the clock, and Jellyfin
@@ -300,7 +297,7 @@ export class AndroidPlaybackEngine {
       await this.pushQueue(this.playing, index, Math.round(this.positionSec * 1000));
     } catch (error) {
       this.playing = false;
-      this.error = safeMessage(error);
+      this.error = playbackErrorText(error);
       this.emit();
       useToast.getState().show(this.error);
     }
@@ -339,9 +336,9 @@ export class AndroidPlaybackEngine {
       this.pending = null;
       if (!tracks.length) {
         this.playing = false;
-        this.error = 'Nothing to play';
+        this.error = translate('errors.nothingToPlay');
         this.emit();
-        useToast.getState().show('Nothing to play');
+        useToast.getState().show(this.error);
         return;
       }
       await this.playItems(tracks, 0, ctx);
@@ -368,9 +365,9 @@ export class AndroidPlaybackEngine {
       this.pending = null;
       if (!tracks.length) {
         this.playing = false;
-        this.error = 'Nothing to play';
+        this.error = translate('errors.nothingToPlay');
         this.emit();
-        useToast.getState().show('Nothing to play');
+        useToast.getState().show(this.error);
         return;
       }
       await this.playItems(tracks, openingIndex(tracks.length, ctx.shuffle), ctx);
@@ -726,7 +723,7 @@ export class AndroidPlaybackEngine {
       }
     }
     if (!this.preparing) this.project(event);
-    else if (event.error) this.error = event.error;
+    else if (event.error) this.error = playbackErrorText(event.error);
     if (event.reason === 'position') {
       this.emit(false);
       if (Date.now() - this.lastPersistRequest > 5_000) {
@@ -796,7 +793,7 @@ export class AndroidPlaybackEngine {
     this.shuffle = event.shuffle;
     this.repeat = event.repeat;
     this.playbackSpeed = clampPlaybackSpeed(event.speed);
-    this.error = event.error;
+    this.error = event.error ? playbackErrorText(event.error) : null;
   }
 
   private async pushQueue(play: boolean, startIndex: number, startPositionMs: number) {
@@ -1048,7 +1045,7 @@ export class AndroidPlaybackEngine {
     this.preparing = false;
     this.pending = null;
     this.playing = false;
-    this.error = error instanceof Error ? error.message : 'Could not start playback';
+    this.error = playbackErrorText(error, 'errors.start');
     this.emit();
     useToast.getState().show(this.error);
   }
@@ -1105,7 +1102,7 @@ export class AndroidPlaybackEngine {
         await this.port.command(name, payload);
       } catch (error) {
         logger.warn('Playback command failed', { command: name });
-        this.error = safeMessage(error);
+        this.error = playbackErrorText(error);
         this.emit();
         throw error;
       }

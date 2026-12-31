@@ -16,6 +16,8 @@ import { queryClient } from '@/api/query';
 import { queryKeys } from '@/api/query-keys';
 import { adoptSrSession, fetchSrRadio, hydrateSrTracks, isSrEnabled, postSrEventSafe } from '@/api/sr';
 import type { BaseItem, PlaybackOrder, PlayMethod, RepeatMode } from '@/api/types';
+import { translate } from '@/i18n';
+import { playbackErrorText } from '@/i18n/playback-error';
 import { COLLECTION_PAGE, takeLoadedPages } from '@/api/paging';
 import { artistLine, secondsToTicks, ticksToSeconds } from '@/lib/format';
 import { createPlaySessionId, sameId } from '@/lib/ids';
@@ -618,9 +620,9 @@ export class PlaybackEngine {
       this.pendingItem = null;
       if (!tracks.length) {
         this.wantPlaying = false;
-        this.error = 'Nothing to play';
+        this.error = translate('errors.nothingToPlay');
         this.emit();
-        useToast.getState().show('Nothing to play');
+        useToast.getState().show(this.error);
         return;
       }
       await this.playItems(tracks, 0, ctx);
@@ -629,7 +631,7 @@ export class PlaybackEngine {
       this.preparing = false;
       this.pendingItem = null;
       this.wantPlaying = false;
-      this.error = error instanceof Error ? error.message : 'Could not start playback';
+      this.error = playbackErrorText(error, 'errors.start');
       this.emit();
       useToast.getState().show(this.error);
     }
@@ -655,9 +657,9 @@ export class PlaybackEngine {
       this.pendingItem = null;
       if (!tracks.length) {
         this.wantPlaying = false;
-        this.error = 'Nothing to play';
+        this.error = translate('errors.nothingToPlay');
         this.emit();
-        useToast.getState().show('Nothing to play');
+        useToast.getState().show(this.error);
         return;
       }
       await this.playItems(tracks, openingIndex(tracks.length, ctx.shuffle), ctx);
@@ -666,7 +668,7 @@ export class PlaybackEngine {
       this.preparing = false;
       this.pendingItem = null;
       this.wantPlaying = false;
-      this.error = error instanceof Error ? error.message : 'Could not start playback';
+      this.error = playbackErrorText(error, 'errors.start');
       this.emit();
       useToast.getState().show(this.error);
     }
@@ -1721,7 +1723,7 @@ export class PlaybackEngine {
         this.bindHtmlBufferWatch();
       } catch (error) {
         if (!isAbortError(error) && reason) {
-          this.error = error instanceof Error ? error.message : 'Unable to start playback';
+          this.error = playbackErrorText(error, 'errors.start');
           this.emit();
         }
       }
@@ -1798,7 +1800,7 @@ export class PlaybackEngine {
       if (isAbortError(error)) return;
       this.advancing = false;
       this.wantPlaying = false;
-      this.error = error instanceof Error ? error.message : 'Unable to start playback';
+      this.error = playbackErrorText(error, 'errors.start');
       this.emit();
     }
   }
@@ -1970,7 +1972,7 @@ export class PlaybackEngine {
 
   private onStatus(status: AudioStatus) {
     if (status.error) {
-      this.error = status.error;
+      this.error = playbackErrorText(status.error);
     }
 
     const nativeComplete = isNativeTrackComplete(status);

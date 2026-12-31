@@ -14,6 +14,7 @@ import { TrackRow } from '@/components/TrackRow';
 import { useTrackActions } from '@/components/useTrackActions';
 import { spacing } from '@/constants/theme';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
+import { useT } from '@/i18n';
 import { watchDownload } from '@/lib/download';
 import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
@@ -23,6 +24,7 @@ import { useColors } from '@/theme/useColors';
 export default function LikesTab() {
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const parentId = useMusicParent();
   const liked = useInfiniteItems(
     ['likes'],
@@ -68,12 +70,12 @@ export default function LikesTab() {
                 />
               </View>
               <View style={styles.titleRow}>
-                <Text style={[styles.title, { color: c.text }]}>Liked Songs</Text>
+                <Text style={[styles.title, { color: c.text }]}>{t('common.likedSongs')}</Text>
                 {Platform.OS === 'web' ? null : (
                   <IconButton
                     name="download-outline"
                     color={c.text}
-                    accessibilityLabel="Download liked songs"
+                    accessibilityLabel={t('library.downloadLiked')}
                     onPress={() => watchDownload(useDownloads.getState().downloadLiked(), toast)}
                   />
                 )}
@@ -96,7 +98,7 @@ export default function LikesTab() {
         )}
         ListEmptyComponent={
           !liked.isLoading ? (
-            <EmptyState title="Songs you like will appear here" subtitle="Tap the heart on a track." />
+            <EmptyState title={t('library.likedEmptyTitle')} subtitle={t('library.likedEmptyHint')} />
           ) : (
             <ActivityIndicator color={c.text} style={{ marginTop: 32 }} />
           )
@@ -118,5 +120,5 @@ export default function LikesTab() {
 const styles = StyleSheet.create({
   head: { paddingHorizontal: spacing.lg, marginTop: 8, marginBottom: 8, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 32, fontWeight: '900' },
+  title: { fontSize: 32, fontWeight: '900', flexShrink: 1 },
 });

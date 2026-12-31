@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -6,12 +5,14 @@ import { useWindowDimensions } from 'react-native';
 import { useFavoriteMutation, useLyrics } from '@/api/hooks';
 import { imageUrl } from '@/api/jellyfin';
 import { CoverArt } from '@/components/CoverArt';
+import { Glyph } from '@/components/Glyph';
 import { linesFromDto } from '@/components/LyricsCard';
 import { QueueList } from '@/components/web/QueueList';
 import { SeekBar, Transport } from '@/components/web/Transport';
 import { IconBtn } from '@/components/web/ui';
 import { VolumeControl } from '@/components/web/VolumeControl';
 import { WebMarquee } from '@/components/web/WebMarquee';
+import { useT } from '@/i18n';
 import { colorFromId } from '@/lib/hash-color';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { SIDEBAR_RAIL, useWebShell } from '@/store/web-shell';
@@ -30,6 +31,7 @@ export function NowPlayingView() {
 
 function Body() {
   const c = useColors();
+  const t = useT();
   const router = useRouter();
   const { height } = useWindowDimensions();
   const session = useAuth((s) => s.session);
@@ -59,7 +61,7 @@ function Body() {
     <div
       className="jf-text jf-np"
       role="dialog"
-      aria-label="Now playing"
+      aria-label={t('web.nowPlaying')}
       style={
         inApp
           ? { position: 'fixed', top: 8, right: 8, bottom: WEB_PLAYER_BAR_HEIGHT + 8, left: sidebarWidth, borderRadius: 12, zIndex: 850, background: c.bgDeep, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: c.text }
@@ -83,12 +85,12 @@ function Body() {
       <Backdrop url={backdrop} tint={tint} base={c.bgDeep} />
 
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 64, padding: 'calc(env(safe-area-inset-top) + 12px) 20px 12px', flexShrink: 0, boxSizing: 'border-box' }}>
-        <IconBtn name={fs ? 'close' : 'chevron-down'} label={fs ? 'Close (Esc)' : 'Close Now playing (Esc)'} size={24} box={40} onClick={() => setOpen(false)} iconColor="#fff" style={{ background: 'rgba(0,0,0,0.55)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.25)' }} />
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: c.textSub }}>Now playing</span>
+        <IconBtn name={fs ? 'close' : 'chevron-down'} label={t('web.withShortcut', { label: t(fs ? 'common.close' : 'web.closeNowPlaying'), shortcut: 'Esc' })} size={24} box={40} onClick={() => setOpen(false)} iconColor="#fff" style={{ background: 'rgba(0,0,0,0.55)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.25)' }} />
+        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: c.textSub, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 8px' }}>{t('web.nowPlaying')}</span>
         <div style={{ display: 'flex', gap: 4 }}>
-          <IconBtn name={fs ? 'contract-outline' : 'expand-outline'} label={fs ? 'Exit full screen (F)' : 'Full screen (F)'} active={fs} box={40} onClick={toggleFs} />
-          <IconBtn name="list" label="Up next" active={panel === 'queue'} box={40} onClick={() => setPanel('queue')} />
-          <IconBtn name="chatbubble-ellipses-outline" label="Lyrics" active={panel === 'lyrics'} box={40} onClick={() => setPanel('lyrics')} />
+          <IconBtn name={fs ? 'contract-outline' : 'expand-outline'} label={t('web.withShortcut', { label: t(fs ? 'web.exitFullScreen' : 'web.fullScreen'), shortcut: 'F' })} active={fs} box={40} onClick={toggleFs} />
+          <IconBtn name="playlist-music" label={t('common.queue')} active={panel === 'queue'} box={40} onClick={() => setPanel('queue')} />
+          <IconBtn name="microphone-variant" label={t('common.lyrics')} active={panel === 'lyrics'} box={40} onClick={() => setPanel('lyrics')} />
         </div>
       </div>
 
@@ -121,7 +123,7 @@ function Body() {
               </div>
               <IconBtn
                 name={liked ? 'heart' : 'heart-outline'}
-                label={liked ? 'Remove from Liked Songs (L)' : 'Add to Liked Songs (L)'}
+                label={t('web.withShortcut', { label: t(liked ? 'common.unlike' : 'web.addToLiked'), shortcut: 'L' })}
                 active={liked}
                 size={24}
                 box={44}
@@ -129,7 +131,7 @@ function Body() {
               />
               <IconBtn
                 name="add-circle-outline"
-                label="Add to playlist"
+                label={t('common.addToPlaylist')}
                 size={26}
                 box={44}
                 onClick={() => go({ pathname: '/add-to-playlist', params: { ids: current.id } })}
@@ -155,8 +157,8 @@ function Body() {
                 type="button"
                 className="jf-link jf-focus"
                 onClick={() => setPanel(tab)}
-                style={{ padding: '6px 14px', borderRadius: 16, fontSize: 13, fontWeight: 700, background: panel === tab ? c.text : c.surface, color: panel === tab ? c.bg : c.textSub }}>
-                {tab === 'queue' ? 'Up next' : 'Lyrics'}
+                style={{ padding: '6px 14px', borderRadius: 16, fontSize: 13, fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: panel === tab ? c.text : c.surface, color: panel === tab ? c.bg : c.textSub }}>
+                {t(tab === 'queue' ? 'common.queue' : 'common.lyrics')}
               </button>
             ))}
           </div>
@@ -197,6 +199,7 @@ function Backdrop({ url, tint, base }: { url: string | null; tint: string; base:
 
 export function LyricsPanel({ id }: { id: string }) {
   const c = useColors();
+  const t = useT();
   const lyrics = useLyrics(id, true);
   const position = usePlayer((s) => s.position);
   const seek = usePlayer((s) => s.seek);
@@ -214,8 +217,8 @@ export function LyricsPanel({ id }: { id: string }) {
     activeRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [active]);
 
-  if (lyrics.isLoading) return <Empty text="Loading lyrics…" />;
-  if (!lines.length) return <Empty text="No lyrics for this song." />;
+  if (lyrics.isLoading) return <Empty text={t('web.lyrics.loading')} />;
+  if (!lines.length) return <Empty text={t('web.lyrics.none')} />;
   return (
     <div style={{ padding: '8px 8px 40vh' }}>
       {lines.map((line) => {
@@ -246,7 +249,7 @@ function Empty({ text }: { text: string }) {
   const c = useColors();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: c.textSub, padding: 16, fontSize: 14 }}>
-      <Ionicons name="chatbubble-ellipses-outline" size={16} color={c.textSub} />
+      <Glyph name="microphone-variant" size={16} color={c.textSub} />
       {text}
     </div>
   );

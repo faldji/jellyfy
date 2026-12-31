@@ -13,6 +13,7 @@ import {
 import { useFavoriteMutation } from '@/api/hooks';
 import type { BaseItem } from '@/api/types';
 import { SpectrumBars } from '@/components/SpectrumBars';
+import { useT } from '@/i18n';
 import { isCollectionItem, isItemActive } from '@/lib/media';
 import { useTransportPlaying } from '@/hooks/use-cast-mirror';
 import { usePlayer } from '@/store/player';
@@ -41,6 +42,7 @@ type DiscProps = {
 /** Accent play/pause disc on artwork, matching collection play buttons. */
 export function CoverPlayDisc({ size, playing, onPlay, inset = 8, compact, busy }: DiscProps) {
   const c = useColors();
+  const t = useT();
   const playSize = compact ? 22 : Math.max(32, Math.min(48, Math.round(size * 0.26)));
   return (
     <Pressable
@@ -50,7 +52,7 @@ export function CoverPlayDisc({ size, playing, onPlay, inset = 8, compact, busy 
       }}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={busy ? 'Loading' : playing ? 'Pause' : 'Play'}
+      accessibilityLabel={t(busy ? 'common.loading' : playing ? 'common.pause' : 'common.play')}
       style={({ pressed }) => [
         styles.play,
         {
@@ -89,6 +91,7 @@ type Props = {
 
 export function CoverActions({ item, size, compact, onPlay }: Props) {
   const c = useColors();
+  const t = useT();
   const current = usePlayer((s) => s.current);
   const playing = useTransportPlaying();
   const preparing = usePlayer((s) => s.preparing);
@@ -155,7 +158,7 @@ export function CoverActions({ item, size, compact, onPlay }: Props) {
           }}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel={liked ? 'Unlike' : 'Like'}
+          accessibilityLabel={t(liked ? 'common.unlike' : 'common.like')}
           style={({ pressed }) => [styles.like, { top: 6, right: 6, opacity: pressed ? 0.7 : 1 }]}>
           <Ionicons name={liked ? 'heart' : 'heart-outline'} size={15} color={liked ? c.accent : '#fff'} />
         </Pressable>

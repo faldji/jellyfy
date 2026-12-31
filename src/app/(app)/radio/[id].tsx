@@ -10,6 +10,7 @@ import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { CollectionActions } from '@/components/PlayControls';
 import { TrackRow } from '@/components/TrackRow';
 import { spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { closeOverlay } from '@/lib/navigation';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
 import { visibleRange } from '@/lib/rail';
@@ -22,6 +23,7 @@ export default function RadioScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const t = useT();
   const seed = useItem(id);
   const mix = useRadioMix(id);
   const items = mix.data?.items ?? [];
@@ -49,11 +51,11 @@ export default function RadioScreen() {
       onScroll={(event) => setScrollY(event.nativeEvent.contentOffset.y)}
       scrollEventThrottle={100}>
       <View style={styles.nav}>
-        <IconButton name="chevron-back" accessibilityLabel="Back" onPress={() => closeOverlay(router)} />
+        <IconButton name="chevron-back" accessibilityLabel={t('common.back')} onPress={() => closeOverlay(router)} />
       </View>
-      <Text style={[styles.kicker, { color: c.accent }]}>Radio</Text>
+      <Text style={[styles.kicker, { color: c.accent }]}>{t('detail.radio')}</Text>
       <Text style={[styles.title, { color: c.text }]}>
-        {seed.data?.name ? `${seed.data.name} Radio` : seed.isLoading ? '' : 'Radio'}
+        {seed.data?.name ? t('detail.radioTitle', { name: seed.data.name }) : seed.isLoading ? '' : t('detail.radio')}
       </Text>
       <CollectionActions
         playing={collection.playing}

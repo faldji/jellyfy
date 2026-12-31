@@ -43,7 +43,7 @@ describe('audio file names', () => {
 
 describe('download messages', () => {
   it('keeps known sentences and drops anything that could carry a URL or token', () => {
-    expect(downloadErrorMessage(new Error('Not signed in.'))).toBe('Not signed in.');
+    expect(downloadErrorMessage(new Error('Not signed in.'))).toBe('You are not signed in.');
     expect(downloadErrorMessage(new Error('https://jellyfin.example/Items/1/Download?api_key=secret'))).toBe(
       'Could not download.'
     );
