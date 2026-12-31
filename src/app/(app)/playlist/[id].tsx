@@ -72,6 +72,7 @@ export default function PlaylistScreen() {
   const bottomPad = useNowPlayingPadding();
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [nextName, setNextName] = useState('');
   const toast = useToast((s) => s.show);
   const canEdit = playlist.data?.canDelete !== false;
@@ -208,15 +209,28 @@ export default function PlaylistScreen() {
                   key: 'delete',
                   label: 'Delete playlist',
                   destructive: true,
-                  onPress: () => {
-                    if (!id) return;
-                    remove.mutate(id, { onSuccess: () => closeOverlay(router) });
-                  },
+                  onPress: () => setConfirmingDelete(true),
                 },
               ]
             : []),
         ]}
         onClose={() => setMenu(false)}
+      />
+      <ActionSheet
+        visible={confirmingDelete}
+        title={`Delete "${playlist.data?.name ?? 'this playlist'}"?`}
+        subtitle="This can't be undone."
+        actions={[
+          {
+            key: 'confirm-delete',
+            label: 'Delete playlist',
+            destructive: true,
+            onPress: () => {
+              if (id) remove.mutate(id, { onSuccess: () => closeOverlay(router) });
+            },
+          },
+        ]}
+        onClose={() => setConfirmingDelete(false)}
       />
       <Modal visible={renaming} transparent animationType="fade" onRequestClose={() => setRenaming(false)}>
         <View style={[styles.renameBackdrop, { backgroundColor: c.overlay }]}>
