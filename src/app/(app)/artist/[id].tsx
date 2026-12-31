@@ -54,6 +54,22 @@ export default function ArtistScreen() {
     },
     { enabled: Boolean(id), pageSize: COLLECTION_PAGE }
   );
+  // Albums by someone else that carry a track with this artist.
+  const appearsOn = useInfiniteItems(
+    ['artist-appears-on', id],
+    {
+      contributingArtistIds: id ? [id] : undefined,
+      includeItemTypes: ['MusicAlbum'],
+      sortBy: ['PremiereDate', 'ProductionYear', 'DateCreated'],
+      sortOrder: 'Descending',
+      ...musicScope(parentId),
+    },
+    { enabled: Boolean(id), pageSize: COLLECTION_PAGE }
+  );
+  const featured = useMemo(
+    () => sortAlbumsLatest(appearsOn.data?.pages.flatMap((page) => page.items ?? []) ?? []),
+    [appearsOn.data]
+  );
   const catalog = useArtistTrackPages(id);
   const fansAlsoLike = useFansAlsoLike(id);
   const playItems = usePlayer((s) => s.playItems);
@@ -220,6 +236,16 @@ export default function ArtistScreen() {
           {showAllAlbums && albums.isFetchingNextPage ? (
             <ActivityIndicator color={c.text} style={{ marginVertical: 12 }} />
           ) : null}
+        </Section>
+      ) : null}
+
+      {featured.length ? (
+        <Section title="Appears on">
+          <HorizontalRail>
+            {featured.map((item) => (
+              <MediaCard key={item.id} item={item} onPress={() => router.push(hrefForItem(item))} />
+            ))}
+          </HorizontalRail>
         </Section>
       ) : null}
 

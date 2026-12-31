@@ -481,6 +481,7 @@ export type ItemQuery = {
   enableImageTypes?: ImageType[];
   artistIds?: string[];
   albumArtistIds?: string[];
+  contributingArtistIds?: string[];
   albumIds?: string[];
   ids?: string[];
   genreIds?: string[];
