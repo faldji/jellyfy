@@ -137,10 +137,10 @@ export default function SearchScreen() {
       includeItemTypes: ['MusicAlbum'],
       sortBy: ['PremiereDate'],
       sortOrder: 'Descending',
-      limit: 8,
+      limit: filter === 'MusicAlbum' ? 40 : 8,
       ...scoped,
     },
-    enabled && filter === 'all' && strongArtist
+    enabled && (filter === 'all' || filter === 'MusicAlbum') && strongArtist
   );
   const paged = useInfiniteItems(
     ['search-page', q, filter],
@@ -156,13 +156,15 @@ export default function SearchScreen() {
 
   const pagedItems = useMemo(() => {
     const rows = paged.data?.pages.flatMap((page) => page.items ?? []) ?? [];
+    // A name search misses the artist's own albums, so they lead the Albums tab.
+    if (filter === 'MusicAlbum') return mergeSongHits([], artistAlbums.data?.items ?? [], rows);
     if (filter !== 'Audio') return rows;
     // Songs tab keeps SR-ranked hits first so the SR tag and display reports stay accurate.
     // Name-only paging misses artist/album matches (and may return just a few title hits),
     // so the artist's songs are always merged in after the SR-ranked hits.
     const hits = rows.length ? split.songs.filter((song) => song.srRef) : split.songs;
     return mergeSongHits(hits, artistSongs.data?.items ?? [], rows);
-  }, [artistSongs.data?.items, filter, paged.data, split.songs]);
+  }, [artistAlbums.data?.items, artistSongs.data?.items, filter, paged.data, split.songs]);
 
   const mix = useRadioMix(strongArtist ? featured?.id : undefined);
   const mixTracks = mix.data?.items ?? [];
