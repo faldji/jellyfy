@@ -152,11 +152,6 @@ export async function fetchSrHealth(): Promise<SrHealth> {
   return srFetch<SrHealth>('/health');
 }
 
-/** Admin only: how a recommendation request was built. Shape is server-defined. */
-export async function fetchSrDebug(requestId: string): Promise<unknown> {
-  return srFetch<unknown>(`/api/v1/debug/recommendations/${encodeURIComponent(requestId)}`);
-}
-
 export async function fetchSrNext(currentTrackId: string, limit = 20): Promise<SrRecommendationResponse> {
   return srFetch<SrRecommendationResponse>('/api/v1/recommendations/next', {
     method: 'POST',

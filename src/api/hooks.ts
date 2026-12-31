@@ -12,7 +12,6 @@ import { COLLECTION_PAGE, nextStartIndex } from '@/api/paging';
 import { queryClient } from '@/api/query';
 import { invalidateAfterFavorite, invalidateLibraryQueries, queryKeys } from '@/api/query-keys';
 import {
-  fetchSrDebug,
   fetchSrHealth,
   fetchSrHome,
   fetchSrRadio,
@@ -243,26 +242,6 @@ export function useSrHealth() {
     staleTime: 30_000,
     retry: false,
     queryFn: fetchSrHealth,
-  });
-}
-
-export function useIsAdmin() {
-  const api = useApi();
-  return useQuery({
-    queryKey: ['current-user-admin', api?.session.userId],
-    enabled: Boolean(api),
-    staleTime: 10 * 60_000,
-    queryFn: async () => Boolean((await api!.currentUser()).Policy?.IsAdministrator),
-  });
-}
-
-export function useSrDebug(requestId?: string) {
-  const srOn = useSettings(selectSrEnabled);
-  return useQuery({
-    queryKey: ['sr-debug', requestId],
-    enabled: srOn && Boolean(requestId),
-    retry: false,
-    queryFn: () => fetchSrDebug(requestId!),
   });
 }
 

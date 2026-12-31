@@ -58,10 +58,6 @@ export function createApi(session: Session) {
       return get<QueryResult>('/UserViews', { userId: session.userId, includeExternalContent: false });
     },
 
-    currentUser(opts?: FetchExtra) {
-      return get<{ Policy?: { IsAdministrator?: boolean } }>(`/Users/${session.userId}`, undefined, opts);
-    },
-
     items(query: ItemQuery = {}, opts?: FetchExtra) {
       return get<QueryResult>(
         '/Items',
