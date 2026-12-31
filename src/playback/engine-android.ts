@@ -693,6 +693,11 @@ export class AndroidPlaybackEngine {
     let event: NativeEvent | null = null;
     try {
       const raw = JSON.parse(json) as { reason?: unknown; key?: unknown };
+      if (raw?.reason === 'userPlay') {
+        // Notification, lock screen or media key: the person at this device took playback back.
+        useSettings.getState().restoreRemoteVolume();
+        return;
+      }
       if (raw?.reason === 'castKey') {
         if (raw.key === 'toggle' || raw.key === 'next' || raw.key === 'previous') this.castKeyListener?.(raw.key);
         return;

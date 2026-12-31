@@ -685,8 +685,13 @@ internal object PlaybackRuntime {
     val now = SystemClock.elapsedRealtime()
     if (now - lastRemoteSkip < SKIP_GAP_MS) return
     lastRemoteSkip = now
-    if (castHidden) emitCastKey(if (next) "next" else "previous")
-    else if (next) skipNext() else skipPrevious()
+    if (castHidden) return emitCastKey(if (next) "next" else "previous")
+    if (next) skipNext() else skipPrevious()
+    emitUserPlay()
+  }
+
+  private fun emitUserPlay() {
+    emitter?.invoke(JSONObject().put("reason", "userPlay").toString())
   }
 
   /**
@@ -1220,8 +1225,12 @@ internal object PlaybackRuntime {
   }
 
   private class TransportPlayer(player: Player) : ForwardingPlayer(player) {
+    // Only the notification, lock screen and media keys come through here. The app and remote
+    // controllers call the runtime directly.
     override fun play() {
-      if (!PlaybackRuntime.castKey()) super.play()
+      if (PlaybackRuntime.castKey()) return
+      super.play()
+      PlaybackRuntime.emitUserPlay()
     }
 
     override fun pause() {
@@ -1229,7 +1238,9 @@ internal object PlaybackRuntime {
     }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
-      if (!PlaybackRuntime.castKey()) super.setPlayWhenReady(playWhenReady)
+      if (PlaybackRuntime.castKey()) return
+      super.setPlayWhenReady(playWhenReady)
+      if (playWhenReady) PlaybackRuntime.emitUserPlay()
     }
 
     override fun seekToNext() = PlaybackRuntime.remoteSkip(true)

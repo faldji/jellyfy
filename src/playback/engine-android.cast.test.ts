@@ -26,8 +26,11 @@ vi.mock('@/store/downloads', () => ({
   useDownloads: { getState: () => ({ entries: {}, items: {}, recordFor: () => null }), subscribe: () => () => undefined },
 }));
 vi.mock('@/store/recents', () => ({ useRecents: { getState: () => ({ touch: vi.fn() }) } }));
+const restoreRemoteVolume = vi.hoisted(() => vi.fn());
 vi.mock('@/store/settings', () => ({
-  useSettings: { getState: () => ({ quality: 'original', volume: 1, eqEnabled: false, eqBands: [] }) },
+  useSettings: {
+    getState: () => ({ quality: 'original', volume: 1, eqEnabled: false, eqBands: [], restoreRemoteVolume }),
+  },
 }));
 vi.mock('@/store/toast', () => ({ useToast: { getState: () => ({ show: vi.fn() }) } }));
 
@@ -65,11 +68,25 @@ function setup() {
         revision: ++revision,
       }),
     );
-  return { engine, native };
+  return { engine, native, raw: (json: object) => listener(JSON.stringify(json)) };
 }
 
 beforeEach(() => {
   sr.events.length = 0;
+  restoreRemoteVolume.mockClear();
+});
+
+describe('Play from the notification or a media key', () => {
+  it('gives this device its own volume back', async () => {
+    const { engine, raw } = setup();
+    await engine.attach({ serverId: 's', userId: 'u' } as never);
+
+    raw({ reason: 'castKey', key: 'toggle' });
+    expect(restoreRemoteVolume).not.toHaveBeenCalled();
+
+    raw({ reason: 'userPlay' });
+    expect(restoreRemoteVolume).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('end of the queue while the next batch is prefetching', () => {
