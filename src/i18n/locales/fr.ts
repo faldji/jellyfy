@@ -5,6 +5,7 @@ export const fr: Catalog = {
   'common.home': 'Accueil',
   'common.search': 'Rechercher',
   'common.library': 'Votre bibliothèque',
+  'common.libraryTab': 'Bibliothèque',
   'common.queue': 'File d’attente',
   'common.settings': 'Paramètres',
   'common.likedSongs': 'Titres likés',

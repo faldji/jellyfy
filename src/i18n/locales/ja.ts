@@ -4,6 +4,7 @@ export const ja: Catalog = {
   'common.home': 'ホーム',
   'common.search': '検索',
   'common.library': 'マイライブラリ',
+  'common.libraryTab': 'ライブラリ',
   'common.queue': 'キュー',
   'common.settings': '設定',
   'common.likedSongs': 'お気に入りの曲',

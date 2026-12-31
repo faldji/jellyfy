@@ -4,6 +4,7 @@ export const ptBR: Catalog = {
   'common.home': 'Início',
   'common.search': 'Buscar',
   'common.library': 'Biblioteca',
+  'common.libraryTab': 'Biblioteca',
   'common.queue': 'Fila',
   'common.settings': 'Configurações',
   'common.likedSongs': 'Músicas Curtidas',

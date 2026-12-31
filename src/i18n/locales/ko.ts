@@ -4,6 +4,7 @@ export const ko: Catalog = {
   'common.home': '홈',
   'common.search': '검색',
   'common.library': '내 라이브러리',
+  'common.libraryTab': '라이브러리',
   'common.queue': '대기열',
   'common.settings': '설정',
   'common.likedSongs': '좋아요 표시한 곡',

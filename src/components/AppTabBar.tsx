@@ -117,6 +117,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+    // Keeps neighbouring labels apart on 360 dp screens.
+    paddingHorizontal: 2,
   },
   label: { fontSize: 9, fontWeight: '600' },
   createOn: {

@@ -5,6 +5,7 @@ export const it: Catalog = {
   'common.home': 'Home',
   'common.search': 'Cerca',
   'common.library': 'La tua libreria',
+  'common.libraryTab': 'Libreria',
   'common.queue': 'Coda',
   'common.settings': 'Impostazioni',
   'common.likedSongs': 'Brani che ti piacciono',

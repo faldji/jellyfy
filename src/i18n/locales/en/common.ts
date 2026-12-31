@@ -3,6 +3,7 @@ export const common = {
   'common.home': 'Home',
   'common.search': 'Search',
   'common.library': 'Your Library',
+  'common.libraryTab': 'Your Library',
   'common.queue': 'Queue',
   'common.settings': 'Settings',
   'common.likedSongs': 'Liked Songs',

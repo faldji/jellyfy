@@ -4,6 +4,7 @@ export const zhHans: Catalog = {
   'common.home': '首页',
   'common.search': '搜索',
   'common.library': '我的音乐库',
+  'common.libraryTab': '音乐库',
   'common.queue': '播放队列',
   'common.settings': '设置',
   'common.likedSongs': '喜欢的歌曲',

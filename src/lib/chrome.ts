@@ -20,7 +20,7 @@ export const APP_TABS: {
 }[] = [
   { key: 'index', href: '/', label: 'common.home', on: 'home', off: 'home-outline' },
   { key: 'search', href: '/search', label: 'common.search', on: 'search', off: 'search-outline' },
-  { key: 'library', href: '/library', label: 'common.library', on: 'library', off: 'library-outline' },
+  { key: 'library', href: '/library', label: 'common.libraryTab', on: 'library', off: 'library-outline' },
   { key: 'queue', href: '/queue', label: 'common.queue', on: 'playlist-music', off: 'playlist-music' },
 ];
 

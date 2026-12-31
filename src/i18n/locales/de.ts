@@ -4,6 +4,7 @@ export const de: Catalog = {
   'common.home': 'Start',
   'common.search': 'Suchen',
   'common.library': 'Bibliothek',
+  'common.libraryTab': 'Bibliothek',
   'common.queue': 'Warteschlange',
   'common.settings': 'Einstellungen',
   'common.likedSongs': 'Lieblingssongs',

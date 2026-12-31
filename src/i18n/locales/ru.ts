@@ -4,6 +4,7 @@ export const ru: Catalog = {
   'common.home': 'Главная',
   'common.search': 'Поиск',
   'common.library': 'Медиатека',
+  'common.libraryTab': 'Медиатека',
   'common.queue': 'Очередь',
   'common.settings': 'Настройки',
   'common.likedSongs': 'Любимые треки',
