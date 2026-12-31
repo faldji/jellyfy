@@ -28,7 +28,7 @@ import { ACCENT_SWATCHES, previewColors, THEME_META, type AccentId } from '@/the
 import { useColors } from '@/theme/useColors';
 
 const QUALITIES: { key: StreamQuality; label: MessageKey; hint: MessageKey | null; kbps?: number }[] = [
-  { key: 'original', label: 'settings.quality.original', hint: 'settings.quality.originalHint' },
+  { key: 'original', label: 'settings.quality.original', hint: Platform.OS === 'web' ? 'settings.quality.originalHintWeb' : 'settings.quality.originalHint' },
   { key: 'high', label: 'settings.quality.high', hint: null, kbps: 320 },
   { key: 'normal', label: 'settings.quality.normal', hint: null, kbps: 192 },
   { key: 'low', label: 'settings.quality.low', hint: null, kbps: 96 },

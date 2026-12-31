@@ -370,7 +370,8 @@ export const ptBR: Catalog = {
 
   'settings.quality.title': 'Qualidade de streaming',
   'settings.quality.original': 'Original',
-  'settings.quality.originalHint': 'A melhor disponível (MP3 no navegador)',
+  'settings.quality.originalHint': 'A melhor disponível',
+  'settings.quality.originalHintWeb': 'A melhor disponível (MP3 no navegador)',
   'settings.quality.high': 'Alta',
   'settings.quality.normal': 'Normal',
   'settings.quality.low': 'Baixa',

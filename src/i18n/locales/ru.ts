@@ -390,7 +390,8 @@ export const ru: Catalog = {
 
   'settings.quality.title': 'Качество потока',
   'settings.quality.original': 'Оригинал',
-  'settings.quality.originalHint': 'Лучшее из доступных (MP3 в браузере)',
+  'settings.quality.originalHint': 'Лучшее из доступных',
+  'settings.quality.originalHintWeb': 'Лучшее из доступных (MP3 в браузере)',
   'settings.quality.high': 'Высокое',
   'settings.quality.normal': 'Обычное',
   'settings.quality.low': 'Низкое',

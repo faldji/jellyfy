@@ -370,7 +370,8 @@ export const ja: Catalog = {
 
   'settings.quality.title': 'ストリーミング音質',
   'settings.quality.original': 'オリジナル',
-  'settings.quality.originalHint': '利用できる最高音質（ウェブブラウザではMP3）',
+  'settings.quality.originalHint': '利用できる最高音質',
+  'settings.quality.originalHintWeb': '利用できる最高音質（ウェブブラウザではMP3）',
   'settings.quality.high': '高',
   'settings.quality.normal': '標準',
   'settings.quality.low': '低',

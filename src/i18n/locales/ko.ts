@@ -370,7 +370,8 @@ export const ko: Catalog = {
 
   'settings.quality.title': '스트리밍 음질',
   'settings.quality.original': '원본',
-  'settings.quality.originalHint': '가능한 최고 음질(웹 브라우저에서는 MP3)',
+  'settings.quality.originalHint': '가능한 최고 음질',
+  'settings.quality.originalHintWeb': '가능한 최고 음질(웹 브라우저에서는 MP3)',
   'settings.quality.high': '높음',
   'settings.quality.normal': '보통',
   'settings.quality.low': '낮음',

@@ -95,7 +95,8 @@ export const settings = {
 
   'settings.quality.title': 'Streaming quality',
   'settings.quality.original': 'Original',
-  'settings.quality.originalHint': 'Best available (MP3 in a web browser)',
+  'settings.quality.originalHint': 'Best available',
+  'settings.quality.originalHintWeb': 'Best available (MP3 in a web browser)',
   'settings.quality.high': 'High',
   'settings.quality.normal': 'Normal',
   'settings.quality.low': 'Low',

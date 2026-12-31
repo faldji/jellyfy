@@ -379,7 +379,8 @@ export const es: Catalog = {
 
   'settings.quality.title': 'Calidad de streaming',
   'settings.quality.original': 'Original',
-  'settings.quality.originalHint': 'La mejor disponible (MP3 en un navegador web)',
+  'settings.quality.originalHint': 'La mejor disponible',
+  'settings.quality.originalHintWeb': 'La mejor disponible (MP3 en un navegador web)',
   'settings.quality.high': 'Alta',
   'settings.quality.normal': 'Normal',
   'settings.quality.low': 'Baja',

@@ -370,7 +370,8 @@ export const zhHans: Catalog = {
 
   'settings.quality.title': '流媒体音质',
   'settings.quality.original': '原始',
-  'settings.quality.originalHint': '可用的最佳音质（网页浏览器中为 MP3）',
+  'settings.quality.originalHint': '可用的最佳音质',
+  'settings.quality.originalHintWeb': '可用的最佳音质（网页浏览器中为 MP3）',
   'settings.quality.high': '高',
   'settings.quality.normal': '标准',
   'settings.quality.low': '低',

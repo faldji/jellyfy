@@ -45,6 +45,7 @@ function NavRow({
         alignItems: 'center',
         gap: 14,
         height: 40,
+        flexShrink: 0,
         width: '100%',
         padding: collapsed ? 0 : '0 12px',
         justifyContent: collapsed ? 'center' : 'flex-start',
@@ -56,7 +57,7 @@ function NavRow({
         fontFamily: 'inherit',
       }}>
       <Glyph name={icon} size={20} color={active ? c.text : c.textSub} />
-      {collapsed ? null : <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>}
+      {collapsed ? null : <span style={{ minWidth: 0, textAlign: 'left', lineHeight: '17px', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}>{label}</span>}
     </button>
   );
 }
