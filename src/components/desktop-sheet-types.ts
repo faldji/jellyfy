@@ -8,3 +8,12 @@ export type DesktopSheetProps = {
   confirm?: boolean;
   onClose: () => void;
 };
+
+export type DesktopPromptProps = {
+  title: string;
+  initialValue?: string;
+  placeholder?: string;
+  submitLabel: string;
+  onSubmit: (value: string) => void;
+  onClose: () => void;
+};

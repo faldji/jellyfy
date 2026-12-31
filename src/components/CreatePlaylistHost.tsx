@@ -5,7 +5,9 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCreatePlaylist } from '@/api/hooks';
+import { DesktopPrompt } from '@/components/DesktopSheet';
 import { radii, spacing } from '@/constants/theme';
+import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { translate, useT } from '@/i18n';
 import { useUi } from '@/store/ui';
@@ -34,6 +36,7 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
   const insets = useSafeAreaInsets();
   const c = useColors();
   const t = useT();
+  const desktop = useDesktopWeb();
   const create = useCreatePlaylist();
   const [name, setName] = useState('');
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
@@ -48,6 +51,29 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
     },
     { animateIn: true, interceptBack }
   );
+
+  if (desktop) {
+    return (
+      <DesktopPrompt
+        title={t('shared.createPlaylist.heading')}
+        placeholder={t('shared.createPlaylist.defaultName')}
+        submitLabel={t('common.create')}
+        onClose={onClose}
+        onSubmit={(name) => {
+          if (create.isPending) return;
+          create.mutate(
+            { name },
+            {
+              onSuccess: (result) => {
+                onClose();
+                if (result.id) router.push({ pathname: '/playlist/[id]', params: { id: result.id } });
+              },
+            }
+          );
+        }}
+      />
+    );
+  }
 
   return (
     <View ref={overlayRef} collapsable={false} style={styles.overlay}>
@@ -103,6 +129,8 @@ export function CreatePlaylistForm({ onClose, interceptBack = false }: { onClose
 export function CreatePlaylistHost() {
   const open = useUi((s) => s.createPlaylistOpen);
   const close = useUi((s) => s.closeCreatePlaylist);
+  // The desktop dialog brings its own layer and focus handling.
+  if (useDesktopWeb()) return open ? <CreatePlaylistForm onClose={close} /> : null;
   return (
     <Modal
       visible={open}

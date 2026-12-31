@@ -5,7 +5,8 @@ import { runOnJS } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/IconButton';
-import { spacing } from '@/constants/theme';
+import { radii, spacing } from '@/constants/theme';
+import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { useT, type MessageKey } from '@/i18n';
 import {
@@ -94,22 +95,35 @@ function BandFader({
   const onLayout = (event: LayoutChangeEvent) => {
     heightRef.current = Math.max(1, event.nativeEvent.layout.height);
   };
-  const ratio = (clampGain(value) - EQ_GAIN_MIN) / (EQ_GAIN_MAX - EQ_GAIN_MIN);
-  const center = TRACK / 2;
+  const ratio = (clampGain(value) - EQ_GAIN_MIN) / (EQ_GAIN_MAX - EQ_GAIN_MIN);  const center = TRACK / 2;
   const thumbY = (1 - ratio) * TRACK;
   const fillTop = Math.min(center, thumbY);
   const fillHeight = Math.max(2, Math.abs(thumbY - center));
+
+  const onKeyDown = (event: { key: string; preventDefault: () => void }) => {
+    const steps: Record<string, number> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 3, PageDown: -3 };
+    const next =
+      event.key === 'Home' ? EQ_GAIN_MAX : event.key === 'End' ? EQ_GAIN_MIN : event.key in steps ? value + steps[event.key] : null;
+    if (next === null || disabled) return;
+    event.preventDefault();
+    onCommitRef.current(clampGain(next));
+  };
 
   return (
     <View style={styles.band}>
       <Text style={[styles.gain, { color: value === 0 ? c.textMuted : c.text }]}>{formatGain(value)}</Text>
       <GestureDetector gesture={gesture}>
         <View
+          {...((Platform.OS === 'web' ? { tabIndex: disabled ? -1 : 0, onKeyDown } : null) as object)}
           style={[styles.faderHit, Platform.OS === 'web' ? webNoTouch : null]}
           onLayout={onLayout}
           accessibilityRole="adjustable"
           accessibilityLabel={t('shared.eq.band', { frequency: formatEqFrequency(hz) })}
           accessibilityValue={{ min: EQ_GAIN_MIN, max: EQ_GAIN_MAX, now: clampGain(value) }}
+          aria-valuemin={EQ_GAIN_MIN}
+          aria-valuemax={EQ_GAIN_MAX}
+          aria-valuenow={clampGain(value)}
+          aria-valuetext={formatGain(value)}
           accessibilityState={{ disabled }}>
           <View style={[styles.faderTrack, { backgroundColor: c.hairline }]} />
           <View style={[styles.centerLine, { backgroundColor: c.textMuted }]} />
@@ -140,7 +154,11 @@ export function EqSheet({ open, onClose }: Props) {
   const shownPreset: EqPresetId = draft ? 'custom' : preset;
   const presetLabel = t(PRESET_KEYS[shownPreset]);
   const hearing = supported && (enabled || draft != null);
-  const { gesture, style, backdropStyle, dismiss } = useSwipeDownClose(onClose, { active: open, animateIn: true });
+  const desktop = useDesktopWeb();
+  const { gesture, style, backdropStyle, dismiss } = useSwipeDownClose(onClose, {
+    active: open && !desktop,
+    animateIn: true,
+  });
 
   const apply = useCallback((nextEnabled: boolean, nextBands: number[]) => {
     usePlayer.getState().setEq({ enabled: nextEnabled, bands: nextBands });
@@ -175,6 +193,123 @@ export function EqSheet({ open, onClose }: Props) {
     setDraft(null);
   };
 
+  const presetChips = (
+    <>
+      {NAMED.map((id) => {
+        const active = !draft && preset === id && hearing;
+        return (
+          <Pressable
+            key={id}
+            disabled={!supported}
+            onPress={() => selectPreset(id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active, disabled: !supported }}
+            aria-pressed={active}
+            accessibilityLabel={t(PRESET_KEYS[id])}
+            style={[
+              styles.chip,
+              {
+                borderColor: active ? c.accent : c.hairline,
+                backgroundColor: active ? c.accent : 'transparent',
+                opacity: supported ? 1 : 0.45,
+              },
+            ]}>
+            <Text style={[styles.chipText, { color: active ? c.onAccent : c.text }]}>{t(PRESET_KEYS[id])}</Text>
+          </Pressable>
+        );
+      })}
+      {shownPreset === 'custom' ? (
+        <View style={[styles.chip, { borderColor: hearing ? c.accent : c.hairline }]}>
+          <Text style={[styles.chipText, { color: hearing ? c.accent : c.textSub }]}>{t(PRESET_KEYS.custom)}</Text>
+        </View>
+      ) : null}
+    </>
+  );
+
+  const controls = (
+    <>
+      <Text style={[styles.note, { color: c.textSub }]}>{t(supported ? 'shared.eq.note' : 'shared.eq.unsupported')}</Text>
+      <View style={styles.toggleRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.rowTitle, { color: c.text }]}>{t('shared.eq.title')}</Text>
+          <Text style={[styles.hint, { color: c.textMuted }]}>{hearing ? presetLabel : t('shared.eq.off')}</Text>
+        </View>
+        <Pressable
+          disabled={!supported}
+          onPress={toggle}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: hearing, disabled: !supported }}
+          aria-checked={hearing}
+          accessibilityLabel={t('shared.eq.title')}
+          style={[
+            styles.toggle,
+            {
+              backgroundColor: hearing ? c.accent : 'transparent',
+              borderColor: hearing ? c.accent : c.textMuted,
+              opacity: supported ? 1 : 0.45,
+            },
+          ]}>
+          <Text style={[styles.toggleText, { color: hearing ? c.onAccent : c.text }]}>
+            {t(hearing ? 'shared.eq.on' : 'shared.eq.off')}
+          </Text>
+        </Pressable>
+      </View>
+      {desktop ? (
+        <View style={[styles.chips, styles.chipsWrap]}>{presetChips}</View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+          style={{ flexGrow: 0 }}>
+          {presetChips}
+        </ScrollView>
+      )}
+      <View style={[styles.faders, !supported && styles.dimmed]} pointerEvents={supported ? 'auto' : 'none'}>
+        {EQ_FREQUENCIES.map((hz, index) => (
+          <BandFader
+            key={hz}
+            hz={hz}
+            value={bands[index] ?? 0}
+            disabled={!supported}
+            onChange={(gain) => changeBand(index, gain, false)}
+            onCommit={(gain) => changeBand(index, gain, true)}
+          />
+        ))}
+      </View>
+    </>
+  );
+
+  if (desktop) {
+    return (
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        onRequestClose={onClose}
+        {...({ 'aria-label': t('shared.eq.title') } as object)}>
+        <View
+          style={[styles.center, { backgroundColor: c.overlay }]}
+          // The player's document-level shortcuts must not act on the arrows used here.
+          {...({ onKeyDown: (e: { stopPropagation: () => void }) => e.stopPropagation() } as object)}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+            accessible={false}
+            {...({ tabIndex: -1 } as object)}
+          />
+          <View style={[styles.panel, { backgroundColor: c.sheet, borderColor: c.hairline }]}>
+            <View style={styles.nav}>
+              <Text style={[styles.panelTitle, { color: c.text }]}>{t('shared.eq.title')}</Text>
+              <IconButton name="close" accessibilityLabel={t('shared.eq.close')} onPress={onClose} />
+            </View>
+            <ScrollView style={{ flexGrow: 0 }}>{controls}</ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       visible={open}
@@ -201,80 +336,7 @@ export function EqSheet({ open, onClose }: Props) {
                 </View>
               </View>
             </GestureDetector>
-            <Text style={[styles.note, { color: c.textSub }]}>
-              {t(supported ? 'shared.eq.note' : 'shared.eq.unsupported')}
-            </Text>
-            <View style={styles.toggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: c.text }]}>{t('shared.eq.title')}</Text>
-                <Text style={[styles.hint, { color: c.textMuted }]}>{hearing ? presetLabel : t('shared.eq.off')}</Text>
-              </View>
-              <Pressable
-                disabled={!supported}
-                onPress={toggle}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: hearing, disabled: !supported }}
-                accessibilityLabel={t('shared.eq.title')}
-                style={[
-                  styles.toggle,
-                  {
-                    backgroundColor: hearing ? c.accent : 'transparent',
-                    borderColor: hearing ? c.accent : c.textMuted,
-                    opacity: supported ? 1 : 0.45,
-                  },
-                ]}>
-                <Text style={[styles.toggleText, { color: hearing ? c.onAccent : c.text }]}>
-                  {t(hearing ? 'shared.eq.on' : 'shared.eq.off')}
-                </Text>
-              </Pressable>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chips}
-              style={{ flexGrow: 0 }}>
-              {NAMED.map((id) => {
-                const active = !draft && preset === id && hearing;
-                return (
-                  <Pressable
-                    key={id}
-                    disabled={!supported}
-                    onPress={() => selectPreset(id)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active, disabled: !supported }}
-                    accessibilityLabel={t(PRESET_KEYS[id])}
-                    style={[
-                      styles.chip,
-                      {
-                        borderColor: active ? c.accent : c.hairline,
-                        backgroundColor: active ? c.accent : 'transparent',
-                        opacity: supported ? 1 : 0.45,
-                      },
-                    ]}>
-                    <Text style={[styles.chipText, { color: active ? c.onAccent : c.text }]}>{t(PRESET_KEYS[id])}</Text>
-                  </Pressable>
-                );
-              })}
-              {shownPreset === 'custom' ? (
-                <View style={[styles.chip, { borderColor: hearing ? c.accent : c.hairline }]}>
-                  <Text style={[styles.chipText, { color: hearing ? c.accent : c.textSub }]}>
-                    {t(PRESET_KEYS.custom)}
-                  </Text>
-                </View>
-              ) : null}
-            </ScrollView>
-            <View style={[styles.faders, !supported && styles.dimmed]} pointerEvents={supported ? 'auto' : 'none'}>
-              {EQ_FREQUENCIES.map((hz, index) => (
-                <BandFader
-                  key={hz}
-                  hz={hz}
-                  value={bands[index] ?? 0}
-                  disabled={!supported}
-                  onChange={(gain) => changeBand(index, gain, false)}
-                  onCommit={(gain) => changeBand(index, gain, true)}
-                />
-              ))}
-            </View>
+            {controls}
           </SheetSurface>
         </GestureHandlerRootView>
       ) : null}
@@ -287,6 +349,18 @@ const webNoTouch = { touchAction: 'none' } as Record<string, string>;
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   sheet: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  panel: {
+    width: 520,
+    maxWidth: '100%',
+    maxHeight: '100%',
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  panelTitle: { fontSize: 18, fontWeight: '800', paddingLeft: spacing.sm, flexShrink: 1 },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   nav: {
     flexDirection: 'row',
     alignItems: 'center',

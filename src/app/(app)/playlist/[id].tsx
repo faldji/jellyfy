@@ -15,6 +15,7 @@ import {
 } from '@/api/hooks';
 import { ActionSheet } from '@/components/ActionSheet';
 import { CoverArt } from '@/components/CoverArt';
+import { DesktopPrompt } from '@/components/DesktopSheet';
 import { IconButton } from '@/components/IconButton';
 import { CollectionActions } from '@/components/PlayControls';
 import { TrackRow } from '@/components/TrackRow';
@@ -28,6 +29,7 @@ import { nearListEnd } from '@/lib/near-list-end';
 import { closeOverlay } from '@/lib/navigation';
 import { useNowPlayingPadding } from '@/components/MiniPlayer';
 import { useCollectionPlayback } from '@/hooks/use-collection-playback';
+import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { useAuth } from '@/store/auth';
 import { useDownloads } from '@/store/downloads';
 import { usePlayer } from '@/store/player';
@@ -78,6 +80,14 @@ export default function PlaylistScreen() {
   const toast = useToast((s) => s.show);
   const canEdit = playlist.data?.canDelete !== false;
   const ownerLabel = canEdit ? (userName ?? t('detail.you')) : t('detail.sharedPlaylist');
+  const desktop = useDesktopWeb();
+  const saveName = (name: string) => {
+    if (!id || !name) return;
+    rename.mutate(
+      { playlistId: id, name, ...(tracks.hasNextPage ? {} : { ids: items.map((item) => item.id) }) },
+      { onSuccess: () => setRenaming(false) }
+    );
+  };
 
   return (
     <>
@@ -240,7 +250,16 @@ export default function PlaylistScreen() {
         ]}
         onClose={() => setConfirmingDelete(false)}
       />
-      <Modal visible={renaming} transparent animationType="fade" onRequestClose={() => setRenaming(false)}>
+      {desktop && renaming ? (
+        <DesktopPrompt
+          title={t('detail.renamePlaylist')}
+          initialValue={nextName}
+          submitLabel={t('common.save')}
+          onClose={() => setRenaming(false)}
+          onSubmit={saveName}
+        />
+      ) : null}
+      <Modal visible={!desktop && renaming} transparent animationType="fade" onRequestClose={() => setRenaming(false)}>
         <View style={[styles.renameBackdrop, { backgroundColor: c.overlay }]}>
           <View style={[styles.renameCard, { borderColor: c.hairline, backgroundColor: c.sheet }]}>
             <Text style={[styles.renameTitle, { color: c.text }]}>{t('detail.renamePlaylist')}</Text>
@@ -255,18 +274,7 @@ export default function PlaylistScreen() {
                 <Text style={{ color: c.text, fontWeight: '800' }}>{t('common.cancel')}</Text>
               </Pressable>
               <Pressable
-                onPress={() => {
-                  const name = nextName.trim();
-                  if (!id || !name) return;
-                  rename.mutate(
-                    {
-                      playlistId: id,
-                      name,
-                      ...(tracks.hasNextPage ? {} : { ids: items.map((item) => item.id) }),
-                    },
-                    { onSuccess: () => setRenaming(false) }
-                  );
-                }}
+                onPress={() => saveName(nextName.trim())}
                 style={[styles.renameBtn, { backgroundColor: c.accent, borderColor: c.accent }]}>
                 <Text style={{ color: c.onAccent, fontWeight: '800' }}>{t('common.save')}</Text>
               </Pressable>
