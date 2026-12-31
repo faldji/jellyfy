@@ -120,7 +120,7 @@ export default function ArtistScreen() {
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
         </View>
-        <Text style={styles.heroName}>{artist.data?.name ?? ''}</Text>
+        <Text style={[styles.heroName, { color: c.text }]}>{artist.data?.name ?? ''}</Text>
       </View>
 
       <Text style={[styles.listeners, { color: c.textMuted }]}>
@@ -263,7 +263,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroName: {
-    color: '#fff',
     fontSize: 48,
     fontWeight: '900',
     paddingHorizontal: spacing.lg,
