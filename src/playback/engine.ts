@@ -65,6 +65,7 @@ import {
   createMediaSourceHandle,
   pumpIntoMediaSource,
   revokeMediaSourceUrl,
+  servesOriginalFile,
 } from '@/playback/web-source';
 import { clampVolume, normalizeBands, type PlaybackTone } from '@/playback/eq';
 import { clampPlaybackSpeed, cyclePlaybackSpeed as nextPlaybackSpeed, type CastKey } from '@/playback/engine-types';
@@ -260,6 +261,8 @@ export class PlaybackEngine {
   private restorePosition = 0;
   private advancing = false;
   private releasedForCast = false;
+  private loadStart = 0;
+  private probing = false;
   private adoptedStartId: string | null = null;
   private endedHandled = false;
   private ignoreEndUntil = 0;
@@ -691,6 +694,7 @@ export class PlaybackEngine {
   /** Stop output now so a new play cannot overlap the previous stream. */
   private stopAudible() {
     this.loadGen += 1;
+    this.probing = false;
     this.moveGen += 1;
     this.endedHandled = true;
     this.advancing = true;
@@ -1596,6 +1600,11 @@ export class PlaybackEngine {
   private async applyPendingSeek() {
     const target = this.pendingSeek;
     if (!(target > 0.05) || !this.player) return;
+    // A transcode opened at startOffset already begins there.
+    if (this.startOffset > 0.05) {
+      this.pendingSeek = 0;
+      return;
+    }
     if (!this.canNativeSeek()) return;
     try {
       await this.player.seekTo(target);
@@ -1605,6 +1614,8 @@ export class PlaybackEngine {
       }
       this.pendingSeek = 0;
       this.startOffset = 0;
+      // This source never plays from 0, and song end only counts once it has been heard.
+      this.heardStart = true;
       this.lastMediaTime = landed;
       this.lastMediaAt = Date.now();
       this.lastStatus = this.player.currentStatus
@@ -1649,6 +1660,7 @@ export class PlaybackEngine {
     const player = this.player;
     const item = this.currentItem();
     const gen = (this.loadGen += 1);
+    this.probing = false;
     this.wantPlaying = autoplay;
     if (!item) {
       this.advancing = false;
@@ -1694,8 +1706,26 @@ export class PlaybackEngine {
     const quality = useSettings.getState().quality;
     const start = Math.max(0, startSeconds);
     this.pendingSeek = start;
-    const preferFileSeek = Boolean(downloaded) || (Platform.OS !== 'web' && quality === 'original');
-    this.startOffset = preferFileSeek || start <= 0.05 ? 0 : start;
+    this.loadStart = start;
+    let fileSeek = Boolean(downloaded) || (Platform.OS !== 'web' && quality === 'original');
+    if (!fileSeek && Platform.OS === 'web' && start > 0.05) {
+      // The previous source is still loaded; its clock must not be read while we ask the server.
+      this.probing = true;
+      this.startOffset = 0;
+      silenceHtmlAudio();
+      try {
+        player.pause();
+      } catch {
+        // Player may already be released.
+      }
+      fileSeek = await servesOriginalFile(
+        streamUrl(session, item.id, quality, { playSessionId: this.playSessionId }),
+      );
+      if (gen !== this.loadGen) return;
+      this.probing = false;
+      this.pendingSeek = start;
+    }
+    this.startOffset = fileSeek || start <= 0.05 ? 0 : start;
     const staleUrl = this.abortWebSource();
     this.lastEmittedBuffered = -1;
 
@@ -1748,11 +1778,17 @@ export class PlaybackEngine {
           url: uri,
           mime: handle.mime,
           signal: abort.signal,
+          duration: fileSeek && start > 0.05 ? ticksToSeconds(item.runTimeTicks) : undefined,
           onProgress: () => {
             if (gen !== this.loadGen || abort.signal.aborted) return;
             const first = !gotChunk;
             gotChunk = true;
-            if (first && this.wantPlaying) void this.safePlay();
+            // Seek before the first play so nothing is heard from the start of the file.
+            if (first) {
+              void this.applyPendingSeek().then(() => {
+                if (gen === this.loadGen && this.wantPlaying) void this.safePlay();
+              });
+            }
             this.emitBufferOnly();
           },
         }).catch((error) => {
@@ -1769,7 +1805,7 @@ export class PlaybackEngine {
         });
         revokeMediaSourceUrl(staleUrl);
         this.applyLockScreen(item);
-        if (preferFileSeek && start > 0.05) {
+        if (fileSeek && start > 0.05) {
           try {
             await player.seekTo(start);
             const landed = player.currentTime;
@@ -1777,6 +1813,7 @@ export class PlaybackEngine {
               this.pendingSeek = 0;
               this.startOffset = 0;
               this.resetPlayhead = false;
+              this.heardStart = true;
             }
           } catch {
             // Status handler will retry via resetPlayhead / pendingSeek.
@@ -1967,12 +2004,13 @@ export class PlaybackEngine {
   }
 
   private onStatus(status: AudioStatus) {
+    if (this.probing) return;
     if (status.error) {
       this.error = playbackErrorText(status.error);
     }
 
     const nativeComplete = isNativeTrackComplete(status);
-    const requestedStart = this.startOffset > 0.05 ? this.startOffset : 0;
+    const requestedStart = this.loadStart > 0.05 ? this.loadStart : 0;
     const stuck = playheadLooksStuckAtEnd(
       status.currentTime,
       this.openedAt > 0 ? Date.now() - this.openedAt : 0,

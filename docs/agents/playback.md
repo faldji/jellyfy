@@ -51,7 +51,7 @@ Periodic progress omits `nowPlayingQueue`. Start, stop, and a shuffle that chang
 2. Local download URI if `useDownloads.isDownloaded`.
 3. Else `streamUrl` (see `docs/agents/api.md`).
 4. Native original or download: seek with `seekTo`. Transcode mid-track: `startTimeTicks` + `startOffset`.
-5. Web: MSE pump (`web-source.ts`) so pause still fills the buffer; fallback `player.replace`.
+5. Web: MSE pump (`web-source.ts`) so pause still fills the buffer; fallback `player.replace`. Before opening mid-track, a `HEAD` request tells which stream the server sends: with a `Content-Length` it is the stored file, which ignores `startTimeTicks`, so it is opened from 0 with the song's duration and sought with `seekTo`; without one it is a transcode (step 4).
 6. Recents `touch`. Lock screen metadata.
 
 Seek: native `seekTo` when the player duration matches the item (or the playhead is inside the HTML buffered range); otherwise reopen `loadCurrent`.

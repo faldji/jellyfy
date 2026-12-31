@@ -127,15 +127,35 @@ function appendChunk(sourceBuffer: SourceBuffer, chunk: Uint8Array, signal: Abor
   });
 }
 
+/**
+ * Whether `url` answers with the file as stored. Jellyfin then ignores startTimeTicks, so the
+ * player has to seek inside the file. Only that answer has a length; a transcode has none.
+ */
+export async function servesOriginalFile(url: string): Promise<boolean> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 5000);
+  try {
+    const response = await fetch(url, { method: 'HEAD', signal: abort.signal });
+    return response.ok && Number(response.headers.get('content-length')) > 0;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Fetch `url` and append into the MediaSource. Continues while the element is paused. */
 export async function pumpIntoMediaSource(input: {
   mediaSource: MediaSource;
   url: string;
   mime: string;
   signal: AbortSignal;
+  /** Known length, so the element can seek past what has arrived. */
+  duration?: number;
   onProgress?: () => void;
 }): Promise<void> {
   const sourceBuffer = await waitForSourceBuffer(input.mediaSource, input.mime, input.signal);
+  if (input.duration && input.duration > 0) input.mediaSource.duration = input.duration;
   const response = await fetch(input.url, { signal: input.signal });
   if (!response.ok) {
     throw new Error(`Stream ${response.status}`);
