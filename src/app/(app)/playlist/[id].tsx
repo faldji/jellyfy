@@ -220,6 +220,7 @@ export default function PlaylistScreen() {
         onClose={() => setMenu(false)}
       />
       <ActionSheet
+        confirm
         visible={confirmingDelete}
         title={
           playlist.data?.name

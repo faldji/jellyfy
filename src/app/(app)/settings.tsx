@@ -266,6 +266,7 @@ export default function SettingsScreen() {
         <Text style={[styles.rowTitle, { color: c.danger }]}>{t('settings.logOut')}</Text>
       </Pressable>
       <ActionSheet
+        confirm
         visible={confirmingLogout}
         title={t('settings.logOutTitle')}
         subtitle={t('settings.logOutMessage')}

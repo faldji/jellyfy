@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DesktopSheet } from '@/components/DesktopSheet';
 import { radii, spacing } from '@/constants/theme';
+import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { useT } from '@/i18n';
 import { useColors } from '@/theme/useColors';
 
@@ -19,6 +21,8 @@ type Props = {
   title?: string;
   subtitle?: string;
   actions: SheetAction[];
+  /** A yes/no question rather than a menu; the web desktop shell shows it as a dialog. */
+  confirm?: boolean;
   onClose: () => void;
 };
 
@@ -38,6 +42,7 @@ export function ActionSheetHost() {
   const insets = useSafeAreaInsets();
   const c = useColors();
   const t = useT();
+  const desktop = useDesktopWeb();
 
   useEffect(() => {
     listeners.add(setSheet);
@@ -47,6 +52,19 @@ export function ActionSheetHost() {
   }, []);
 
   const close = () => sheet?.onClose();
+
+  if (desktop) {
+    return sheet ? (
+      <DesktopSheet
+        key={sheet.id}
+        title={sheet.title}
+        subtitle={sheet.subtitle}
+        actions={sheet.actions}
+        confirm={sheet.confirm}
+        onClose={close}
+      />
+    ) : null;
+  }
 
   return (
     <Modal
@@ -90,7 +108,7 @@ export function ActionSheetHost() {
   );
 }
 
-export function ActionSheet({ visible, title, subtitle, actions, onClose }: Props) {
+export function ActionSheet({ visible, title, subtitle, actions, confirm, onClose }: Props) {
   const id = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -103,12 +121,13 @@ export function ActionSheet({ visible, title, subtitle, actions, onClose }: Prop
         title,
         subtitle,
         actions,
+        confirm,
         onClose: () => onCloseRef.current(),
       });
       return;
     }
     if (current?.id === id) publish(null);
-  }, [actions, id, subtitle, title, visible]);
+  }, [actions, confirm, id, subtitle, title, visible]);
 
   useEffect(
     () => () => {

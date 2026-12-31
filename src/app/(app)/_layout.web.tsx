@@ -155,6 +155,7 @@ function DesktopShell() {
       <PlaylistReorderHost />
       <ShortcutsHelp />
       <ContextMenuHost />
+      <CreateSheet />
       <CreatePlaylistHost />
       <ActionSheetHost />
     </View>

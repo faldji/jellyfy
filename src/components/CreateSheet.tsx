@@ -3,7 +3,9 @@ import { useRouter, type Href } from 'expo-router';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DesktopSheet } from '@/components/DesktopSheet';
 import { radii, spacing } from '@/constants/theme';
+import { useDesktopWeb } from '@/hooks/use-desktop-web';
 import { translate, useT } from '@/i18n';
 import { usePlayer } from '@/store/player';
 import { useRecents } from '@/store/recents';
@@ -19,11 +21,35 @@ export function CreateSheet() {
   const insets = useSafeAreaInsets();
   const c = useColors();
   const t = useT();
+  const desktop = useDesktopWeb();
 
   const go = (href: Href) => {
     close();
     router.push(href);
   };
+
+  const startRadio = () => {
+    const seed = usePlayer.getState().current ?? useRecents.getState().items[0];
+    if (!seed) {
+      close();
+      useToast.getState().show(translate('shared.create.radioNeedsSong'));
+      return;
+    }
+    go({ pathname: '/radio/[id]', params: { id: seed.id } });
+  };
+
+  if (desktop) {
+    return open ? (
+      <DesktopSheet
+        title={t('common.create')}
+        actions={[
+          { key: 'playlist', label: t('common.playlist'), onPress: openCreatePlaylist },
+          { key: 'radio', label: t('shared.create.radio'), onPress: startRadio },
+        ]}
+        onClose={close}
+      />
+    ) : null;
+  }
 
   return (
     <Modal
@@ -47,15 +73,7 @@ export function CreateSheet() {
           </Pressable>
           <Pressable
             style={styles.row}
-            onPress={() => {
-              const seed = usePlayer.getState().current ?? useRecents.getState().items[0];
-              if (!seed) {
-                close();
-                useToast.getState().show(translate('shared.create.radioNeedsSong'));
-                return;
-              }
-              go({ pathname: '/radio/[id]', params: { id: seed.id } });
-            }}>
+            onPress={startRadio}>
             <View style={[styles.icon, { backgroundColor: c.accent }]}>
               <Ionicons name="radio-outline" size={22} color={c.onAccent} />
             </View>
