@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BaseItem } from '@/api/types';
+import { loadContinuationTracks } from '@/playback/catalog';
 import { AndroidPlaybackEngine } from './engine-android';
 
 const sr = vi.hoisted(() => ({ events: [] as string[] }));
@@ -50,12 +51,48 @@ function setup() {
       return () => undefined;
     },
   });
-  const native = (itemId: string, playSessionId: string, reason: 'queue' | 'state', playing: boolean) =>
+  const native = (itemId: string, playSessionId: string, reason: 'queue' | 'state' | 'ended', playing: boolean) =>
     listener(
-      JSON.stringify({ queueItemIds: queue, index: 0, itemId, playSessionId, reason, playing, generation, revision: ++revision }),
+      JSON.stringify({
+        queueItemIds: queue,
+        index: 0,
+        itemId,
+        playSessionId,
+        reason,
+        playing,
+        repeat: 'off',
+        generation,
+        revision: ++revision,
+      }),
     );
   return { engine, native };
 }
+
+beforeEach(() => {
+  sr.events.length = 0;
+});
+
+describe('end of the queue while the next batch is prefetching', () => {
+  it('shows the spinner until the batch lands', async () => {
+    let land: (items: BaseItem[]) => void = () => undefined;
+    vi.mocked(loadContinuationTracks).mockReturnValue(new Promise((resolve) => (land = resolve)));
+    const { engine, native } = setup();
+    let extending = false;
+    engine.subscribe((state) => (extending = state.extending));
+    await engine.attach({ serverId: 's', userId: 'u' } as never);
+    await engine.playItems([track('a')], 0, { continueWithSr: true });
+    native('a', 'p1', 'queue', true);
+    native('a', 'p1', 'state', true);
+    expect(loadContinuationTracks).toHaveBeenCalledTimes(1);
+    expect(extending).toBe(false);
+
+    native('a', 'p1', 'ended', false);
+    expect(extending).toBe(true);
+
+    land([track('b')]);
+    await vi.waitFor(() => expect(extending).toBe(false));
+  });
+});
 
 describe('SR events after a cast hand-off', () => {
   it('still reports when the queue is replaced before the released track reports its pause', async () => {

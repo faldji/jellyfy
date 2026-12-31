@@ -874,9 +874,9 @@ export class AndroidPlaybackEngine {
     mode: 'end' | 'userNext' | 'prefetch' = 'end',
   ): Promise<boolean> {
     const userDriven = mode === 'userNext' || (mode === 'end' && !naturalEnd);
-    if (this.extendBusy && userDriven && this.extendInflight) {
-      // A silent prefetch is already loading the batch. Join it, then advance.
-      if (heldPause) this.postSr(heldPause);
+    if (this.extendBusy && mode !== 'prefetch' && this.extendInflight) {
+      // A silent prefetch is already loading the batch. Join it and show the spinner.
+      if (heldPause && userDriven) this.postSr(heldPause);
       this.extending = true;
       this.emit();
       let ok = false;
@@ -886,7 +886,9 @@ export class AndroidPlaybackEngine {
         this.extending = false;
         this.emit();
       }
-      if (ok && this.rows.length > this.index + 1) await this.command('skipNext', '');
+      // After a natural end the native append resumes on its own.
+      if (heldPause && !userDriven && !ok) this.postSr(heldPause);
+      if (ok && userDriven && this.rows.length > this.index + 1) await this.command('skipNext', '');
       return ok;
     }
     const run = this.extendFromSrRun(naturalEnd, heldPause, mode);
