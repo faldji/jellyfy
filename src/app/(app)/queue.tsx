@@ -21,12 +21,13 @@ export default function QueueScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const c = useColors();
-  const queue = usePlayer((s) => s.queue);
+  const localQueue = usePlayer((s) => s.queue);
   const localIndex = usePlayer((s) => s.index);
   const localCurrent = usePlayer((s) => s.current);
   const localPlaying = usePlayer((s) => s.playing);
   const cast = useCastMirror();
   // While casting the rows follow the other device, and tapping one plays it there.
+  const queue = cast ? cast.queue : localQueue;
   const index = cast && cast.index >= 0 ? cast.index : localIndex;
   const current = cast ? (cast.item ?? localCurrent) : localCurrent;
   const playing = cast ? cast.playing : localPlaying;

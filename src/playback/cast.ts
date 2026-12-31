@@ -1,10 +1,12 @@
 import { createApi } from '@/api/jellyfin';
+import type { BaseItem, SessionInfo } from '@/api/types';
 import { secondsToTicks } from '@/lib/format';
+import { sameId } from '@/lib/ids';
 import { CAST_MISSED_POLLS, nextMissCount } from '@/playback/cast-state';
 import { saveCast, savedCast } from '@/playback/cast-resume';
 import { SESSION_ACTIVE_SECONDS } from '@/playback/device-target';
 import { playback } from '@/playback/engine';
-import { adoptFromRemote, queueIds } from '@/playback/handoff';
+import { adoptFromRemote, loadTracks, queueIds } from '@/playback/handoff';
 import { stillSameQueue } from '@/playback/transfer';
 import { getSession } from '@/store/auth';
 import { useCast, type CastTarget } from '@/store/cast';
@@ -18,6 +20,30 @@ export async function fetchTarget(id: string) {
   if (!session) return undefined;
   const list = await createApi(session).sessions({ activeWithinSeconds: SESSION_ACTIVE_SECONDS });
   return list.find((entry) => entry.id === id && entry.supportsRemoteControl !== false) ?? null;
+}
+
+let queueKeySeen = '';
+
+/** Keep the queue shown here in the device's order: it shuffles and extends on its own. */
+async function mirrorQueue(remote: SessionInfo | null): Promise<void> {
+  const ids = (remote?.nowPlayingQueue ?? []).map((entry) => entry.id).filter((id): id is string => Boolean(id));
+  const key = ids.join();
+  if (key === queueKeySeen) return;
+  queueKeySeen = key;
+  const session = getSession();
+  if (!ids.length || !session) return useCast.getState().setQueue(null);
+  const known = [...playback.snapshot().queue, ...(useCast.getState().queue ?? [])];
+  const find = (list: BaseItem[], id: string) => list.find((item) => sameId(item.id, id));
+  try {
+    const missing = ids.filter((id) => !find(known, id));
+    const loaded = missing.length ? await loadTracks(session, missing) : [];
+    if (key !== queueKeySeen) return;
+    const items = ids.map((id) => find(known, id) ?? find(loaded, id)).filter((item): item is BaseItem => Boolean(item));
+    useCast.getState().setQueue(items.length ? items : null);
+  } catch {
+    // Ask again on the next report.
+    queueKeySeen = '';
+  }
 }
 
 /** Poll the cast target while one is set. Local audio starting ends casting and stops the remote. */
@@ -80,6 +106,10 @@ export function initCastController(): () => void {
   const unsubCast = useCast.subscribe((state, prev) => {
     playback.setCasting(Boolean(state.target));
     if (state.target !== prev.target) saveCast(getSession(), state.target);
+    if (state.remote !== prev.remote) {
+      if (state.remote) void mirrorQueue(state.remote);
+      else queueKeySeen = '';
+    }
     if (state.target && state.target.id !== prev.target?.id) watch();
     else if (!state.target) stopTimer();
   });
@@ -146,6 +176,8 @@ export const castControl = {
     command((api, id) =>
       api.sendGeneralCommand(id, 'SetVolume', { Volume: String(Math.round(Math.min(1, Math.max(0, volume)) * 100)) }),
     ),
+  setShuffle: (enabled: boolean) =>
+    command((api, id) => api.sendGeneralCommand(id, 'SetShuffleQueue', { ShuffleMode: enabled ? 'Shuffle' : 'Sorted' })),
   setMuted: (muted: boolean) => command((api, id) => api.sendGeneralCommand(id, muted ? 'Mute' : 'Unmute')),
   /** Ask a lost device again. */
   retry: async () => {

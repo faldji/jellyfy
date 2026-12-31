@@ -10,9 +10,10 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock('expo-crypto', () => ({ randomUUID: () => 'id' }));
 vi.mock('@/playback/engine', () => ({
   playback: {
-    snapshot: () => ({ playing: mocks.playing }),
+    snapshot: () => ({ playing: mocks.playing, queue: [] }),
     subscribe: (listener: (snap: { playing: boolean }) => void) => {
       mocks.listeners.add(listener);
       return () => mocks.listeners.delete(listener);

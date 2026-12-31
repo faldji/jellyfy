@@ -11,6 +11,7 @@ import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
 import { castControl, fetchTarget } from '@/playback/cast';
+import { canShuffle, isShuffled } from '@/playback/cast-state';
 import { loadTracksForItem, loadTracksForMix } from '@/playback/catalog';
 import { playRequestForQueue, takeBackIds, windowAround } from '@/playback/device-target';
 import { playback, type PlayItemsOptions } from '@/playback/engine';
@@ -89,12 +90,23 @@ async function send(
   let tracks = items.filter(isAudio);
   if (!session || !tracks.length) return finish(gen, 'Nothing to play');
 
-  const snap = playback.snapshot();
-  const shuffle = options.shuffle ?? snap.shuffle;
+  let device;
+  try {
+    device = await fetchTarget(target.id);
+  } catch {
+    return finish(gen, unreachable(target));
+  }
+  if (stale(gen, target)) return finish(gen);
+  if (!device) return finish(gen, unreachable(target));
+
+  // Shuffle is the device's setting: it may have been changed there or from the cast bar.
+  const shuffle = options.shuffle ?? (device.playState?.playbackOrder ? isShuffled(device) : playback.snapshot().shuffle);
   let start = Math.max(0, Math.min(startIndex, tracks.length - 1));
-  if (shuffle && !options.keepOrder) {
+  let reorder = shuffle && !options.keepOrder;
+  if (reorder && !(target.client === APP_NAME && canShuffle(device))) {
     tracks = shuffledOrder(tracks.length, start).map((index) => tracks[index] as BaseItem);
     start = 0;
+    reorder = false;
   }
   const query = playRequestForQueue(
     tracks.map((item) => item.id),
@@ -112,14 +124,13 @@ async function send(
     started: false,
     contextId,
     continueWithSr,
+    shuffle,
+    reorder,
     refs: refsOf(tracks, query.itemIds),
   };
 
   let now = null;
   try {
-    const remote = await fetchTarget(target.id);
-    if (stale(gen, target)) return finish(gen);
-    if (!remote) return finish(gen, unreachable(target));
     await playOnTarget(session, target.id, target.client, query, handoff);
     now = await confirmPlaying(target.id, startId, () => stale(gen, target));
   } catch {
@@ -195,6 +206,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
   if (!query) return finish(gen, 'Nothing to play');
   const startId = query.itemIds[query.startIndex] as string;
 
+  const shuffle = remote?.playState?.playbackOrder ? isShuffled(remote) : snap.shuffle;
   // Context and SR session carry over only while the old device plays what it was given.
   const sent = from.handoff && (!listed.length || stillSameQueue(listed, from.queue)) ? from.handoff : null;
   const reporting = isSrEnabled();
@@ -207,6 +219,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
       Boolean(sent && (sent.started || remote?.playState?.isPaused === false || !sameId(sent.startItemId, startId))),
     contextId: sent ? sent.contextId : held.contextId,
     continueWithSr: sent ? sent.continueWithSr : held.continueWithSr,
+    shuffle,
     refs: { ...sent?.refs, ...refsOf(tracks, query.itemIds) },
   };
 
@@ -230,7 +243,7 @@ async function switchDevice(from: CastTarget, next: CastTarget): Promise<void> {
     .catch(() => undefined);
   try {
     await holdQueue(tracks, start, {
-      shuffle: snap.shuffle,
+      shuffle,
       startPosition: position,
       contextId: handoff.contextId ?? undefined,
       continueWithSr: handoff.continueWithSr,

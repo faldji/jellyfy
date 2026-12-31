@@ -36,7 +36,8 @@ import { SeekBar } from '@/components/SeekBar';
 import { SpectrumBars } from '@/components/SpectrumBars';
 import { useTrackActions } from '@/components/useTrackActions';
 import { radii, spacing } from '@/constants/theme';
-import { useCastMirror } from '@/hooks/use-cast-mirror';
+import { useCastMirror, useTransportShuffle } from '@/hooks/use-cast-mirror';
+import { canShuffle } from '@/playback/cast-state';
 import { SheetBackdrop, SheetGrabber, SheetSurface, useSwipeDownClose } from '@/hooks/use-swipe-down-close';
 import { resolveDeviceName } from '@/lib/device';
 import { artistLine, primaryArtistName } from '@/lib/format';
@@ -154,7 +155,7 @@ export default function PlayerScreen() {
   const localDuration = usePlayer((s) => s.duration);
   const localBuffered = usePlayer((s) => s.buffered);
   const bufferedStart = usePlayer((s) => s.bufferedStart);
-  const shuffle = usePlayer((s) => s.shuffle);
+  const shuffle = useTransportShuffle();
   const repeat = usePlayer((s) => s.repeat);
   const playbackSpeed = usePlayer((s) => s.playbackSpeed);
   const cyclePlaybackSpeed = usePlayer((s) => s.cyclePlaybackSpeed);
@@ -174,6 +175,7 @@ export default function PlayerScreen() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [devicesOpen, setDevicesOpen] = useState(false);
   const castTarget = useCast((s) => s.target);
+  const castShuffle = useCast((s) => canShuffle(s.remote));
   const [deviceTargets, setDeviceTargets] = useState<SessionInfo[] | null>(null);
   const sendingDevice = useRef(false);
 
@@ -537,7 +539,7 @@ export default function PlayerScreen() {
           <IconButton
             name="shuffle"
             color={shuffle ? c.accent : c.textSub}
-            disabled={Boolean(cast)}
+            disabled={Boolean(cast) && !castShuffle}
             accessibilityLabel={shuffle ? 'Shuffle on' : 'Shuffle off'}
             onPress={() => void toggleShuffle()}
           />

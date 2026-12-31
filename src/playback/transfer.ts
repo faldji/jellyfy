@@ -16,6 +16,10 @@ export type Handoff = {
   started: boolean;
   contextId: string | null;
   continueWithSr: boolean;
+  /** The receiver shows the queue as shuffled, so it can be turned off there. */
+  shuffle?: boolean;
+  /** The ids arrive unshuffled and the receiver shuffles them, keeping the order to return to. */
+  reorder?: boolean;
   /** Recommendation provenance by track id: request, position, time. */
   refs: Record<string, [string, number, number]>;
 };
@@ -55,6 +59,8 @@ export function parseHandoff(raw: unknown): Handoff | null {
     started: data.started === true,
     contextId: typeof data.contextId === 'string' ? data.contextId : null,
     continueWithSr: data.continueWithSr === true,
+    shuffle: data.shuffle === true,
+    reorder: data.reorder === true,
     refs: data.refs && typeof data.refs === 'object' ? data.refs : {},
   };
 }

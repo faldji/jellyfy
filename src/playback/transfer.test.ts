@@ -18,7 +18,7 @@ describe('transfer handoff', () => {
       MessageType: 'GeneralCommand',
       Data: { Name: 'SendString', Arguments: { JellyfyHandoff: JSON.stringify(handoff) } },
     });
-    expect(cmd).toEqual({ kind: 'handoff', handoff });
+    expect(cmd).toEqual({ kind: 'handoff', handoff: { ...handoff, shuffle: false, reorder: false } });
     expect(handoffMatches(handoff, 'abcd')).toBe(true);
     expect(handoffMatches(handoff, 'other')).toBe(false);
   });

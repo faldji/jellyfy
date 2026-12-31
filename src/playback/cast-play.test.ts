@@ -74,6 +74,26 @@ describe('playing something while casting', () => {
     expect(useCast.getState().sending).toBe(false);
   });
 
+  it('leaves shuffling to a device that can, so it can be turned off there', async () => {
+    const device = { id: 'web', supportedCommands: ['SetShuffleQueue'] };
+    mocks.sessions = [device, { ...device, nowPlayingItem: { id: 'b' } }];
+    await castPlay.playItems(target, [track('a'), track('b'), track('c')], 1, { shuffle: true });
+
+    const [, , , query, handoff] = mocks.send.mock.calls[0] as unknown[];
+    expect(query).toMatchObject({ itemIds: ['a', 'b', 'c'], startIndex: 1 });
+    expect(handoff).toMatchObject({ shuffle: true, reorder: true });
+  });
+
+  it('shuffles the list itself for a device that cannot', async () => {
+    mocks.sessions = [{ id: 'web' }, { id: 'web', nowPlayingItem: { id: 'b' } }];
+    await castPlay.playItems(target, [track('a'), track('b'), track('c')], 1, { shuffle: true });
+
+    const [, , , query, handoff] = mocks.send.mock.calls[0] as unknown[];
+    expect(query).toMatchObject({ startIndex: 0 });
+    expect((query as { itemIds: string[] }).itemIds[0]).toBe('b');
+    expect(handoff).toMatchObject({ reorder: false });
+  });
+
   it('plays nothing here and says so when the device cannot be reached', async () => {
     await castPlay.playItems(target, [track('a')], 0);
 

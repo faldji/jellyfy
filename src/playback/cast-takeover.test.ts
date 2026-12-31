@@ -66,6 +66,13 @@ describe('remote volume', () => {
     expect(muted('ToggleMute')).toEqual({ kind: 'mute', muted: null });
   });
 
+  it('parses the shuffle command a controller sends', () => {
+    const parsed = (ShuffleMode: string) =>
+      parseRemoteMessage({ MessageType: 'GeneralCommand', Data: { Name: 'SetShuffleQueue', Arguments: { ShuffleMode } } });
+    expect(parsed('Shuffle')).toEqual({ kind: 'shuffle', enabled: true });
+    expect(parsed('Sorted')).toEqual({ kind: 'shuffle', enabled: false });
+  });
+
   it('reports the output level to the controller', () => {
     const body = (volume: number) =>
       buildPlayingBody({

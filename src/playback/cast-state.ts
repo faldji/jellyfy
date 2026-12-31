@@ -24,6 +24,13 @@ export function mirrorFromSession(remote: SessionInfo | null | undefined): CastM
   };
 }
 
+/** Whether the device can be told to shuffle and unshuffle. */
+export function canShuffle(remote: SessionInfo | null | undefined): boolean {
+  return Boolean(remote?.supportedCommands?.includes('SetShuffleQueue'));
+}
+
+export const isShuffled = (remote: SessionInfo | null | undefined) => remote?.playState?.playbackOrder === 'Shuffle';
+
 /** Position to draw now: the last reported one plus elapsed time while the remote plays. */
 export function extrapolatePosition(mirror: CastMirror, fetchedAt: number, now: number): number {
   if (mirror.paused) return mirror.position;

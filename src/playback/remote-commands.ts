@@ -13,6 +13,7 @@ export type RemoteCommand =
   | { kind: 'seek'; positionTicks: number }
   | { kind: 'volume'; volume: number }
   | { kind: 'mute'; muted: boolean | null }
+  | { kind: 'shuffle'; enabled: boolean }
   | { kind: 'handoff'; handoff: Handoff }
   | { kind: 'keepAliveRequest'; seconds: number };
 
@@ -23,6 +24,7 @@ export const SUPPORTED_COMMANDS = [
   'Mute',
   'Unmute',
   'ToggleMute',
+  'SetShuffleQueue',
   'SendString',
 ];
 
@@ -112,6 +114,9 @@ export function parseRemoteMessage(raw: unknown): RemoteCommand | null {
     if (name === 'Mute') return { kind: 'mute', muted: true };
     if (name === 'Unmute') return { kind: 'mute', muted: false };
     if (name === 'ToggleMute') return { kind: 'mute', muted: null };
+    if (name === 'SetShuffleQueue') {
+      return { kind: 'shuffle', enabled: String(pick(args, 'ShuffleMode')) === 'Shuffle' };
+    }
     return null;
   }
   return null;

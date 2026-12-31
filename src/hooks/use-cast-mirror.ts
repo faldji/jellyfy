@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
 
-import { castView, mirrorFromSession, type CastView } from '@/playback/cast-state';
+import type { BaseItem } from '@/api/types';
+import { castView, isShuffled, mirrorFromSession, type CastView } from '@/playback/cast-state';
 import { useCast, type CastTarget } from '@/store/cast';
 import { usePlayer } from '@/store/player';
 
 /** The cast target's playback as this device should draw it, or null when audio plays here. */
-export function useCastMirror(): (CastView & { target: CastTarget; unreachable: boolean }) | null {
+export function useCastMirror(): (CastView & { target: CastTarget; unreachable: boolean; queue: BaseItem[] }) | null {
   const target = useCast((s) => s.target);
   const remote = useCast((s) => s.remote);
   const fetchedAt = useCast((s) => s.fetchedAt);
   const seekHold = useCast((s) => s.seekHold);
   const sending = useCast((s) => s.sending);
   const unreachable = useCast((s) => s.unreachable);
-  const queue = usePlayer((s) => s.queue);
+  const remoteQueue = useCast((s) => s.queue);
+  const localQueue = usePlayer((s) => s.queue);
+  const queue = remoteQueue ?? localQueue;
   const current = usePlayer((s) => s.current);
   const localPosition = usePlayer((s) => (target ? s.position : 0));
   const [now, setNow] = useState(Date.now);
@@ -34,7 +37,15 @@ export function useCastMirror(): (CastView & { target: CastTarget; unreachable: 
     seekHold,
     local: { queue, current, position: localPosition },
   });
-  return { ...view, pending: view.pending || sending, target, unreachable };
+  return { ...view, pending: view.pending || sending, target, unreachable, queue };
+}
+
+/** Shuffle on whichever device this one is showing. */
+export function useTransportShuffle(): boolean {
+  const casting = useCast((s) => s.target !== null);
+  const remoteShuffle = useCast((s) => isShuffled(s.remote));
+  const shuffle = usePlayer((s) => s.shuffle);
+  return casting ? remoteShuffle : shuffle;
 }
 
 /** Whether music is playing on whichever device this one is showing. */

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { BaseItem, SessionInfo } from '@/api/types';
 import { castControl } from '@/playback/cast';
 import { castPlay } from '@/playback/cast-play';
+import { canShuffle, isShuffled } from '@/playback/cast-state';
 import { sessionDeviceLabel } from '@/playback/device-target';
 import { playback, type PlaybackSnapshot, type PlayItemsOptions, type RepeatModeUi } from '@/playback/engine';
 import type { PlaybackTone } from '@/playback/eq';
@@ -78,7 +79,12 @@ export const usePlayer = create<PlayerState>(() => ({
   userNext: () => playback.userNext(),
   reloadCurrent: () => playback.reloadCurrent(),
   seek: (seconds) => playback.seek(seconds),
-  toggleShuffle: () => playback.toggleShuffle(),
+  // A device that can't be told to shuffle is left alone rather than only flipping the flag here.
+  toggleShuffle: () => {
+    const { target, remote } = useCast.getState();
+    if (!target) return playback.toggleShuffle();
+    return canShuffle(remote) ? castControl.setShuffle(!isShuffled(remote)) : Promise.resolve();
+  },
   cycleRepeat: () => playback.cycleRepeat(),
   cyclePlaybackSpeed: () => playback.cyclePlaybackSpeed(),
   setVolume: (volume) => playback.setVolume(volume),

@@ -318,6 +318,7 @@ export type SessionInfo = {
   isActive?: boolean;
   supportsMediaControl?: boolean;
   supportsRemoteControl?: boolean;
+  supportedCommands?: string[] | null;
   nowPlayingQueue?: QueueItem[] | null;
   playlistItemId?: string | null;
   deviceType?: string;

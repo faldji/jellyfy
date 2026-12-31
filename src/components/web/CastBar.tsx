@@ -8,7 +8,7 @@ import { WebSlider } from '@/components/web/WebSlider';
 import { WEB_PLAYER_BAR_HEIGHT } from '@/constants/theme';
 import { artistLine, formatDuration } from '@/lib/format';
 import { castControl, returnToThisDevice } from '@/playback/cast';
-import { extrapolatePosition, mirrorFromSession } from '@/playback/cast-state';
+import { canShuffle, extrapolatePosition, isShuffled, mirrorFromSession } from '@/playback/cast-state';
 import { useCast } from '@/store/cast';
 import { useWebShell } from '@/store/web-shell';
 import { useColors } from '@/theme/useColors';
@@ -22,6 +22,9 @@ export function CastBar() {
   const sending = useCast((s) => s.sending);
   const unreachable = useCast((s) => s.unreachable);
   const volume = useWebShell((s) => s.volume);
+  const queueOpen = useWebShell((s) => s.queueOpen);
+  const toggleQueue = useWebShell((s) => s.toggleQueue);
+  const shuffled = isShuffled(remote);
   const [now, setNow] = useState(Date.now());
   const [scrub, setScrub] = useState<number | null>(null);
   const [vol, setVol] = useState<number | null>(null);
@@ -99,6 +102,14 @@ export function CastBar() {
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {canShuffle(remote) ? (
+            <IconBtn
+              name="shuffle"
+              label={shuffled ? 'Turn shuffle off' : 'Turn shuffle on'}
+              active={shuffled}
+              onClick={() => void castControl.setShuffle(!shuffled)}
+            />
+          ) : null}
           <IconBtn name="play-skip-back" label="Previous" box={36} size={22} onClick={() => void castControl.previous()} />
           <button
             type="button"
@@ -132,6 +143,7 @@ export function CastBar() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 }}>
+        <IconBtn name="list" label="Queue" active={queueOpen} onClick={toggleQueue} />
         <CastPicker />
         <IconBtn name="stop" label="Stop on the other device" onClick={() => void castControl.stop()} />
         <IconBtn

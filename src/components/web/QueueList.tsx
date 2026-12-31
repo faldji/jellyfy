@@ -19,12 +19,13 @@ export const QUEUE_ROW_HEIGHT = 56;
  */
 export function QueueList() {
   const c = useColors();
-  const queue = usePlayer((s) => s.queue);
+  const localQueue = usePlayer((s) => s.queue);
   const localIndex = usePlayer((s) => s.index);
   const localCurrent = usePlayer((s) => s.current);
   const localPlaying = usePlayer((s) => s.playing);
   const cast = useCastMirror();
   // While casting the list follows the other device; the queue there can't be edited from here.
+  const queue = cast ? cast.queue : localQueue;
   const index = cast && cast.index >= 0 ? cast.index : localIndex;
   const current = cast ? (cast.item ?? localCurrent) : localCurrent;
   const playing = cast ? cast.playing : localPlaying;

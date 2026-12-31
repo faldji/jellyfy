@@ -7,6 +7,7 @@ import { sameId } from '@/lib/ids';
 import { isAudio } from '@/lib/media';
 import { resolvePlayAllLimit } from '@/lib/play-all';
 import { savedCast } from '@/playback/cast-resume';
+import { isShuffled } from '@/playback/cast-state';
 import {
   playRequestForQueue,
   SESSION_ACTIVE_SECONDS,
@@ -240,6 +241,7 @@ function outgoingHandoff(
     started: reporting && state.started,
     contextId: state.contextId,
     continueWithSr: state.continueWithSr,
+    shuffle: playback.snapshot().shuffle,
     refs: refsOf(queue, ids),
   };
 }
@@ -266,19 +268,21 @@ export async function playQueueRowOnTarget(index: number): Promise<void> {
   const session = getSession();
   const { target, remote } = useCast.getState();
   if (!session || !target) return;
-  const snap = playback.snapshot();
-  const picked = snap.queue[index];
+  // The rows on screen are the device's queue once it has reported one.
+  const queue = useCast.getState().queue ?? playback.snapshot().queue;
+  const picked = queue[index];
   if (!picked || (remote?.nowPlayingItem && sameId(picked.id, remote.nowPlayingItem.id))) return;
   const query = playRequestForQueue(
-    snap.queue.map((item) => item.id),
+    queue.map((item) => item.id),
     index,
     0,
     resolvePlayAllLimit(useSettings.getState().playAllLimit),
   );
   if (!query) return;
   const handoff = {
-    ...outgoingHandoff(snap.queue, query.itemIds, query.startIndex, playback.handoffState()),
+    ...outgoingHandoff(queue, query.itemIds, query.startIndex, playback.handoffState()),
     started: false,
+    shuffle: isShuffled(remote),
   };
   try {
     await playOnTarget(session, target.id, target.client, query, handoff);

@@ -67,8 +67,8 @@ async function run(session: Session, cmd: RemoteCommand) {
         });
         if (takeover.release) playback.releaseForCast();
         await playback.playItems(sent ? withRefs(tracks, sent.refs) : tracks, found >= 0 ? found : 0, {
-          keepOrder: true,
-          shuffle: false,
+          keepOrder: !sent?.reorder,
+          shuffle: sent?.shuffle ?? false,
           startPosition: ticksToSeconds(cmd.startPositionTicks),
           contextId: sent?.contextId ?? undefined,
           continueWithSr: sent?.continueWithSr,
@@ -100,6 +100,8 @@ async function run(session: Session, cmd: RemoteCommand) {
       return;
     case 'mute':
       return applyMute(cmd.muted);
+    case 'shuffle':
+      return playback.setShuffle(cmd.enabled);
     default:
       return;
   }

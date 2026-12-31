@@ -4,6 +4,7 @@ import { ActivityIndicator } from 'react-native';
 
 import { IconBtn } from '@/components/web/ui';
 import { WebSlider } from '@/components/web/WebSlider';
+import { useTransportShuffle } from '@/hooks/use-cast-mirror';
 import { formatDuration } from '@/lib/format';
 import { isTransportBusy } from '@/lib/transport-busy';
 import { usePlayer } from '@/store/player';
@@ -46,7 +47,7 @@ export function Transport({ large }: { large?: boolean }) {
   const buffering = usePlayer((s) => s.buffering);
   const preparing = usePlayer((s) => s.preparing);
   const extending = usePlayer((s) => s.extending);
-  const shuffle = usePlayer((s) => s.shuffle);
+  const shuffle = useTransportShuffle();
   const repeat = usePlayer((s) => s.repeat);
   const togglePlay = usePlayer((s) => s.togglePlay);
   const userNext = usePlayer((s) => s.userNext);
