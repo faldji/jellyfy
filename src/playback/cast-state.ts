@@ -31,6 +31,10 @@ export function canShuffle(remote: SessionInfo | null | undefined): boolean {
 
 export const isShuffled = (remote: SessionInfo | null | undefined) => remote?.playState?.playbackOrder === 'Shuffle';
 
+/** An idle device also reports `isPaused: false`, so it takes a track to be playing. */
+export const isRemotePlaying = (remote: SessionInfo | null | undefined) =>
+  Boolean(remote?.nowPlayingItem) && remote?.playState?.isPaused === false;
+
 /** Position to draw now: the last reported one plus elapsed time while the remote plays. */
 export function extrapolatePosition(mirror: CastMirror, fetchedAt: number, now: number): number {
   if (mirror.paused) return mirror.position;

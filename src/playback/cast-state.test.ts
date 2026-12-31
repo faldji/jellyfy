@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { castView, extrapolatePosition, HOLD_MS, mirrorFromSession, nextMissCount } from '@/playback/cast-state';
+import {
+  castView,
+  extrapolatePosition,
+  HOLD_MS,
+  isRemotePlaying,
+  mirrorFromSession,
+  nextMissCount,
+} from '@/playback/cast-state';
+
+describe('isRemotePlaying', () => {
+  it('does not take an idle device for a playing one', () => {
+    expect(isRemotePlaying({ playState: { isPaused: false } })).toBe(false);
+    expect(isRemotePlaying({ nowPlayingItem: { Id: 'a' } as never, playState: { isPaused: false } })).toBe(true);
+    expect(isRemotePlaying({ nowPlayingItem: { Id: 'a' } as never, playState: { isPaused: true } })).toBe(false);
+  });
+});
 
 describe('cast view', () => {
   const item = { id: 'b', name: 'B', runTimeTicks: 100 * 10_000_000 };

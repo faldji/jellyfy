@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { BaseItem } from '@/api/types';
-import { castView, isShuffled, mirrorFromSession, type CastView } from '@/playback/cast-state';
+import { castView, isRemotePlaying, isShuffled, mirrorFromSession, type CastView } from '@/playback/cast-state';
 import { useCast, type CastTarget } from '@/store/cast';
 import { usePlayer } from '@/store/player';
 
@@ -51,7 +51,7 @@ export function useTransportShuffle(): boolean {
 /** Whether music is playing on whichever device this one is showing. */
 export function useTransportPlaying(): boolean {
   const casting = useCast((s) => s.target !== null);
-  const remotePlaying = useCast((s) => s.remote?.playState?.isPaused === false);
+  const remotePlaying = useCast((s) => isRemotePlaying(s.remote));
   const playing = usePlayer((s) => s.playing);
   return casting ? remotePlaying : playing;
 }
