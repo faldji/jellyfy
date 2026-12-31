@@ -24,6 +24,7 @@ import { isAudio } from '@/lib/media';
 import { EXTEND_TIMEOUT_MS, withTimeout } from '@/lib/transport-busy';
 import { rangeContaining } from '@/lib/media-buffer';
 import { resolvePlayAllLimit, takePlayAll } from '@/lib/play-all';
+import { openingIndex } from '@/playback/queue-order';
 import {
   acceptCompletion,
   armCompletion,
@@ -659,7 +660,7 @@ export class PlaybackEngine {
         useToast.getState().show('Nothing to play');
         return;
       }
-      await this.playItems(tracks, 0, ctx);
+      await this.playItems(tracks, openingIndex(tracks.length, ctx.shuffle), ctx);
     } catch (error) {
       if (gen !== this.prepareGen) return;
       this.preparing = false;

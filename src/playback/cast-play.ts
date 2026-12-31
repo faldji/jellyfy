@@ -15,7 +15,7 @@ import { loadTracksForItem, loadTracksForMix } from '@/playback/catalog';
 import { playRequestForQueue, takeBackIds, windowAround } from '@/playback/device-target';
 import { playback, type PlayItemsOptions } from '@/playback/engine';
 import { loadTracks, playOnTarget, queueIds } from '@/playback/handoff';
-import { shuffledOrder } from '@/playback/queue-order';
+import { openingIndex, shuffledOrder } from '@/playback/queue-order';
 import { refsOf, stillSameQueue, type Handoff } from '@/playback/transfer';
 import { getSession } from '@/store/auth';
 import { useCast, type CastTarget } from '@/store/cast';
@@ -75,7 +75,7 @@ async function resolveAndSend(
     return;
   }
   if (stale(gen, target)) return finish(gen);
-  await send(gen, target, tracks, 0, options);
+  await send(gen, target, tracks, openingIndex(tracks.length, options.shuffle), options);
 }
 
 async function send(

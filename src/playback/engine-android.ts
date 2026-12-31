@@ -38,7 +38,7 @@ import {
   type RepeatModeUi,
 } from '@/playback/engine-types';
 import type { NativePort } from '@/playback/native-port';
-import { identityOrder, movePlayhead, shuffledOrder } from '@/playback/queue-order';
+import { identityOrder, movePlayhead, openingIndex, shuffledOrder } from '@/playback/queue-order';
 import { cycleRepeatMode } from '@/playback/remote';
 import { leaveEventType } from '@/playback/transport';
 import { useDownloads } from '@/store/downloads';
@@ -373,7 +373,7 @@ export class AndroidPlaybackEngine {
         useToast.getState().show('Nothing to play');
         return;
       }
-      await this.playItems(tracks, 0, ctx);
+      await this.playItems(tracks, openingIndex(tracks.length, ctx.shuffle), ctx);
     } catch (error) {
       if (gen !== this.prepareGen) return;
       this.failPrepare(error);

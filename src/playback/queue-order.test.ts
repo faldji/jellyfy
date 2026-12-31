@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { identityOrder, indexAfterRemoval, movePlayhead, shuffledOrder } from '@/playback/queue-order';
+import { identityOrder, indexAfterRemoval, movePlayhead, openingIndex, shuffledOrder } from '@/playback/queue-order';
 
 describe('queue order', () => {
   it('keeps the current source index first and uses every other index once', () => {
@@ -8,6 +8,13 @@ describe('queue order', () => {
     expect(order[0]).toBe(2);
     expect(order).toHaveLength(5);
     expect(new Set(order)).toEqual(new Set([0, 1, 2, 3, 4]));
+  });
+
+  it('opens an explicit shuffle on a random track and anything else on the first', () => {
+    expect(openingIndex(10, true, () => 0.55)).toBe(5);
+    expect(openingIndex(10, true, () => 0.999)).toBe(9);
+    expect(openingIndex(10, undefined, () => 0.55)).toBe(0);
+    expect(openingIndex(0, true, () => 0.55)).toBe(0);
   });
 
   it('returns an empty permutation for an empty queue', () => {

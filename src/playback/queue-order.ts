@@ -13,6 +13,11 @@ export function shuffleInPlace<T>(list: T[], random: () => number = Math.random)
   return next;
 }
 
+/** Track a new queue opens on: a random one for an explicit Shuffle, else the first. */
+export function openingIndex(length: number, shuffle?: boolean, random: () => number = Math.random): number {
+  return shuffle && length > 0 ? Math.floor(random() * length) : 0;
+}
+
 /** Current source index stays first. Every other index appears once. */
 export function shuffledOrder(length: number, first: number, random: () => number = Math.random): number[] {
   if (length <= 0) return [];
